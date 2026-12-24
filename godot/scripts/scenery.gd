@@ -743,10 +743,11 @@ func set_night(minutes: float) -> void:
 
 ## way: 0 at the far end of the road, 1 in the yard. ghost: where the next job would put him, or -1.
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
-	_way = way
-	_hush = not on_road
+	_way = 0.0 if calm and not on_road else way
+	_hush = not on_road and not calm
 	_party.visible = on_road
-	life.set_patrol(way, not on_road and not calm)
+	var left := calm and not on_road
+	life.set_patrol(0.0 if left else way, not on_road and not calm)
 	var at := road_at(way)
 	# with the eye close to the block, the road can lie behind the earth
 	var seen := 1.0
