@@ -23,6 +23,16 @@ var spoil := 0:
 			queue_redraw()
 
 
+var _lift := 0.0 ## The picture rises a little under the mouse, and sinks when it is pressed.
+
+
+func _process(dt: float) -> void:
+	var to := -1.0 if is_pressed() and is_hovered() and not toggle_mode else 1.0 if is_hovered() or button_pressed else 0.0
+	if _lift != to:
+		_lift = move_toward(_lift, to, dt * 11.0)
+		queue_redraw()
+
+
 func _init() -> void:
 	theme_type_variation = "JobButton"
 	custom_minimum_size = Vector2(93, 90)
@@ -42,7 +52,7 @@ func _draw() -> void:
 		draw_style_box(b, Rect2(Vector2.ZERO, size))
 	var ink := GameTheme.MOON if lit else GameTheme.MOON_DIM
 	draw_string(GameTheme.SIGN, Vector2(9, 20), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if on else GameTheme.MOON_FAINT)
-	JobIcon.draw(self, job, Vector2(size.x / 2 - 18, 7), 0.45 if short_of_time else 1.0, spoil)
+	JobIcon.draw(self, job, Vector2(size.x / 2 - 18, 8 - 3.0 * _lift), 0.45 if short_of_time else 1.0, spoil)
 	draw_string(GameTheme.TEXT_STRONG, Vector2(0, 62), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, ink)
 	var dim := GameTheme.MOON if on else GameTheme.MOON_DIM
 	draw_string(GameTheme.TEXT, Vector2(0, 79), cost, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, dim)

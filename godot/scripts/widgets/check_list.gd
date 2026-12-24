@@ -15,8 +15,6 @@ var _now := 0 ## The patrol that is next, or here.
 var _rows: Array[CheckRow] = [] ## Of the patrol that is next.
 var _all: Array[Control] = []
 var _title: Label
-var _shade := StyleBoxFlat.new() ## Keeps the words apart from whatever the camera brings behind them.
-var _shaded := 0.0
 
 
 func _init() -> void:
@@ -26,14 +24,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_shade.set_corner_radius_all(4)
-	_shade.set_expand_margin_all(8)
+	resized.connect(queue_redraw)
 	_title = _heading("What he will do", 0)
 
 
 func _heading(text: String, above: int) -> Label:
 	var l := Label.new()
-	l.theme_type_variation = "Quiet"
+	l.add_theme_color_override("font_color", PaperSheet.FAINT)
+	l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	l.text = text
 	var inset := StyleBoxEmpty.new()
 	inset.content_margin_left = 10
@@ -64,8 +62,7 @@ func show_patrols(patrols: Array[Dictionary], now: int) -> void:
 		var from := _all.size()
 		if patrols.size() > 1:
 			var head := _heading(_who(patrols[v], v), 0 if v == 0 else 8)
-			if v == now:
-				head.add_theme_color_override("font_color", GameTheme.MOON)
+			head.add_theme_color_override("font_color", PaperSheet.INK)
 			_all.append(head)
 		_add_rows(list[v + 1], v)
 		if v != now:
@@ -85,6 +82,7 @@ func _add_rows(list: Array, v: int) -> void:
 	for i in list.size():
 		var c: Dictionary = list[i]
 		var r := CheckRow.new(i + 1, c.text)
+		r.paper = true
 		for s: Signal in [r.mouse_entered, r.focus_entered]:
 			s.connect(func() -> void: pointed.emit(c))
 		for s: Signal in [r.mouse_exited, r.focus_exited]:
@@ -100,10 +98,6 @@ func _add_rows(list: Array, v: int) -> void:
 ## running: the check he is at, or -1. begun: the last one he started. failed: the one that gave the player away, or -1.
 func follow(running: int, begun: int, failed: int, phase: String) -> void:
 	_title.text = "What he will do" if phase in ["build", "brief", "arriving"] else "What he does" if phase == "search" else "What he did"
-	var shaded := 0.0 if phase in ["build", "brief", "arriving"] else 0.6
-	if shaded != _shaded:
-		_shaded = shaded
-		queue_redraw()
 	for i in _rows.size():
 		var how := CheckRow.TO_COME
 		if i == failed:
@@ -118,6 +112,5 @@ func follow(running: int, begun: int, failed: int, phase: String) -> void:
 
 
 func _draw() -> void:
-	if _shaded > 0.0 and not _rows.is_empty():
-		_shade.bg_color = Color(GameTheme.NIGHT, _shaded)
-		draw_style_box(_shade, Rect2(Vector2.ZERO, size))
+	if not _rows.is_empty(): # the order he was given; it keeps the words apart from whatever is behind them
+		PaperSheet.paint(self, Rect2(Vector2(-6, -9), size + Vector2(10, 18)), Color("a7b4b9"), 8, 14.0)
