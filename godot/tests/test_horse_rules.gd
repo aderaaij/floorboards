@@ -140,13 +140,16 @@ func _checks() -> void:
 		["over the rut, in the middle", _belly("....@@...."), 1, 0, "rut", "", ""],
 		["the light finds you", _belly("...@@....."), 1, 0, "light", "seen", "The light came up through the floor, and found you"],
 		["not on straw", ["", "", "", "", "", "", "...@@.....", "...%%....."], 1, 0, "light", "", ""],
+		["over a leg", ["", "", "", "", "", "", ".@", ".@"], 1, 0, "light", "seen", "The light came up through the floor, and found you"],
+		["over a leg with a brace in it", ["", "", "", "", "", "", ".@", ".@", " #"], 1, 0, "light", "", ""],
+		["over a leg with a stone in it, and beside it", ["", "", "", "", "", "", "", ".@@", " o"], 1, 0, "light", "seen", "The light came up through the floor, and found you"],
 		["the head comes off with you in it", ["", "", ".........@@", "........%%"], 3, 0, "gate", "sawn", "They sawed off the end you were in"],
 		["with a stone in it", ["", "", ".........oo", "........%%", "", "", "", "....@@...."], 3, 0, "gate", "spill", "Something fell out of the head"],
 		["you in the neck", ["", "", "", "........@", "........@", "........%", "........%", "........%", "........%"], 3, 0, "gate", "seen", "They looked down the neck, and there you were"],
 		["with a brace over you", ["", "", "", "........#", "........@", "........@", "........%", "........%", "........%"], 3, 0, "gate", "", ""],
-		["the spear", ["", "", "", "", "", "...@@.....", "...%%.....", "...%%....."], 3, 0, "spear", "spear", "He was right, and he hit you"],
-		["the spear in a brace", ["", "", "", "", "", "..#@@.....", "...%%.....", "...%%....."], 3, 0, "spear", "", ""],
-		["the spear in enough straw", ["", "", "", "", "", "%%%%..@@..", "%%%%%%%%..", "%%%%%%%%.."], 3, 0, "spear", "", ""],
+		["the spear", ["", "", "", "", "", "", "...@@.....", "...%%....."], 4, 0, "spear", "spear", "He was right, and he hit you"],
+		["the spear in a brace", ["", "", "", "", "", "", "..#@@.....", "...%%....."], 4, 0, "spear", "", ""],
+		["the spear in enough straw", ["", "", "", "", "", "", "%%%%..@@..", "%%%%%%%%.."], 4, 0, "spear", "", ""],
 		["a knock beside you", ["", "", "", "", "", "...@@.....", "...%%.....", "...%%....."], 4, 0, "knock", "knock", "One knock sounded different"],
 		["all hollow", _belly("...@@....."), 4, 0, "knock", "", ""],
 		["the sergeant", _belly("....@@...."), 4, 0, "rider", "tips", "The horse went over on its nose"],
@@ -161,6 +164,18 @@ func _checks() -> void:
 	for c: Array in cases:
 		var r := _only(c[1], c[2], c[3], c[4])
 		ok(r.kind == c[5] and r.title == c[6] and r.found == (c[5] != ""), "%s: %s, %s" % [c[0], r.kind, r.title])
+	var told := 0
+	for d in DRAWN: # what is pointed at says found when it is so: every check, on every hideout, on every night
+		for night in range(1, 5):
+			for visit in horse.visit_count(night):
+				var s: HorseState = drawn(night, d.horse, visit)
+				var checks: Array[Dictionary] = horse.night_info(night, visit).checks
+				var r := horse.run_search(s)
+				for i in checks.size() if not r.found else r.failed_check + 1:
+					var v := HorseSearch.new(s, checks).verdict(i)
+					ok(v.found == (i == r.failed_check) and (not v.found or v.title == r.title), "%s on night %d, check %d: %s" % [d.key, night, i, v.title])
+					told += 1 if v.found else 0
+	ok(told > 40, "many are found: %d" % told)
 	var kinds := {}
 	for night in range(1, 5):
 		for visit in horse.visit_count(night):

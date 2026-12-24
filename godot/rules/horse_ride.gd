@@ -157,12 +157,12 @@ static func _soft_for_you(s: HorseState, dir: int, fell: bool) -> bool:
 	return s.tile((s.seat[0] if dir < 0 else s.seat[1]) + ahead) == T.STRAW
 
 
-## What the lantern under the belly lights: for each column from the floor up to the first thing in its way. That thing is
-## not in the list, save the player.
+## What the lantern under the belly lights: for each column from the floor up to the first thing in its way, and over a leg
+## from the leg up. That thing is not in the list, save the player.
 static func light_from_below(s: HorseState, from: int, to: int) -> Array[Vector3i]:
 	var out: Array[Vector3i] = []
 	for x in range(from, to + 1):
-		for y in range(HorsePlace.FLOOR, -1, -1):
+		for y in range(HorsePlace.FLOOR + (0 if s.tile(Vector3i(x, HorsePlace.FLOOR + 1, 0)) == T.HULL else 1), -1, -1):
 			var p := Vector3i(x, y, 0)
 			if s.tile(p) != T.OPEN:
 				break

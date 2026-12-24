@@ -452,7 +452,7 @@ func air_words(s: GameState, info: Dictionary) -> String:
 			limit = maxi(limit, int(c.limit))
 	var lean := HorseRide.lean(s as HorseState)
 	var side := "in balance" if lean == 0 else "heavier in front" if lean > 0 else "heavier at the tail"
-	return side + ("\nIt tips above %d" % limit if limit >= 0 else "\nIt stands still now")
+	return side + ("\nIt tips at %d" % (limit + 1) if limit >= 0 else "\nIt stands still now")
 
 
 func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void:
@@ -484,6 +484,7 @@ func show_check(check: Dictionary) -> void:
 	_pointed = check
 	_asked = []
 	lines.clear()
+	hider.visible = true
 	if check.is_empty():
 		_lean_to = 0.0
 		if result == null and state:
@@ -560,6 +561,10 @@ func _point_out() -> void:
 			lines.show_cut(Vector3(int(_pointed.columns) + 1.0, 4.3, 0), Vector3(int(_pointed.columns) + 1.0, -2.2, 0), seen)
 		"out":
 			lines.show_way(HorseRide.way_out(then), Vector3(6.0, -0.5, 0))
+	var says := HorseSearch.new(s, checks).verdict(index)
+	if says.found:
+		lines.say_found(says, then.seat)
+	hider.visible = then.tile(then.seat[0]) != HorseState.Tile.HULL # gone with the end they were in
 
 
 static func _look_along(s: HorseState, from: Vector3i, dir: Vector3i, into: Array[Vector3i]) -> void:
@@ -598,6 +603,7 @@ func start_search(r: SearchResult) -> void:
 	super(r)
 	lines.clear()
 	_pointed = {}
+	hider.visible = true
 	_drawn = null
 	_draw(state as HorseState, null)
 	_sit((state as HorseState).seat, true)
@@ -1156,7 +1162,6 @@ func guide(head: float, fast: bool) -> void:
 			if _kind(a) == "tail":
 				rig.frame(Vector3(-4.0, -5.0, -0.5), Vector3(11.0, 6.0, -0.5), 0.5, 0.05, 0.12)
 			else:
-				# the list lies over the left of the picture, and whoever hides at the tail should not be behind it
 				rig.frame(Vector3(minf(3.0, 18.0 - (19.5 - mine.x) / 0.73), -1.0, -0.5), Vector3(18.0, 8.6, -0.5), 0.6, 0.28, 0.1)
 		"light", "knock":
 			rig.frame(Vector3(minf(mine.x - 2.0, 1.0), -4.8, -0.5), Vector3(maxf(mine.x + 2.0, 12.0), 4.2, -0.5), 0.6, 0.14, 0.04)
@@ -1171,6 +1176,13 @@ func guide(head: float, fast: bool) -> void:
 				rig.frame(Vector3(0.0, -5.0, -2), Vector3(24.0, 7.6, -2), 0.6, 0.3, 0.14)
 		_:
 			rig.frame(Vector3(-3.0, -5.0, -1), Vector3(24.0, 8.4, -1), 0.8, 0.28, 0.12)
+	var kind := _kind(a) # at the tail end there is always something to see
+	_beside_list(Vector3(-1.2 if kind == "tail" else -5.4, 0, -0.5) if kind in ["tail", "spear"] and a.pose != "found" else mine - Vector3(1.4, 0, 0))
+
+
+## The list lies over the left of the picture. Steps aside until this point is next to it.
+func _beside_list(at: Vector3) -> void:
+	rig.aside(clampf(covered + 14.0 - rig.lands_at(at).x, 0.0, covered))
 
 
 ## Marks move with the horse, so what points at a tile stays on it.
@@ -1188,6 +1200,7 @@ func frame_result() -> void:
 	rig.pace = 2.2
 	if result.kind == "tips":
 		rig.frame(Vector3(-3.0, -5.0, -0.5), Vector3(16.0, 8.4, -0.5), 0.6, 0.2, 0.1)
+		_beside_list(Vector3(-1.5, 0, -0.5))
 		return
 	var mine := me()
 	var low := mine - Vector3(1.6, 1.6, 0)
@@ -1199,3 +1212,4 @@ func frame_result() -> void:
 	low.z = -0.5
 	high.z = -0.5
 	rig.frame(low, high, 1.9, 0.18, 0.1)
+	_beside_list(Vector3(low.x - 1.0, low.y, -0.5))

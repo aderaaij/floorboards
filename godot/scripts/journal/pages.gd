@@ -40,9 +40,9 @@ const VISIT: Dictionary[String, Array] = {
 		"They dragged me uphill and quarrelled about who was not pulling.", "One of them wanted to burn it. The others said that it has kind eyes."],
 	"horse2": ["They gave the horse away, with me in it. I try not to take that personally.", "Uphill and downhill. I know every board in here by its first name.",
 		"The next ones said thank you for the horse, and did not mean it.", "The same horse, other soldiers. These ones sing when it goes downhill."],
-	"horse3": ["The gate was too low, so they sawed off the head. They did not touch the gate.", "The one nobody listens to has thrown his spear at us. He said he felt better after it.",
+	"horse3": ["The gate was too low, so they sawed off the head. They did not touch the gate.", "The one nobody listens to had us knocked on from end to end. Then he apologised to the others.",
 		"The head came off tonight. I had got used to it looking ahead for both of us.", "They measured the gate twice, and then they sawed the horse."],
-	"horse4": ["The sergeant rode in on top of me. I think he waved.", "They have put the tail in the stove. For a present it burns well, they said.",
+	"horse4": ["The sergeant rode in on top of me. I think he waved.", "The one nobody listens to has thrown his spear at us. He said he felt better after it.", "They have put the tail in the stove. For a present it burns well, they said.",
 		"First somebody rode it and then somebody sawed it. It is no life, being a horse.", "They knocked on the belly like good neighbours. I was not at home."],
 }
 

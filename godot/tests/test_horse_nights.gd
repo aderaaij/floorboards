@@ -76,7 +76,7 @@ func _two_patrols() -> void:
 	var s := built["n4a"]
 	var next: HorseState = horse.next_visit(s)
 	var last: Dictionary = horse.run_search(s).frames[-1]
-	ok(next.visit == 1 and next.night == 4 and next.minutes_left == 12.0, "the gap")
+	ok(next.visit == 1 and next.night == 4 and next.minutes_left == 22.0, "the gap")
 	ok(next.grid == last.grid and next.seat == last.seat, "everything lies where the road brought it")
 	ok(next.grid != s.grid, "and that is not where it was")
 	ok(horse.next_visit(next) == null and horse.next_night(next) == null, "that is the last patrol")

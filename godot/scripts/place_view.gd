@@ -21,6 +21,7 @@ var clock_words := " until\nthe patrol"
 var come_words := "Let the patrol come"
 var fresh_words := "" ## Offers an untouched place for a night that cannot be saved any more.
 var vented_words := "Air gets in\nfrom outside"
+var covered := 0.0 ## How far the list reaches into the picture from the left, while they search.
 var they := false ## It is a group that comes, not one man with a lantern.
 var men := 1 ## How many are drawn on the order.
 var muffled := true ## His steps are heard through something thick.

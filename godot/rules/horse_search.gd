@@ -118,6 +118,14 @@ func left_after(count: int) -> HorseState:
 	return _s
 
 
+## What one check says of the horse as the earlier ones leave it, whether or not the player gets that far.
+func verdict(index: int) -> SearchResult:
+	left_after(index)
+	_check = index
+	_do(_checks[index])
+	return _result
+
+
 ## What a check does to the horse, whatever is in it.
 func _change(c: Dictionary) -> void:
 	match String(c.kind):
@@ -245,7 +253,7 @@ func _roll(c: Dictionary, far: float, lean: int, frames: int, pose: String) -> b
 		if tips and i * 2 >= frames:
 			_flaw = 1.0 + 0.12 * (absi(lean) - int(c.limit))
 			var front := lean > 0
-			var hint := "It was %d too heavy %s. " % [absi(lean), "in front" if front else "at the tail"]
+			var hint := "It was %d heavier %s. " % [absi(lean), "in front" if front else "at the tail"]
 			if not _s.head and not front:
 				hint += "The head was worth %d, and that is lying at the gate." % HorseRide.HEAD
 			elif c.kind == "rider" and front:
@@ -323,7 +331,7 @@ func _do_saw(gone: Callable, what: String, c: Dictionary) -> bool:
 		_flaw = 0.6
 		for i in _s.grid.size():
 			if gone.call(_s.pos(i)) and (_s.grid[i] == T.STONE or _s.grid[i] == T.STRAW):
-				_flaw += 0.2 if _s.grid[i] == T.STRAW else 0.3
+				_flaw += 0.4 # more than it takes to throw it out, or nobody would begin
 	_change(c)
 	_saw = 0.0
 	if spilt != null:

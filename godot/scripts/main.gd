@@ -663,6 +663,7 @@ func reset_view() -> void:
 		rig.guided = true
 		_show()
 		refresh()
+		view.covered = hud.checks.get_global_rect().end.x
 		view.guide(0.0, fast)
 		if phase != "search":
 			view.frame_result()
@@ -897,6 +898,7 @@ func _play(dt: float) -> void:
 			audio.play("creak" if climb else "step", lerpf(-14.0, 0.0, near), view.muffled)
 			_step_in = 0.65 if climb else 0.43
 		if rig.guided:
+			view.covered = hud.checks.get_global_rect().end.x
 			view.guide(playhead, quick)
 			feel.direct(playhead, near, quick)
 		if playhead >= frames.size() - 1:
