@@ -4,6 +4,7 @@ extends VBoxContainer
 ## With more than one patrol in a night all of them are there from the start, and the next one is lit.
 
 signal pointed(check: Dictionary) ## The check under the mouse or the keyboard, or an empty one.
+signal chosen(index: int) ## A check of the patrol that is here was clicked.
 
 const WIDE := 330.0
 
@@ -91,6 +92,7 @@ func _add_rows(list: Array, v: int) -> void:
 		_all.append(r)
 		if v == _now:
 			_rows.append(r)
+			r.pressed.connect(func() -> void: chosen.emit(i))
 		elif v < _now:
 			r.how = CheckRow.PASSED
 

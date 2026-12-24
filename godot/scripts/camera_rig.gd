@@ -28,6 +28,12 @@ var to_pitch := pitch
 var pace := 9.0 ## How fast it follows. Low while it directs itself.
 var guided := false ## True while the search moves the camera.
 
+var tremble := 0.0 ## 0 to 1. What the hands of whoever holds the camera do, for the search to set.
+var _push := 0.0 ## Towards the block, in tiles. A spring that comes back by itself.
+var _push_speed := 0.0
+var _shake := 0.0
+var _time := 0.0
+
 
 func _ready() -> void:
 	fov = FOV_V
@@ -123,6 +129,26 @@ func frame(low: Vector3, high: Vector3, margin: float, to_yaw_: float, to_pitch_
 	to_pitch = to_pitch_
 
 
+## Moves whatever was framed last towards two points, as close as both allow. by 0: not at all, 1: all the way.
+func lean_in(a: Vector3, b: Vector3, by: float) -> void:
+	if Settings.get_value("calm"):
+		by *= 0.5
+	var half := tan(deg_to_rad(FOV_V / 2))
+	var need := maxf((absf(a.y - b.y) / 2 + 1.5) / (half * 0.74), (absf(a.x - b.x) / 2 + 2.0) / (half * _aspect() * 0.85))
+	to_distance = lerpf(to_distance, minf(to_distance, maxf(closest * 0.55, need)), by)
+	to_focus = to_focus.lerp((a + b) / 2 - Vector3(0, to_distance * half * 0.05, 0), by)
+
+
+## The weight of a job in the hand. 1 is stone.
+func push(by: float) -> void:
+	_push_speed = clampf(_push_speed + by * (1.2 if Settings.get_value("calm") else 5.5), -9.0, 9.0)
+
+
+func shake(by: float) -> void:
+	if not Settings.get_value("calm"):
+		_shake = minf(1.0, _shake + by)
+
+
 ## Where the mouse meets the front of a layer, or null.
 func on_layer(mouse: Vector2, layer: float) -> Variant:
 	var plane := Plane(Vector3.BACK, -layer)
@@ -135,9 +161,28 @@ func _process(dt: float) -> void:
 	distance = lerpf(distance, to_distance, k)
 	yaw = lerpf(yaw, to_yaw, k)
 	pitch = lerpf(pitch, to_pitch, k)
+	_time += dt
+	_shake = maxf(0.0, _shake - dt * 1.8)
+	var left := minf(dt, 0.1)
+	while left > 0.0: # in small steps, or a slow frame would blow the spring up
+		var step := minf(left, 0.008)
+		_push_speed += (-_push * 420.0 - _push_speed * 34.0) * step
+		_push += _push_speed * step
+		left -= step
 	_put()
 
 
 func _put() -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
-	global_transform = Transform3D(b, focus + b * Vector3(0, 0, distance))
+	var eye := focus + b * Vector3(0, 0, distance - _push)
+	var hands := 0.0 if Settings.get_value("calm") else tremble * 0.0022
+	var hard := _shake * _shake * 0.016 # squared, so a small knock stays small
+	if hands + hard > 0.0:
+		b *= Basis.from_euler(Vector3(_wave(0.0) * hands + _wave(9.0, 14.0) * hard, _wave(3.0) * hands + _wave(5.0, 14.0) * hard, _wave(7.0, 11.0) * hard))
+	global_transform = Transform3D(b, eye)
+
+
+## A slow wandering between about -1 and 1.
+func _wave(from: float, fast := 1.0) -> float:
+	var t := _time * fast + from * 17.0
+	return sin(t * 1.3) * 0.5 + sin(t * 2.17 + 1.0) * 0.3 + sin(t * 3.71 + 2.0) * 0.2

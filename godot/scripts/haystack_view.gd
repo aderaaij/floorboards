@@ -867,7 +867,13 @@ func _use_fork(a: Dictionary, b: Dictionary, i: int, part: float, phase: String,
 	var shake := 0.0
 	if a.pose == "found" and result.kind == "thunk":
 		shake = sin(playhead_time() * 60.0) * 0.03 * maxf(0.0, 1.0 - (i - k) / 6.0)
-	_fork.position = m + along * minf(depth, _hit_depth(f, depth)) + across * shake + Vector3(0, 0, FORK_Z)
+	if result.kind == "fork" and _last_stab() == f.from:
+		var rest := _rest(f.dir, m)
+		var goal := (rest - m).dot(along)
+		var deep := depth if depth < 0.0 else depth / _last_depth() * goal
+		_fork.position = m + along * deep + across * (rest - m).dot(across) + Vector3(0, 0, FORK_Z)
+	else: # one hand short is short, also of the hair
+		_fork.position = m + along * minf(minf(depth, _hit_depth(f, depth)), _way_to_seat(f) - 0.4) + across * shake + Vector3(0, 0, FORK_Z)
 	_fork.basis = Basis(-across, along, Vector3(0, 0, 1)) if along.x > 0.0 or along.y < 0.0 else Basis(across, along, Vector3(0, 0, -1))
 	_shaft.scale.y = maxf(SHAFT, depth + 1.4 + HayProps.SHAFT + 1.4) # the end of it stays in his hands
 	soldier.push = clampf(depth / 5.0, 0.0, 1.0)
@@ -890,8 +896,29 @@ func _use_fork(a: Dictionary, b: Dictionary, i: int, part: float, phase: String,
 			audio.play("knock")
 			_dust.burst(result.at, Works.WOOD)
 		elif result.kind == "fork":
-			audio.play("stab")
-			_dust.burst(result.at, HiderFigure.COAT)
+			_dust.burst(result.at, HayStack.HAY)
+
+
+## Where the points come to rest when they find the player: at a shoulder, and both of them clear of the head.
+func _rest(dir: Vector3i, from: Vector3) -> Vector3:
+	var at := hider.position
+	if not hider.lying:
+		if dir.y != 0:
+			var side := -1.0 if from.x < at.x - 0.05 else 1.0
+			return Vector3(at.x + side * past_head(0.21), shoulder(side).y, 0)
+		var side := -signf(dir.x)
+		var on := shoulder(side)
+		return Vector3(at.x + side * past_head(0.12), minf(from.y, on.y - 0.12), 0)
+	# stretched out, the head on the right
+	if dir.y != 0:
+		return at + Vector3(minf(from.x - at.x, 0.05 * SIZE - 0.2), 0.32 * SIZE, 0) * Vector3(1, 1, 0)
+	if dir.x > 0:
+		return Vector3(at.x - 0.47 * SIZE, from.y, 0) # the soles of the boots
+	return Vector3(at.x + 0.14 * SIZE, at.y + 0.45 * SIZE + 0.2, 0) # over the head
+
+
+func close_up(by: float) -> void:
+	traces.fade_holes(1.0 - by)
 
 
 ## The points stop at a board, or at a coat.
@@ -902,6 +929,21 @@ func _hit_depth(f: Dictionary, depth: float) -> float:
 		var long := float(result.path.size())
 		return long - (0.88 if result.kind == "thunk" else 0.55)
 	return depth
+
+
+## How far in along this line the player begins. Far, when they are not on it.
+func _way_to_seat(f: Dictionary) -> float:
+	for k in 20:
+		if (state as HaystackState).seat.has(f.from + f.dir * k):
+			return float(k)
+	return 99.0
+
+
+func _last_depth() -> float:
+	for k in range(result.frames.size() - 1, -1, -1):
+		if not (result.frames[k].fork as Dictionary).is_empty():
+			return maxf(0.1, result.frames[k].fork.depth)
+	return 1.0
 
 
 func _last_stab() -> Vector3i:
@@ -1002,8 +1044,12 @@ func _load_cart(a: Dictionary, b: Dictionary, i: int, part: float, phase: String
 	_fork.visible = true
 	_fork.scale = Vector3.ONE
 	_shaft.scale.y = SHAFT
+	var tip := hands + aim * 2.1
+	if a.pose == "found" and (state as HaystackState).seat.has(result.at): # under them, and not into them
+		tip = Vector3(hider.position.x + side * 0.35, maxf(hider.position.y - 0.4, Farmyard.GROUND + 0.1), FORK_Z)
+		aim = (tip - hands).normalized()
 	_fork.basis = HayStack._point(aim) * Basis.from_scale(Vector3(1, 0.55, 1))
-	_fork.position = hands + aim * 2.1
+	_fork.position = tip
 	_gaze = Vector3(-side, 0, 0.2).lerp(Vector3(side * 0.7, 0, -0.6), smoothstep(0.3, 0.7, swing)).normalized()
 	soldier.fork_at = 0.85
 	soldier.push = 0.3 + 0.3 * sin(t * TAU)
@@ -1054,6 +1100,9 @@ func guide(head: float, fast: bool) -> void:
 				rig.frame(low, Vector3(high.x, maxf(high.y, 2.5), -0.5), 1.0, 0.16, 0.10)
 			else:
 				rig.frame(Vector3(minf(low.x, -3.0), g, -1), Vector3(maxf(high.x, 17.0), 8.0, -1), 0.8, 0.24, 0.16)
+				if _spots[i].z < -2.5 and a.check >= 0: # out of sight. Only the one who listens is left to look at
+					rig.lean_in(mine, mine, 0.62)
+					rig.pace = 0.75 if not fast else 2.0
 
 
 func show_giveaway() -> void:

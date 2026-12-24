@@ -219,7 +219,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	var part := playhead - i
 	var a := frames[i]
 	var b := frames[mini(i + 1, frames.size() - 1)]
-	if _was < _pot_from and i >= _pot_from:
+	if _was < _pot_from and i >= _pot_from and phase == "search":
 		audio.play("pot", 0.0, true)
 	_was = i
 	if (a.bushes as Array).size() != _standing:
@@ -276,15 +276,20 @@ func guide(head: float, fast: bool) -> void:
 		rig.pace = 0.8 if not fast else 1.8
 		rig.frame(Vector3(minf(me.x - 1.0, 13.0), minf(me.y, -4.6), well.z), Vector3(36.0, 2.6, well.z), 0.8, 0.0, 0.2)
 		return
-	if down:
-		high.y = 0.6
+	var low_down := 0.15
+	if down: # the picture narrows to the two of them as he comes down
+		high.y = minf(0.6, _spot(a).y + 2.4)
+	elif a.pose == "look": # from below, with the lantern over the rim
+		low_down = 0.07
+		if _pot_from >= 0 and head > _pot_from: # he waits, and so do you
+			high.y = lerpf(2.6, -1.0, smoothstep(_pot_from + 30.0, _pot_from + 85.0, head))
 	if result.kind == "pipe":
 		high.x = maxf(high.x, result.at.x + 1.0)
 		low.x = minf(low.x, result.at.x - 1.5)
 	var margin := 2.6 if a.pose == "walk" else 1.9
 	margin *= 1.0 - 0.3 * clampf(head / result.frames.size(), 0.0, 1.0)
 	rig.pace = 0.65 if not fast else 1.6
-	rig.frame(low, high, margin, aside, 0.15)
+	rig.frame(low, high, margin, aside, low_down)
 
 
 func frame_result() -> void:

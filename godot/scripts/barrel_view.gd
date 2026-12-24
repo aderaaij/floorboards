@@ -458,6 +458,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		m.set_shader_parameter("lit_mix", part)
 
 	var at := _spot(a).lerp(_spot(b), part)
+	if a.pose in ["lean", "found"] and _doing == "lean" and (state as BarrelState).at_hatch():
+		at.x += 1.3 # his lantern hangs beside the player, not in their lap
 	var step := (at - _was_at) * Vector3(1, 0, 1)
 	_was_at = at
 	match _doing:
@@ -479,7 +481,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		_knocked = true
 		if result.kind in ["rod", "wall"]:
 			audio.play("knock")
-			_dust.burst(result.at, Works.WOOD if result.kind == "wall" else HiderFigure.COAT)
+			if result.kind == "wall":
+				_dust.burst(result.at, Works.WOOD)
 
 	var mine := me()
 	var near := maxf(0.0, 1.0 - at.distance_to(mine) / 17.0)
@@ -508,13 +511,29 @@ func _push_rod(a: Dictionary, b: Dictionary, part: float, phase: String) -> void
 		depth = lerpf(depth, b.rod.depth, part)
 	var x: float = a.rod.column + 0.5
 	var y := BarrelBody.TOP - depth
+	var z := HATCH_Z
+	if result.kind == "rod" and int(a.rod.column) == result.at.x: # down beside the head, and onto the shoulder
+		var side := 1.0 if x > hider.position.x + 0.05 else -1.0
+		var on := shoulder(side)
+		x = hider.position.x + side * maxf(absf(on.x - hider.position.x), past_head(0.1))
+		var last := _last_depth() # 0 when they sit right under the hatch
+		y = lerpf(BarrelBody.TOP, on.y, 1.0 if last < 0.1 else depth / last)
+		z = on.z
 	var surface := wine.surface(x)
 	if (_tip > surface) != (y > surface) and _tip < 50.0 and phase == "search":
 		audio.play("rod", 0.0 if y < surface else -8.0)
 		wine.disturb(x, 1.8)
 	_tip = y
-	_rod.position = Vector3(x, y, HATCH_Z)
+	_rod.position = Vector3(x, y, z)
 	soldier.push = 0.5 - 0.5 * cos(depth * 2.7)
+
+
+## How deep the rod is when the search ends.
+func _last_depth() -> float:
+	for k in range(result.frames.size() - 1, -1, -1):
+		if not (result.frames[k].rod as Dictionary).is_empty():
+			return result.frames[k].rod.depth
+	return 0.0
 
 
 func _run_tap(a: Dictionary, i: int, phase: String) -> void:
@@ -548,7 +567,7 @@ func guide(head: float, fast: bool) -> void:
 			var y := BarrelBody.TOP - float(a.rod.get("depth", 0.0))
 			rig.frame(Vector3(minf(mine.x - 1.2, 3.0), minf(mine.y - 1.0, y - 0.6), -0.5), Vector3(maxf(mine.x + 1.2, 6.0), 9.6, -0.5), 1.1, 0.16, 0.1)
 		"lean":
-			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.24)
+			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.05) # from below: a lantern, and then a face
 		"pour":
 			rig.frame(Vector3(minf(mine.x - 1.2, 1.0), Cellar.GROUND, -0.5), Vector3(13.0, maxf(mine.y + 1.2, wine.surface(4.5) + 1.0), -0.5), 0.9, 0.34, 0.12)
 		_:
