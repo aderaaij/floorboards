@@ -387,10 +387,12 @@ func _aim_head(p: PackedVector3Array, dt: float) -> void:
 		if _lie > 0.5:
 			at = to_local(watch_for) - Vector3(0.3, 0.2, 0.0)
 		to = Vector2(atan2(at.x, maxf(at.z, 0.0) + 0.9), atan2(at.y, Vector2(at.x, at.z).length() + 0.6))
+	if _lie > 0.5: # with the cheek on an arm, up is another way for the head than for us, and the face stays in sight
+		to = to.rotated(0.79) * 0.6
 	_acts.eyes += Vector2(clampf(to.x * 1.3, -1, 1), clampf(to.y * 1.4, -1, 1)) * _acts.follow
 	to = Vector2(clampf(to.x, -0.7, 0.7), clampf(to.y, -0.45, 0.5)) * _acts.follow
 	_head = _head.lerp(to, 1.0 - exp(-dt * (3.5 + 5.0 * _fear)))
-	p[BodyRig.HEAD_TURN] += Vector3(-_head.y * 0.8, _head.x, 0) + _acts.head
+	p[BodyRig.HEAD_TURN] += Vector3(-_head.y * 0.8, _head.x, 0) + _acts.head * (1.0 - 0.4 * _lie)
 
 
 func _make_face(dt: float) -> void:

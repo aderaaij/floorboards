@@ -248,7 +248,7 @@ func relief(t: float, clock: float, keeps: String) -> void:
 	var laugh := BodyRig.swell(t - 1.9, 2.3, 0.4, 0.7)
 	var take := smoothstep(4.4, 5.2, t)
 	var hold := smoothstep(5.2, 5.9, t)
-	head = Vector3(-0.42 * out + 0.12 * laugh, 0, 0.05 * laugh)
+	head = Vector3(-0.22 * out + 0.12 * laugh, 0, 0.05 * laugh)
 	chest.x = -0.12 * out + 0.12 * laugh
 	shrug = 0.025 * smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.4, 0.9, t)) - 0.022 * stay
 	sink = 0.018 * stay + 0.009 * sin(clock * 21.0) * laugh
