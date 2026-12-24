@@ -18,14 +18,12 @@ signal leave_wanted
 signal step_picked(index: int)
 signal hold_toggled
 signal result_wanted
-signal story_picked(index: int)
 signal view_folded ## The notebook went away or came back.
 signal reach_wanted(method: String) ## While building: a method of the other one is pointed at, or "".
 signal methods_folded(on: bool)
 signal sign_wanted(what: String)
 signal home_wanted ## Back to one's own hideout, to wait there.
 signal cover_opening
-signal names_given
 signal copied
 
 const EDGE := 14.0
@@ -263,6 +261,8 @@ func fold_notes(on: bool) -> void:
 
 
 func _lay_out() -> void:
+	if not is_inside_tree(): # the window may still change after we were taken away
+		return
 	var wide := panel_width()
 	var tall := _window().y - PANEL_TOP - DOCK - 12
 	var full := notes.visible or story.visible
@@ -321,8 +321,10 @@ func show_log(history: Array[Dictionary], fresh: bool = false) -> void:
 
 
 func _scroll_down() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 2:
+		if not is_inside_tree(): # somebody left while it was written
+			return
+		await get_tree().process_frame
 	log_scroll.scroll_vertical = 100000
 
 
@@ -438,54 +440,55 @@ func open_news(people: Array[DuelWho], kicker: String, title: String, text: Stri
 	cover.open_news(people, kicker, title, text, go, faces, pose)
 
 
+## The same boards as in the single player, with less on them.
 func _make_pause() -> void:
-	question = _sheet(0.86)
-	var box := _column(question)
-	question_title = _label(box, "", "Sign", 84)
+	question = _sheet(0.5)
+	var box := _boards(question, VBoxContainer.new(), 12)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	question_title = _label(box, "", "Sign", 76)
 	question_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	question_title.custom_minimum_size.x = 640
-	question_title.add_theme_constant_override("line_spacing", -26)
+	question_title.add_theme_constant_override("line_spacing", -22)
 	question_text = _label(box, "", "", 19)
 	question_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	question_text.custom_minimum_size.x = 470
 	question_text.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	question_yes = _button(box, "", "MainButton", func() -> void: _answered(true))
-	question_yes.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	question_no = _button(box, "", "PlainButton", func() -> void: _answered(false), "Escape")
-	question_no.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	question_yes = _word(box, "", 38, func() -> void: _answered(true))
+	question_no = _word(box, "", 27, func() -> void: _answered(false))
+	question_no.tooltip_text = "Escape"
 
-	pause = _sheet(0.96)
-	var row := _stack(pause, HBoxContainer.new(), 90)
-	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	row.anchor_left = 0.18
-	var left := _stack(row, VBoxContainer.new(), 14)
+	pause = _sheet(0.5)
+	var row := _boards(pause, HBoxContainer.new(), 34)
+	var left := _stack(row, VBoxContainer.new(), 5)
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	_label(left, "Paused", "Sign", 104).add_theme_constant_override("line_spacing", -20)
-	pause_go = _button(left, "Go on", "MainButton", func() -> void: resumed.emit(), "Escape")
-	pause_go.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	pause_full = SwitchButton.new("Fullscreen", "F11, or Cmd + Ctrl + F")
-	pause_full.pressed.connect(func() -> void: fullscreen_toggled.emit())
-	pause_sound = SwitchButton.new("Sound")
-	pause_sound.toggled.connect(func(on: bool) -> void: sound_toggled.emit(on))
-	for s: Control in [pause_full, pause_sound]:
-		s.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		left.add_child(s)
-	for b: Array in [["Leave the match", leave_wanted], ["Quit", quit_wanted]]:
-		var sig: Signal = b[1]
-		_button(left, b[0], "PlainButton", func() -> void: sig.emit()).size_flags_horizontal = SIZE_SHRINK_BEGIN
-	pause_evening = _button(left, "", "PlainButton", func() -> void: pass) # Hud knows these two; the duel has no use for them
-	pause_fresh = _button(left, "", "PlainButton", func() -> void: pass)
-	pause_evening.visible = false
-	pause_fresh.visible = false
-	help = _stack(row, VBoxContainer.new(), 9) as VBoxContainer
+	left.custom_minimum_size.x = 290
+	_label(left, "Paused", "Sign", 76)
+	pause_go = _word(left, "Go on", 38, func() -> void: resumed.emit())
+	pause_go.tooltip_text = "Escape"
+	_word(left, "Settings", 27, open_settings)
+	_word(left, "Leave the match", 27, func() -> void: leave_wanted.emit())
+	_word(left, "Quit", 27, func() -> void: quit_wanted.emit())
+	help = _stack(row, VBoxContainer.new(), 7) as VBoxContainer
 	help.alignment = BoxContainer.ALIGNMENT_CENTER
 	_list_keys()
+
+
+func _boards(sheet: Control, box: BoxContainer, gap: int) -> BoxContainer:
+	var board := PlankBoard.new()
+	sheet.add_child(board)
+	board.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	board.offset_right = 850
+	_stack(board, box, gap)
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	box.offset_left = 60
+	box.offset_right = -56
+	return box
 
 
 func _list_keys() -> void:
 	_empty(help)
 	for line: Array in [["1 to 9", "choose a job, or what to search with"], ["Right-drag", "turn the view, or swipe with two fingers"], ["Scroll, pinch", "zoom"],
-			["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Cmd or Ctrl + Z", "undo, while building"],
+			["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo, while building"],
 			["Click a note", "your own marks: hider, wood, nothing"], ["N", "the notebook away, and back"], ["Space", "hold the replay"]]:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
@@ -544,10 +547,12 @@ func _name_field(parent: Node, hint: String, key: String) -> LineEdit:
 	e.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	var keep := func() -> void:
 		var tidy := DuelGuard.name_of(e.text)
+		var lost := tidy == "" and e.text.strip_edges() != ""
+		e.placeholder_text = "Another name" if lost else hint
+		e.tooltip_text = "The letters of this game are Latin ones, and Player 1, Player 2 and You are taken." if lost else ""
 		if tidy != e.text:
 			e.text = tidy
 		Settings.put(key, tidy)
-		names_given.emit()
 	e.focus_exited.connect(keep)
 	e.text_submitted.connect(func(_t: String) -> void: keep.call())
 	return e

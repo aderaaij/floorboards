@@ -22,7 +22,6 @@ const WHY: Dictionary[String, Array] = {
 }
 
 static var _typed := "" ## The relay's address, for as long as the game runs.
-static var _window := -1 ## How the window was before.
 static var _boards: Dictionary[String, Array] = {} ## Two names at this computer to [wins, wins, draws], for as long as the game runs.
 
 var phase := "start" ## start, online, met, card, build, built, search, searched, home, reveal, result
@@ -79,8 +78,6 @@ var _lesson_at := -1
 var _lesson_book: SearchBook
 var _sitting := 0.0 ## Seconds of waiting in the own hideout.
 var _sat := 0
-var _fullscreen := false
-var _sound := true
 
 
 ## The tile of the notebook under the mouse, in the picture.
@@ -105,8 +102,6 @@ class TileLight extends Control:
 
 func _ready() -> void:
 	Progress.start()
-	if _window < 0:
-		_window = DisplayServer.window_get_mode()
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(1024, 640)
 	get_window().size_changed.connect(_fit_pixels)
@@ -124,9 +119,10 @@ func _ready() -> void:
 	canvas.add_child(hud)
 	_connect()
 	_fit_pixels()
-	_set_sound(bool(Progress.read().settings.get("sound", true)))
-	_fullscreen = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
-	hud.pause_full.set_pressed_no_signal(_fullscreen)
+	audio.set_on(bool(Settings.get_value("sound")))
+	hud.sound.set_pressed_no_signal(audio.on)
+	SettingsPanel.apply_fullscreen()
+	Settings.bus.changed.connect(_on_setting) # after the audio did, see there
 	_to_start()
 
 
@@ -163,16 +159,17 @@ func _connect() -> void:
 	hud.result_wanted.connect(_story_done)
 	hud.replay_pressed.connect(func() -> void: _tell_story(0))
 	hud.onward_pressed.connect(_another)
-	hud.sound_toggled.connect(_set_sound)
+	hud.sound_toggled.connect(func(on: bool) -> void: Settings.put("sound", on))
 	hud.view_reset.connect(reset_view)
 	hud.tile_pointed.connect(func(_t: Variant) -> void: _note_tile())
 	hud.pause_wanted.connect(func() -> void: set_paused(true))
 	hud.resumed.connect(func() -> void: set_paused(false))
-	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not _fullscreen))
 	hud.quit_wanted.connect(quit)
 
 
 func _fit_pixels() -> void:
+	if not is_inside_tree(): # the window may still change after we were taken away
+		return
 	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
 	if out and phase in ["search", "searched"]:
 		out.room = hud.free_room()
@@ -183,6 +180,13 @@ func _fit_pixels() -> void:
 func _wipe() -> void:
 	_film += 1
 	_busy = false
+	job = -1 # nor what they had in their hands
+	method = ""
+	_approach = 0.0
+	_keys_hover = false
+	_mouse = Vector2.INF
+	hud.notes_folded = false
+	hud._minutes_shown = -1.0 # or the number would count from theirs
 	yard = null
 	past.clear()
 	stories.clear()
@@ -243,7 +247,7 @@ func _to_start() -> void:
 	hud.question.visible = false
 	hud.pause.visible = false
 	hud.say_banner("")
-	audio.set_on(_sound)
+	_listen()
 	_look_from_outside("haystack") # an untouched one, behind the words
 	hud.open_start()
 	refresh()
@@ -270,8 +274,6 @@ func _back() -> void:
 		return
 	_drop_seats()
 	audio.stop()
-	if DisplayServer.window_get_mode() != _window:
-		DisplayServer.window_set_mode(_window as DisplayServer.WindowMode)
 	SceneSwap.swap(self, "res://scenes/main.tscn")
 
 
@@ -320,7 +322,7 @@ func _first() -> int:
 func _guard() -> void:
 	_wipe()
 	phase = "card"
-	AudioServer.set_bus_mute(0, true)
+	_listen(false)
 	var a := _first()
 	var who: int = [a, 1 - a, 1 - a, a, 0][_turn]
 	me = seats[who]
@@ -339,14 +341,14 @@ func _guard() -> void:
 
 ## The button on the card was pressed. Everything of the last player has been gone since the card came, so there may be sound.
 func _cover_opening() -> void:
-	audio.set_on(_sound)
+	_listen()
 	audio.play("click", -4.0)
 	if hud.cover.counting() or local:
 		audio.cue("match_strike")
 
 
 func _card_done() -> void:
-	audio.set_on(_sound)
+	_listen()
 	hud.release_focus_now()
 	var next := _go
 	_go = Callable()
@@ -507,11 +509,12 @@ func _ask_leave() -> void:
 	hud.pause.visible = false
 	hud.ask("Leave the match?", "It ends here for both of you." if phase != "result" else "There will be no other match.", "Leave", "Go on", func(yes: bool) -> void:
 		if yes:
-			_leave())
+			_leave()
+		elif hud.cover.visible:
+			hud.cover.go.grab_focus(true))
 
 
 func _leave() -> void:
-	audio.set_on(_sound)
 	_to_start()
 
 
@@ -602,6 +605,7 @@ func walk_to(id: String) -> void:
 		hud.say(c.reason)
 		audio.play("no")
 		return
+	_end_stroke()
 	past.append(yard)
 	audio.play("step")
 	_change(Duel.walk(yard, id))
@@ -610,6 +614,7 @@ func walk_to(id: String) -> void:
 func undo() -> void:
 	if phase != "build" or past.is_empty():
 		return
+	_end_stroke() # a mouse that is still down begins nothing new
 	audio.play("undo")
 	_change(past.pop_back())
 
@@ -617,6 +622,7 @@ func undo() -> void:
 func restart() -> void:
 	if phase != "build" or yard.jobs.is_empty():
 		return
+	_end_stroke()
 	past.append(yard)
 	audio.play("undo")
 	hud.say("The yard is untouched again. Undo brings your work back.")
@@ -1245,8 +1251,10 @@ func _another() -> void:
 		s.play_again()
 	if local:
 		_guesses = [{}, {}]
-		await get_tree().process_frame # the two seats tell each other
-		await get_tree().process_frame
+		for i in 2: # the two seats tell each other
+			await get_tree().process_frame
+			if not is_inside_tree() or phase != "result":
+				return
 		_turn = 0
 		_guard()
 	else:
@@ -1573,7 +1581,8 @@ func _input(e: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
-		_set_fullscreen(not _fullscreen)
+		Settings.put("fullscreen", DisplayServer.window_get_mode() < DisplayServer.WINDOW_MODE_FULLSCREEN)
+		SettingsPanel.apply_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.question.visible:
@@ -1638,27 +1647,22 @@ func reset_view() -> void:
 	rig.standard(0)
 
 
-func _set_sound(on: bool) -> void:
-	_sound = on
-	if phase != "card" or not hud.cover.visible or not local:
-		audio.set_on(on)
-	for b: SwitchButton in [hud.sound, hud.pause_sound]:
-		b.set_pressed_no_signal(on)
-		b.queue_redraw()
+## The card between two players is silent, whatever is set meanwhile.
+func _listen(on := true) -> void:
+	AudioServer.set_bus_mute(0, not on or not bool(Settings.get_value("sound")))
 
 
-func _set_fullscreen(on: bool) -> void:
-	_fullscreen = on
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
-	hud.pause_full.set_pressed_no_signal(on)
-	hud.pause_full.queue_redraw()
+func _on_setting(key: String) -> void:
+	if key == "sound":
+		_listen(not (local and phase == "card" and hud.cover.visible and not hud.cover.counting()))
+		hud.sound.set_pressed_no_signal(bool(Settings.get_value("sound")))
+		hud.sound.queue_redraw()
 
 
 func set_paused(on: bool) -> void:
 	if on == hud.pause.visible:
 		return
 	hud.open_pause(on)
-	hud.cover.held = on
 	_end_stroke()
 	_drag = 0
 	if not on:
@@ -1669,6 +1673,9 @@ func set_paused(on: bool) -> void:
 
 
 func quit() -> void:
+	set_process(false) # nobody sits anywhere any more
+	set_process_input(false)
+	hud.process_mode = PROCESS_MODE_DISABLED
 	_drop_seats()
 	audio.stop()
 	await get_tree().create_timer(0.25).timeout # the goodbye goes out, and the sound thread lets go
@@ -1678,10 +1685,21 @@ func quit() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and audio:
 		quit()
+	elif what == NOTIFICATION_EXIT_TREE:
+		if Settings.bus.changed.is_connected(_on_setting):
+			Settings.bus.changed.disconnect(_on_setting)
+	elif what == NOTIFICATION_PREDELETE:
+		for id in _views: # the place that is not on the screen belongs to nobody else
+			if is_instance_valid(_views[id]) and _views[id].get_parent() == null:
+				_views[id].free()
 
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
+	var menu: bool = hud.pause.visible or hud.question.visible
+	hud.cover.held = menu
+	for c: Control in [hud.cover, hud.panel, hud.signs, hud.banner]: # Tab stays on the boards
+		c.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if menu else Control.FOCUS_BEHAVIOR_INHERITED
 	if not local:
 		_tell() # the connection changes by itself
 		_run_lobby(dt)

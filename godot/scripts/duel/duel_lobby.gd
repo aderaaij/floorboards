@@ -13,6 +13,7 @@ var waiting := false ## We have a room with a place free.
 
 var _time := 0.0
 var _came := 0.0
+var _drawn := 0.0
 
 
 func _init() -> void:
@@ -28,7 +29,10 @@ func _process(dt: float) -> void:
 		return
 	_time += dt
 	_came = move_toward(_came, 1.0 if met else 0.0, dt * 2.4)
-	queue_redraw()
+	_drawn += dt
+	if _drawn >= DuelCover.FRAME:
+		_drawn = 0.0
+		queue_redraw()
 
 
 func _draw() -> void:

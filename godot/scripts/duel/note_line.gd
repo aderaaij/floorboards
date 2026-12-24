@@ -6,8 +6,6 @@ const SIZE := 15
 const MARGIN := 34.0
 const PACE := 46.0 ## Letters in a second.
 
-signal written
-
 var number := ""
 var line := ""
 var seed_ := 0
@@ -44,7 +42,7 @@ func _process(dt: float) -> void:
 		set_process(false)
 		if shown < 9000.0:
 			shown = 9999.0
-			written.emit()
+			queue_redraw() # the pencil is laid down
 		return
 	shown += dt * PACE
 	queue_redraw()

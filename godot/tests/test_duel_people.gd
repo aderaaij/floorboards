@@ -12,6 +12,9 @@ func run() -> bool:
 	_hello_extras()
 	_signs()
 	_with_old_copies()
+	_line_cut_anywhere()
+	_too_early()
+	_wrong_types()
 	_stories()
 	_awards()
 	_stand_up()
@@ -19,12 +22,29 @@ func run() -> bool:
 
 
 func _names() -> void:
-	for pair: Array in [["Anna", "Anna"], ["  Anna   Maria ", "Anna Maria"], ["José", "José"], ["O'Neil-B.", "O'Neil-B."], ["Аня", "Аня"], ["花子", "花子"],
+	for pair: Array in [["Anna", "Anna"], ["  Anna   Maria ", "Anna Maria"], ["José", "José"], ["O'Neil-B.", "O'Neil-B."], ["Аня", ""], ["花子", ""], ["Дмитрий", ""], ["Ελένη", ""], ["שרה", ""], ["Аnna", ""],
+			["Zoë", "Zoë"], ["Åse", "Åse"], ["Søren", "Søren"], ["João", "João"], ["Łukasz", "Łukasz"], ["Çağrı", "Çağrı"], ["Nguyễn", "Nguyễn"], ["Zoe" + char(0x308), "Zoë"],
+			[char(0x17b4) + char(0x17b5), ""], [char(0x3164), ""], [char(0x115f), ""], ["Yоu", ""], ["Y" + char(0x3bf) + "u", ""], ["Y0u", ""], ["Yóu", ""], ["Y-o u.", ""], ["𝐘𝐨𝐮", ""],
+			["Player 1", ""], ["PIayer l", ""], ["player2", ""], ["P1ayer 2.", ""], ["Player One", ""], ["Player 3", "Player 3"], ["N0body", ""], ["-.'", ""], ["Yousef", "Yousef"],
 			["", ""], ["   ", ""], [5, ""], [null, ""], [["Anna"], ""], ["[b]Anna[/b]", "bAnnab"], ["a" + char(0x202e) + "b", "ab"], ["a" + char(0x200b) + "b", "ab"],
-			["a" + char(0x301).repeat(30), "a"], ["Ann\na", "Ann a"], [char(0x1f600) + "Bo", "Bo"], ["%s%d", "sd"], ["<a href=x>", "a hrefx"]]:
+			["a" + char(0x301).repeat(30), "á"], ["x" + char(0x334).repeat(30) + "y", "xy"], ["Ann\na", "Ann a"], [char(0x1f600) + "Bo", "Bo"], ["%s%d", "sd"], ["<a href=x>", "a hrefx"]]:
 		ok(DuelGuard.name_of(pair[0]) == pair[1], "the name %s becomes '%s', not '%s'" % [str(pair[0]).left(20), pair[1], DuelGuard.name_of(pair[0])])
 	ok(DuelGuard.name_of("W".repeat(5000)).length() == DuelGuard.MAX_NAME, "a long name is cut")
+	for font: Font in [GameTheme.TEXT, GameTheme.TEXT_STRONG, GameTheme.SIGN]:
+		var has := font.get_supported_chars()
+		var lacks := ""
+		for c in DuelGuard.LETTERS + "0123456789 '-.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz":
+			lacks += "" if has.contains(c) else c
+		ok(lacks == "", "every letter that a name may have is in our own font: %s" % lacks)
 	seed(9)
+	var some := DuelGuard.LETTERS + "abcdefghijklmnopqrstuvwxyz '-.0123" + char(0x301) + char(0x308) + char(0x323)
+	for i in 300:
+		var t := ""
+		for k in 20:
+			t += some[randi() % some.length()]
+		var n := DuelGuard.name_of(t)
+		if not ok(n.length() <= DuelGuard.MAX_NAME and DuelGuard.name_of(n) == n, "cleaning letters twice changes nothing: %s" % n):
+			break
 	for i in 300:
 		var t := ""
 		for k in 20:
@@ -39,6 +59,8 @@ func _who_is_who() -> void:
 	ok(p[0].title == "Player 1" and p[1].title == "Player 2", "no names")
 	p = DuelWho.pair("anna", "Anna")
 	ok(p[0].title.to_lower() != p[1].title.to_lower(), "two of the same are told apart")
+	p = DuelWho.pair("Zoë", "Zoe")
+	ok(p[1].title == "Zoe 2", "also when they only look the same")
 	p = DuelWho.pair("W".repeat(40), "w".repeat(40))
 	ok(p[0].title.to_lower() != p[1].title.to_lower() and p[1].title.length() <= DuelGuard.MAX_NAME, "also when they are long")
 	for sly: String in ["You", "you", " YOU ", "Nobody", "", "the other"]:
@@ -181,6 +203,141 @@ func _with_old_copies() -> void:
 		ok(why.is_empty() and fresh.round_ == 2 and old.round_ == 2, "and another one: %s" % [why])
 		for n: Node in [lf, lo, fresh, old]:
 			n.free()
+
+
+## A new and an old copy, with the line cut after every single message once. Honest ones never search before both are ready.
+func _line_cut_anywhere() -> void:
+	for turned in 2:
+		for at in 40:
+			var pair: Array[Node] = [DuelSeat.new() if turned == 0 else Old.new(), Old.new() if turned == 0 else DuelSeat.new()]
+			var wires: Array[Wire] = [Wire.new(), Wire.new()]
+			var why: Array[String] = []
+			var count := [0]
+			for i in 2:
+				wires[i].other = wires[1 - i]
+				pair[i].sit(wires[i])
+				pair[i].ended.connect(func(r: String) -> void: why.append(r))
+			var flow := func() -> void:
+				while wires[0].deliver() or wires[1].deliver():
+					count[0] += 1
+					if count[0] == at:
+						for w in wires:
+							w.queue.clear()
+							w.away.emit()
+						for w in wires:
+							w.joined.emit()
+			for w in wires:
+				w.joined.emit()
+			flow.call()
+			for s in pair:
+				s.be_ready(in_hay())
+				flow.call()
+			for action: Dictionary in [{"method": "walk", "place": "haystack"}, {"method": "stab", "place": "haystack", "at": [16, 5]}, {"method": "give_up"}]:
+				for s in pair:
+					s.act(action)
+				flow.call()
+			ok(why.is_empty() and pair[0].verdict.get("ok") == true and pair[1].verdict.get("ok") == true, "cut after message %d of %d: %s" % [at, count[0], why])
+			for i in 2:
+				wires[i].free()
+				pair[i].free()
+
+
+func _too_early() -> void:
+	_sit()
+	b.be_ready(in_hay())
+	var before := b.search
+	_throw({"type": "act", "round": 1, "n": 0, "action": {"method": "walk", "place": "haystack", "at": null}})
+	ok(why_b == "strange" and b.search == before, "nobody searches b's yard before their own is promised")
+
+
+const WRONG: Array = [null, true, false, 0, -1, 3, 1.5, 1e18, "", "x", "0", [], [1], [null], ["x"], [[]], {}, {"a": 1}]
+
+
+## Every place in a message where a value stands.
+static func _paths(v: Variant, at: Array = []) -> Array:
+	var out := [at] if not at.is_empty() else []
+	for k: Variant in (v.keys() if v is Dictionary else range(v.size()) if v is Array else []):
+		out.append_array(_paths(v[k], at + [k]))
+	return out
+
+
+## Every field of every message, with every type that it should not have. A script error fails this whole file, and whatever is
+## not refused has to be harmless: the honest message after it still works.
+func _wrong_types() -> void:
+	var tried := 0
+	var refused := 0
+	for kind: String in ["hello", "hello before", "ready", "ready again", "act", "act again", "reply", "reveal", "again", "sign", "bye"]:
+		for path: Array in _paths(_good(kind)):
+			for wrong: Variant in WRONG + ["(gone)"]:
+				var good := _good(kind) # the same moment again
+				var d: Dictionary = good.duplicate(true)
+				var into: Variant = d
+				for k: Variant in path.slice(0, -1):
+					into = into[k]
+				if wrong is String and wrong == "(gone)":
+					if not into is Dictionary:
+						continue
+					into.erase(path[-1])
+				else:
+					if typeof(into[path[-1]]) == typeof(wrong) and into[path[-1]] == wrong:
+						continue
+					into[path[-1]] = wrong
+				_throw(d)
+				tried += 1
+				if why_b != "":
+					refused += 1
+					ok(why_b in (["left", "strange"] if kind == "bye" else ["strange", "version"]), "%s with %s at %s ends in a clear way: %s" % [kind, wrong, path, why_b])
+				elif kind == "ready" and b.they_ready:
+					pass # it could be true: Duel.verify sees the lie at the end
+				else:
+					_throw(good)
+					ok(why_b == ("left" if kind == "bye" else ""), "%s with %s at %s is harmless: %s" % [kind, wrong, path, why_b])
+					if kind == "ready":
+						ok(b.they_ready, "ready after a wrong one: %s at %s" % [wrong, path])
+	notes.append("%d messages with a wrong value, %d ended the match, the others were skipped" % [tried, refused])
+
+
+## Brings b to the moment where this message is due, and gives it as an honest copy would send it.
+func _good(kind: String) -> Dictionary:
+	_sit()
+	b.my_name = "Ben"
+	var type := kind.get_slice(" ", 0)
+	if kind == "hello before":
+		b.known = false
+	if type in ["ready", "act", "reply", "reveal", "again"]:
+		a.be_ready(in_hay())
+		b.be_ready(in_hay())
+	if type in ["act", "reply", "reveal", "again"] or kind == "ready again":
+		_flow()
+	match type:
+		"act":
+			a.act({"method": "walk", "place": "haystack"})
+			if kind == "act again":
+				_flow()
+		"reply":
+			_do(b, "walk", "haystack")
+			b.act({"method": "stab", "place": "haystack", "at": [16, 5]})
+			(a.link as Wire).deliver()
+		"reveal", "again":
+			_do(a, "give_up")
+			b.act({"method": "give_up"})
+			(a.link as Wire).deliver()
+			(b.link as Wire).deliver() # the reply
+			if type == "again":
+				_flow()
+				a.play_again()
+	var out := {}
+	if type == "sign":
+		out = {"type": "sign", "round": 1, "what": "knock"}
+	elif type == "bye":
+		out = {"type": "bye", "round": 1}
+	else:
+		for d in (a.link as Wire).sent:
+			if d.type == type:
+				out = d
+	(b.link as Wire).queue.clear()
+	ok(out.get("type") == type, "an honest %s to spoil" % kind)
+	return JSON.parse_string(JSON.stringify(out))
 
 
 ## A search of a yard, done step by step.
