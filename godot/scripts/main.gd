@@ -376,6 +376,7 @@ func undo() -> void:
 	if phase != "build" or history.is_empty():
 		return
 	var h: Dictionary = history.pop_back()
+	_struck = false # what is still being drawn gets a way back of its own
 	var was := state
 	state = place.spend_minutes(h.state, spent - float(h.spent))
 	audio.play("undo")
@@ -390,6 +391,7 @@ func restart() -> void:
 	if phase != "build" or _untouched():
 		return
 	_remember()
+	_struck = false
 	feel.undone(state, night_start)
 	state = night_start
 	_tick = 0.0
