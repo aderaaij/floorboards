@@ -10,9 +10,6 @@ static func swap(from: Node, path: String) -> void:
 	var parent := from.get_parent()
 	parent.remove_child(from)
 	from.queue_free()
-	var bus := AudioServer.get_bus_index("Ground") # each game makes its own
-	if bus > 0:
-		AudioServer.remove_bus(bus)
 	parent.add_child(next)
 	if parent == tree.root:
 		tree.current_scene = next
