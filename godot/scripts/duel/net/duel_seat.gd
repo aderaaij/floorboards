@@ -11,9 +11,17 @@ signal answered(action: Dictionary, reply: Dictionary) ## To our own action.
 signal asked(action: Dictionary, reply: Dictionary) ## The other one did something in our yard.
 signal revealed ## The other's yard is known and checked: see verdict.
 signal again ## A new match begins.
+signal signed(what: String) ## The other one knocked, whistled or laughed.
 signal ended(reason: String) ## The other player is gone, or their game cannot be trusted. See DuelLink.left, and "version".
 
 const RESEND := 6.0 ## An answer that takes this long is asked for again.
+
+## Small noises the players can make at each other. They say nothing about the match, and the game never makes one by itself.
+## A copy that does not name them in its hello never gets one: the first version hangs up on messages it does not know.
+const SIGNS: Array[String] = ["knock", "whistle", "laugh"]
+const SIGNS_AT_ONCE := 3.0
+const SIGN_EVERY := 4.0 ## Seconds until there is one more.
+const SIGNS_A_MATCH := 40
 
 var link: DuelLink
 var round_ := 1
@@ -31,6 +39,14 @@ var they_done := false
 var verdict := {} ## {ok, reason, yard} once it is revealed.
 var want_again := false
 var they_want_again := false
+
+var my_name := "" ## Goes out with the hello. Set it before sit().
+var their_name := "" ## Cleaned by DuelGuard. "" when they gave none, or have a copy that knows no names.
+var their_signs: Array[String] = [] ## What their copy understands.
+var signs_left := SIGNS_AT_ONCE ## Ours, for now.
+var _signs_sent := 0
+var _signs_heard := 0
+var _may_hear := SIGNS_AT_ONCE + 1.0 ## The same limit on what comes in, with a little room for a slow line.
 
 var _salt := ""
 var _their_commitment := ""
@@ -95,6 +111,20 @@ func play_again() -> void:
 	_maybe_again()
 
 
+func can_sign(what: String) -> bool:
+	return here and known and not _over and their_signs.has(what) and signs_left >= 1.0 and _signs_sent < SIGNS_A_MATCH
+
+
+## Not said again when it gets lost: a late laugh is no laugh.
+func send_sign(what: String) -> bool:
+	if not can_sign(what):
+		return false
+	signs_left -= 1.0
+	_signs_sent += 1
+	_say("sign", {"what": what})
+	return true
+
+
 func leave() -> void:
 	if not _over:
 		_over = true
@@ -131,7 +161,7 @@ func _say_reveal() -> void:
 ## Everything the other may have missed.
 func _say_all() -> void:
 	here = true
-	_say("hello", {"version": Duel.VERSION, "yard": Duel.PLACES})
+	_say("hello", {"version": Duel.VERSION, "yard": Duel.PLACES, "name": my_name, "signs": SIGNS})
 	if yard:
 		_say_ready()
 	if not pending.is_empty():
@@ -163,6 +193,8 @@ func _strange() -> void:
 
 
 func _process(dt: float) -> void:
+	signs_left = minf(SIGNS_AT_ONCE, signs_left + dt / SIGN_EVERY)
+	_may_hear = minf(SIGNS_AT_ONCE + 1.0, _may_hear + dt / SIGN_EVERY)
 	if pending.is_empty() or _over:
 		return
 	waiting += dt
@@ -208,8 +240,27 @@ func _take(d: Dictionary) -> void:
 			they_want_again = true
 			changed.emit()
 			_maybe_again()
+		"sign":
+			_sign(d)
 		_:
 			_strange()
+
+
+## Too many are not worth a quarrel: they are not heard.
+func _sign(d: Dictionary) -> void:
+	if d.size() != 3 or not d.get("what") is String or not SIGNS.has(d.what):
+		_strange()
+	elif _may_hear >= 1.0 and _signs_heard < SIGNS_A_MATCH:
+		_may_hear -= 1.0
+		_signs_heard += 1
+		signed.emit(d.what)
+
+
+## Name and signs came later than the rest, so they may be missing, but not be something else.
+func _extras_fit(d: Dictionary) -> bool:
+	if d.has("name") and (not d.name is String or d.name.length() > 80):
+		return false
+	return not d.has("signs") or (d.signs is Array and d.signs.size() <= 16 and d.signs.all(func(s: Variant) -> bool: return s is String and s.length() <= 16))
 
 
 func _hello(d: Dictionary) -> void:
@@ -218,7 +269,12 @@ func _hello(d: Dictionary) -> void:
 	elif d.version != Duel.VERSION or d.get("yard") != Array(Duel.PLACES):
 		_end("version")
 		link.close()
+	elif not _extras_fit(d):
+		_strange()
 	else:
+		if not known: # nobody becomes somebody else halfway
+			their_name = DuelGuard.name_of(d.get("name", ""))
+			their_signs = SIGNS.filter(func(s: String) -> bool: return d.get("signs", []).has(s))
 		known = true
 		if d.round == round_ + 1 and want_again:
 			_next_round()
@@ -336,6 +392,8 @@ func _next_round() -> void:
 	verdict = {}
 	want_again = false
 	they_want_again = false
+	_signs_sent = 0
+	_signs_heard = 0
 	_salt = ""
 	_their_commitment = ""
 	_their_outsides = {}

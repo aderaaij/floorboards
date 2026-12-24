@@ -351,6 +351,7 @@ func _knock(at: Array, reply: Dictionary) -> void:
 	var hit := _tile(at)
 	await _climb_to(hit, at[0] == 0)
 	var what: String = reply.film["is"]
+	await _hold()
 	for k in 2:
 		await _strike(hit, 0.3)
 		audio.play({"wine": "tap_wine", "dry": "tap_hollow"}.get(what, "tap_wood"), 0.0 if k else -4.0)
@@ -383,6 +384,8 @@ func _push(column: int, reply: Dictionary) -> void:
 	var surface: float = body.level()
 	var was := [0.0]
 	_rod.visible = true
+	_rod.position = Vector3(x, BarrelBody.TOP + 1.2, HATCH_Z)
+	await _hold()
 	await _during(0.3 + deep * 0.07, func(t: float) -> void:
 		var d := lerpf(-1.2, deep, t)
 		_rod.position = Vector3(x, BarrelBody.TOP - d, HATCH_Z)
@@ -418,7 +421,7 @@ func _pour(reply: Dictionary) -> void:
 	_pose = "pour"
 	tap.turn(true)
 	audio.play("creak", -4.0)
-	await _during(0.3)
+	await _hold()
 	var got: float = reply.film.got / float(DuelBarrel.POUR_TILES)
 	var from: float = body.level()
 	var to: float = _level_of(reply.outside)
@@ -456,6 +459,7 @@ func _prise(at: Array, reply: Dictionary) -> void:
 	await _climb_to(hit, left)
 	audio.play("prise")
 	await _during(0.62, func(t: float) -> void: _swing(hit + Vector3(sin(t * 40.0) * 0.03, 0, 0), 0.05 + 0.1 * absf(sin(t * 12.0))))
+	await _hold()
 	_burst(hit + Vector3(0, 0, 0.3), Works.WOOD)
 	_open_now({Vector2i(at[0], at[1]): reply.clues[0]["is"] if not reply.clues.is_empty() else "dry"})
 	_hammer.visible = false
@@ -474,6 +478,8 @@ func _chop(column: int, reply: Dictionary) -> void:
 	var x := column + 0.5
 	await _up_there(x)
 	_iron.visible = true
+	_iron.position = Vector3(x, BarrelBody.TOP + 1.9, HATCH_Z)
+	await _hold()
 	var clues: Array = reply.clues
 	var rows: int = clues.size() + (1 if reply.found else 0)
 	var strokes := maxi(1, ceili(rows / 4.0))
