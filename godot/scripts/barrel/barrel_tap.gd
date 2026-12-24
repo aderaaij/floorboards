@@ -4,6 +4,7 @@ extends Node3D
 
 const BRASS := Color("c9a968")
 const OUT := Vector3(11.0, -3.78, 0.14) ## The mouth of the spout.
+const KEY := Vector3(10.7, -3.02, 0.14) ## Where a hand turns it.
 
 var _stream: MeshInstance3D
 var _stream_mat: ShaderMaterial
@@ -143,6 +144,11 @@ func run(flow: float, filled: float) -> void:
 
 
 ## Open or shut, turned by hand.
+## Its key is on the move.
+func opening() -> bool:
+	return absf(_handle.rotation.x - _turned * PI / 2) > 0.1
+
+
 func turn(open: bool) -> void:
 	_turned = 1.0 if open else 0.0
 

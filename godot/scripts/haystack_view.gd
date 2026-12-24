@@ -51,6 +51,7 @@ var _was_at := Vector3.ZERO
 var _was_dog := Vector3.ZERO
 var _gaze := Vector3.RIGHT
 var _dog_gaze := Vector3.RIGHT
+var _dog_yawns := -1 ## The frame from which it has lost interest.
 var _tip := -1.0
 var _tossed := -1
 var _sniffed := 0.0
@@ -306,6 +307,7 @@ func job_hint(job: int) -> String:
 func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void:
 	var b := before as HaystackState
 	var a := after as HaystackState
+	_hands_on(job, at)
 	match job:
 		Place.Job.PULL:
 			audio.play("hay")
@@ -659,6 +661,12 @@ func start_search(r: SearchResult) -> void:
 	_tip = -1.0
 	_tossed = -1
 	_barks = 0.0
+	_dog_yawns = -1
+	for n in r.frames.size():
+		if r.frames[n].caption == "The dog yawns.":
+			_dog_yawns = n
+	if not dog.spoke.is_connected(_say):
+		dog.spoke.connect(_say)
 	_trail = PackedFloat32Array()
 	_bundle.visible = false
 	_heap.visible = b.carried > 0
@@ -751,7 +759,14 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			pass
 	var ground := at.y <= Farmyard.GROUND + 0.05
 	soldier.set_down = Vector3(0.5, 0.13, -0.25) if ground else Vector3(0.3, 0.52, -0.12)
-	soldier.act(dt, at, "stab" if doing == "fork" else doing, _gaze, false, speed)
+	_direct(a, i, phase)
+	if _fork.visible and doing in ["stab", "poke", "fork"]:
+		soldier.grip(_fork.position, _fork.basis.y, 0.3)
+	elif _fork.visible:
+		soldier.hold(_fork.position - _fork.basis.y.normalized() * 4.75)
+	elif a.dog != null:
+		soldier.hold(soldier.to_global(Vector3(-0.2, 0.6, 0.2)))
+	soldier.act(dt, at, "stab" if doing == "fork" else "found" if a.pose == "found" and doing in ["look", "walk"] else doing, _gaze, false, speed)
 	_walk_dog(dt, a, i, j, part, phase, speed)
 	_load_cart(a, b, i, part, phase)
 
@@ -973,8 +988,10 @@ func _walk_dog(dt: float, a: Dictionary, i: int, j: int, part: float, phase: Str
 			_dog_gaze = step.normalized()
 		else:
 			_dog_gaze = Vector3(1.0 if to.x < 8.0 else -1.0, 0, 0.25)
-		dog.act(dt, to, _dog_gaze, true, found and result.kind == "scent", speed)
-		var hand := soldier.to_global(Vector3(-0.2, 0.62, 0.12))
+		var bored := _dog_yawns >= 0 and i >= _dog_yawns
+		dog.mood = "yawn" if bored and step.length() < 0.004 else ""
+		dog.act(dt, to, _dog_gaze, not bored, (found and result.kind == "scent") or dog.mood == "yawn", speed)
+		var hand := soldier.hand_l()
 		var way := dog.collar() - hand
 		var up := way.normalized()
 		var side := up.cross(Vector3.BACK).normalized()
@@ -1063,6 +1080,7 @@ func _process(dt: float) -> void:
 	if absf(_dim - to) > 0.001:
 		_dim = lerpf(_dim, to, 1.0 - exp(-dt * 1.8))
 		_set_dim(_dim)
+	hider.carrying = _bundle.visible
 	if _bundle.visible: # held against the chest
 		_bundle.position = hider.position + (Vector3(0, 0.62, 0.72) if not hider.lying else Vector3(-0.25, 0.42, 0.55))
 	if rig:

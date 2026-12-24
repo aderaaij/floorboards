@@ -33,6 +33,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 
 func begin_night(s: GameState) -> void:
 	state = s
+	_cast(s)
 
 
 ## way: 0 far off, 1 here. ghost: where the hovered job would put him, or -1. on_road: he has not arrived yet.
@@ -166,17 +167,76 @@ func show_check(_check: Dictionary) -> void:
 
 
 func idle(dt: float) -> void:
-	hider.act(dt, 0.0, 0.0, 0.4 + sin(Time.get_ticks_msec() * 0.0003) * 0.3, "", 0.0, 0.18)
+	hider.watch_for = _pointed_at(dt)
+	var late := 1.0 - state.minutes_left / maxf(1.0, state.minutes_total) if state else 0.0
+	hider.act(dt, 0.4 * smoothstep(0.7, 1.0, late), 0.0, 0.4 + sin(Time.get_ticks_msec() * 0.0003) * 0.3, "", 0.0, 0.18)
 
 
 # --- The search --------------------------------------------------------------------------------------------------
 
 func start_search(r: SearchResult) -> void:
 	result = r
+	hider.safe = false
+	_leaves_at = r.frames.size()
+	while _leaves_at > 0 and r.frames[_leaves_at - 1].pose in ["walk", "climb"] and r.frames[_leaves_at - 1].check == -1:
+		_leaves_at -= 1
 
 
 func end_search() -> void:
 	result = null
+	hider.safe = false
+	hider.watch_for = HiderFigure.NOWHERE
+	soldier.going = false
+	soldier.easy = false
+
+
+# --- The people --------------------------------------------------------------------------------------------------
+
+var _leaves_at := 0 ## The frame from which he only walks away.
+var _mouse := Vector2.ZERO
+var _still := 9.0
+
+
+## Who comes tonight, and what the work here leaves on the player.
+func _cast(s: GameState) -> void:
+	soldier.dress(Cast.who(place.id(), s.night, s.visit))
+	if s.visit == 0:
+		hider.belong(place.id())
+	if not soldier.spoke.is_connected(_say):
+		soldier.spoke.connect(_say)
+
+
+func _say(key: String) -> void:
+	audio.cue(key)
+
+
+## The player in the picture looks where the player at the desk points, for as long as the mouse is alive.
+func _pointed_at(dt: float) -> Vector3:
+	var mouse := get_viewport().get_mouse_position()
+	_still = 0.0 if mouse != _mouse else _still + dt
+	_mouse = mouse
+	if _still > 2.5 or not state:
+		return HiderFigure.NOWHERE
+	var hit: Variant = rig.on_layer(mouse, state.player.z)
+	return hit if hit != null else HiderFigure.NOWHERE
+
+
+## Tells the two of them how things stand in this frame, before they act.
+func _direct(a: Dictionary, i: int, phase: String) -> void:
+	var found: bool = a.pose == "found"
+	hider.safe = phase == "survived"
+	hider.watch_for = soldier.lantern.global_position if soldier.visible else HiderFigure.NOWHERE
+	soldier.going = not result.found and i >= _leaves_at
+	soldier.easy = a.pose == "look" and not (a.get("smoke", PackedFloat32Array()) as PackedFloat32Array).is_empty()
+	soldier.watch_for = SoldierFigure.NOWHERE
+	if found:
+		soldier.watch_for = MeshKit.at(result.at) if result.kind in ["pipe", "wall", "thunk", "tap"] else hider.to_global(Vector3(0, 0.55, 0.2))
+
+
+## The player's hands go to the job just done.
+func _hands_on(job: int, at: Vector3i) -> void:
+	if job != Place.Job.MOVE and job != Place.Job.SCATTER:
+		hider.works(MeshKit.at(at), job in [Place.Job.BOARDS, Place.Job.CLAY, Place.Job.WALL, Place.Job.STUFF, Place.Job.BOARD, Place.Job.COMB, Place.Job.PIPE, Place.Job.HOSE])
 
 
 ## Shows the moment at playhead. Returns how near he is to the player, 0 to 1.

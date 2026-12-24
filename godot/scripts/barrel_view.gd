@@ -236,6 +236,7 @@ static func _hose_ends(b: BarrelState) -> Array:
 
 
 func seat_player(s: GameState, at_once: bool) -> void:
+	hider.afloat = (s as BarrelState).at_hatch()
 	hider.place_at(_seat(s as BarrelState), at_once)
 
 
@@ -303,6 +304,7 @@ func job_hint(job: int) -> String:
 func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void:
 	var b := before as BarrelState
 	var i := b.idx(at)
+	_hands_on(job, at)
 	match job:
 		Place.Job.WALL:
 			audio.play("wall")
@@ -473,7 +475,12 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			if step.length() > 0.004:
 				_gaze = step.normalized()
 	soldier.set_down = Vector3(6.75 - at.x, 0.21, -1.0 - at.z) / SIZE # on the lid, beside the hatch
-	soldier.act(dt, at, _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
+	_direct(a, i, phase)
+	if _rod.visible:
+		soldier.grip(_rod.position, Vector3.UP, 0.3, -0.25 * soldier.push)
+	elif _doing == "pour" and tap.opening():
+		soldier.hold(BarrelTap.KEY)
+	soldier.act(dt, at, "found" if a.pose == "found" and not _rod.visible else _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
 	cellar.show_visitor(soldier.lantern.global_position, at)
 	_push_rod(a, b, part, phase)
 	_run_tap(a, i, phase)

@@ -638,9 +638,16 @@ func _dig(at: Array, reply: Dictionary) -> void:
 
 # --- The dog -----------------------------------------------------------------------------------------------------
 
+func _take_hold() -> void:
+	if _fork.visible:
+		soldier.grip(_fork.position, _fork.basis.y, 0.3)
+	elif dog and dog.visible:
+		soldier.hold(soldier.to_global(Vector3(-0.2, 0.6, 0.2)))
+
+
 func _lead(dt: float) -> void:
 	dog.act(dt, _nose, _dog_gaze, _sniffs, _sits, 1.6)
-	var hand := soldier.to_global(Vector3(-0.2, 0.62, 0.12))
+	var hand := soldier.hand_l()
 	var way := dog.collar() - hand
 	var up := way.normalized()
 	var side := up.cross(Vector3.BACK).normalized()
@@ -679,6 +686,7 @@ func _smell(reply: Dictionary) -> void:
 		_pose = "look"
 		_sniffs = false
 		_sits = true
+		dog.mood = "yawn"
 		_dog_gaze = Vector3(0.1, 0, 1)
 		_answer("no_scent", Vector3(_nose.x, g + 2.6, z), 2.2)
 		audio.play("sniff", -6.0)
@@ -815,6 +823,8 @@ func _retire() -> void:
 	if mine == _turn:
 		_pose = "look"
 		_gaze = Vector3(0.8, 0, -0.4)
+		if book and not book.history.is_empty():
+			soldier.does("shrug")
 
 
 func _process(dt: float) -> void:
