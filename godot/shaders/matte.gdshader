@@ -14,11 +14,20 @@ uniform float front = 10.0; // the cut: what lies behind it, below ground, sits 
 uniform float sky_y = 0.0; // above this everything is in the open, and any light reaches it
 uniform float cut_z = 10.0; // hides what stands in front of the cut
 
+uniform float sway = 0.0; // trees and bushes: how far the top moves in the wind
+uniform float tall = 1.0; // the height of the model, for the sway
+
 varying vec3 world;
 varying vec3 world_normal;
 varying float lit_here;
 
 void vertex() {
+	if (sway > 0.0) {
+		vec3 root = MODEL_MATRIX[3].xyz;
+		float high = max(VERTEX.y / tall, 0.0);
+		float blow = sin(TIME * 1.1 + root.x * 0.35 + root.z * 0.2) * 0.6 + sin(TIME * 2.7 + root.x * 1.3) * 0.25 + 0.4;
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(blow * sway * high * high, 0.0, 0.0);
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
