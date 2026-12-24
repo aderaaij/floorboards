@@ -253,15 +253,15 @@ func open_places() -> void:
 		var titles: Array[String] = []
 		var open_: Array[bool] = []
 		var survived: Array[bool] = []
-		var medals: Array[int] = []
+		var buttons: Array[Array] = []
 		for n in range(1, p.night_count() + 1):
 			titles.append(p.night_info(n).title)
 			open_.append((n == now and not done) or (n <= most and not NightBook.open(id, n).is_empty()))
 			survived.append(n < most or done or NightBook.is_finished(id))
-			medals.append(NightBook.medal(id, n))
-			survived[-1] = survived[-1] or medals[-1] > 0
+			buttons.append(Journal.buttons(id, n))
+			survived[-1] = survived[-1] or Journal.medal(id, n) > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
-			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "medals": medals})
+			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "buttons": buttons})
 	front.open_places(list)
 
 
@@ -401,6 +401,7 @@ func undo() -> void:
 		return
 	_end_stroke() # dragging on would be new work that no undo knows of
 	var h: Dictionary = history.pop_back()
+	_struck = false # what is still being drawn gets a way back of its own
 	var was := state
 	state = place.spend_minutes(h.state, spent - float(h.spent))
 	audio.play("undo")
@@ -416,6 +417,7 @@ func restart() -> void:
 		return
 	_end_stroke()
 	_remember()
+	_struck = false
 	feel.undone(state, night_start)
 	state = night_start
 	_tick = 0.0
@@ -463,16 +465,47 @@ func _brief() -> void:
 	refresh()
 
 
-## The sheet lies on the side where it does not cover whoever has to hide.
+## The sheet lies on the side where there is less to see, and the camera steps aside until the hider, and as much of their work
+## as fits, is beside it.
 func _seat_card() -> void:
-	var at := rig.unproject_position(view.hider.global_position).x / hud.size.x
-	hud.lay_card(at < 0.45)
+	if not hud.card.visible:
+		return
+	rig.standard(layer)
+	var wide := hud.size.x
+	var you := rig.lands_at(view.me()).x
+	var right := you < wide * 0.5
+	hud.lay_card(right)
+	var sheet := hud.card_paper.size.x + wide * 0.055 + 34.0
+	var from := 34.0 if right else sheet
+	var to := wide - sheet if right else wide - 34.0
+	var low := you - 45.0
+	var high := you + 45.0
+	for p in _work():
+		var x := rig.lands_at(MeshKit.at(p)).x
+		if maxf(high, x + 24.0) - minf(low, x - 24.0) <= to - from: # what does not fit is left out
+			low = minf(low, x - 24.0)
+			high = maxf(high, x + 24.0)
+	rig.aside(maxf(0.0, from - low) - maxf(0.0, high - to))
+
+
+## The tiles that are not as they were before the first night.
+func _work() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var untouched := place.new_game().grid
+	var w: int = state.get("width") if "width" in state else Sim.W
+	var h: int = state.get("height") if "height" in state else Sim.H
+	if untouched.size() == state.grid.size():
+		for i in untouched.size():
+			if untouched[i] != state.grid[i]:
+				@warning_ignore("integer_division")
+				out.append(Vector3i(i % w, (i / w) % h, i / (w * h)))
+	return out
 
 
 func _ending() -> void:
 	Progress.together(func() -> void:
 		phase = "end"
-		hud.lay_card(false)
+		_seat_card.call_deferred()
 		NightBook.finish(place.id())
 		hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
 		refresh()
@@ -486,6 +519,7 @@ func _card_done() -> void:
 		return
 	_leave_front()
 	hud.card.visible = false
+	rig.standard(layer)
 	phase = "build"
 	if state.night == 1 and state.visit == 0 and history.is_empty() and view.first_words:
 		hud.say(view.first_words)
@@ -923,12 +957,33 @@ func _try_tile(p: Vector3i, first: bool, n: int = 0) -> void:
 	_done = p
 
 
+## With Shift in the hay: pull, crawl in, and stuff the way shut behind you. Each is a job like any other, and all of it is one
+## undo.
+func _crawl(p: Vector3i, first: bool, n: int = 0) -> void:
+	var steps := HayCrawl.steps(place, state, p)
+	if steps.is_empty():
+		_try_tile(p, first, n)
+		return
+	var was := _many
+	if not _struck:
+		_remember()
+		_struck = true
+	_many = true
+	for s in steps:
+		_perform(s[0], s[1], n)
+	_many = was
+	if not _many:
+		_show()
+		refresh()
+	_done = p
+
+
 func _end_stroke() -> void:
 	_stroke = false
 	_struck = false
 
 
-func _follow_mouse(mouse: Vector2) -> void:
+func _follow_mouse(mouse: Vector2, crawl: bool) -> void:
 	var p: Variant = view.tile_under(mouse, layer)
 	_hover = p
 	_keys_hover = false
@@ -944,7 +999,10 @@ func _follow_mouse(mouse: Vector2) -> void:
 				at.x += signi(to.x - at.x)
 			else:
 				at.y += signi(to.y - at.y)
-			_try_tile(at, false, n)
+			if crawl and HayCrawl.can(place, job):
+				_crawl(at, false, n)
+			else:
+				_try_tile(at, false, n)
 			n += 1
 		_many = false
 		_last_tile = to
@@ -965,7 +1023,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif _drag == MOUSE_BUTTON_MIDDLE:
 			rig.slide(m.relative)
 		elif phase == "build":
-			_follow_mouse(m.position)
+			_follow_mouse(m.position, m.shift_pressed)
 	elif e is InputEventMagnifyGesture:
 		rig.zoom(1.0 / clampf((e as InputEventMagnifyGesture).factor, 0.5, 2.0), (e as InputEventMagnifyGesture).position)
 	elif e is InputEventPanGesture:
@@ -999,7 +1057,10 @@ func _mouse_button(b: InputEventMouseButton) -> void:
 				_struck = false
 				_last_tile = p
 				_hover = p
-				_try_tile(p, true)
+				if b.shift_pressed and HayCrawl.can(place, job):
+					_crawl(p, true)
+				else:
+					_try_tile(p, true)
 		MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 			if b.pressed and _drag == 0:
 				_drag = b.button_index
@@ -1085,7 +1146,10 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif (k.keycode == KEY_ENTER or k.keycode == KEY_SPACE) and _hover != null and not k.echo:
 		_struck = false
-		_try_tile(_hover, true)
+		if k.shift_pressed and HayCrawl.can(place, job):
+			_crawl(_hover, true)
+		else:
+			_try_tile(_hover, true)
 		_struck = false
 		get_viewport().set_input_as_handled()
 
@@ -1131,8 +1195,9 @@ func set_paused(on: bool) -> void:
 func quit() -> void:
 	_save()
 	Settings.write()
+	process_mode = PROCESS_MODE_DISABLED # or the search goes on and makes new sounds
 	audio.stop()
-	await get_tree().create_timer(0.12).timeout # the sound thread lets go of the loops
+	await get_tree().create_timer(0.25).timeout # the sound thread lets go of the loops
 	get_tree().quit()
 
 
@@ -1170,7 +1235,7 @@ func _process(dt: float) -> void:
 			_save()
 	if not front.visible:
 		audio.follow(phase, place.id(), state.night, state.minutes_left / state.minutes_total)
-	if hud.pause.visible or front.visible:
+	if hud.halted() or front.visible:
 		return
 	match phase:
 		"build":

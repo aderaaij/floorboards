@@ -42,7 +42,6 @@ var _mist_mats: Array[ShaderMaterial] = []
 var _ridge_mats: Array[StandardMaterial3D] = []
 var _rain: MultiMeshInstance3D
 var _leaves: MultiMeshInstance3D
-var _grass_on: MultiMeshInstance3D
 var _fringe: MultiMeshInstance3D
 var _tufts: Array[MultiMeshInstance3D] = []
 var _window: MeshInstance3D
@@ -106,10 +105,6 @@ func _quality() -> void:
 	_rain.multimesh.visible_instance_count = int(_rain.multimesh.instance_count * part)
 	for i in _mist.size():
 		_mist[i].visible = Graphics.level > 0 or i % 2 == 0
-
-
-func cut_materials() -> Array[ShaderMaterial]:
-	return _cut_materials
 
 
 func lit_materials() -> Array[ShaderMaterial]:

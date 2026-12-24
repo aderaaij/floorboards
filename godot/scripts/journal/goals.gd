@@ -4,8 +4,8 @@ extends VBoxContainer
 
 ## best: what Journal.best says. par: what Par.of says; without one there is only the first button. fresh: which are new,
 ## as {survived, quick, dare}. left: the minutes left over just now, or -1.
-func fill(best: Dictionary, par: Dictionary, on_paper: bool, fresh: Dictionary = {}, left: int = -1) -> void:
-	add_theme_constant_override("separation", 5 if on_paper else 7)
+func fill(best: Dictionary, par: Dictionary, fresh: Dictionary = {}, left: int = -1) -> void:
+	add_theme_constant_override("separation", 5)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	for c in get_children():
 		remove_child(c)
@@ -26,9 +26,9 @@ func fill(best: Dictionary, par: Dictionary, on_paper: bool, fresh: Dictionary =
 		row.mouse_filter = MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 11)
 		add_child(row)
-		var b := CoatButton.new(r[0], 30.0 if on_paper else 26.0)
+		var b := CoatButton.new(r[0], 30.0)
 		b.earned = r[1]
-		b.chalk = Paper.FAINT if on_paper else GameTheme.MOON_FAINT
+		b.chalk = PaperSheet.FAINT
 		row.add_child(b)
 		if fresh.get(r[3], false):
 			b.drop(wait)
@@ -39,9 +39,8 @@ func fill(best: Dictionary, par: Dictionary, on_paper: bool, fresh: Dictionary =
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.size_flags_vertical = SIZE_SHRINK_CENTER
-		l.add_theme_font_size_override("font_size", 15 if on_paper else 16)
+		l.add_theme_font_size_override("font_size", 15)
 		l.add_theme_constant_override("line_spacing", -1)
-		if on_paper:
-			l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
-		l.add_theme_color_override("font_color", (Paper.INK if r[1] else Paper.FAINT) if on_paper else (GameTheme.MOON if r[1] else GameTheme.MOON_DIM))
+		l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
+		l.add_theme_color_override("font_color", PaperSheet.INK if r[1] else PaperSheet.FAINT)
 		row.add_child(l)

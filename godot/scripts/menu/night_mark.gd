@@ -1,19 +1,19 @@
 class_name NightMark
 extends Button
 ## One night on the sign of a place, in chalk: ticked when it was survived, ringed when it is the one to go on with. The
-## strokes under it are its medal.
+## buttons under it are the ones that were earned there.
 
 var night := 1
 var survived := false
 var current := false
-var medal := 0
+var buttons: Array[int] = [] ## Kinds of CoatButton.
 
 
-func _init(night_: int, title: String, open_: bool, survived_: bool, current_: bool, medal_: int) -> void:
+func _init(night_: int, title: String, open_: bool, survived_: bool, current_: bool, buttons_: Array[int]) -> void:
 	night = night_
 	survived = survived_
 	current = current_
-	medal = medal_
+	buttons = buttons_
 	disabled = not open_
 	focus_mode = FOCUS_ALL if open_ else FOCUS_NONE
 	accessibility_name = "Night %d%s" % [night, ": " + title if open_ else ", not reached"]
@@ -34,9 +34,8 @@ func _draw() -> void:
 	draw_string(GameTheme.SIGN, mid + Vector2(-w / 2, 9), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, ink)
 	if current or lit:
 		Chalk.ring(self, mid, Vector2(17, 17), Chalk.WHITE, 2.8 if lit else 2.0, night)
-	if medal > 0:
-		for i in medal:
-			var x := mid.x + (i - (medal - 1) / 2.0) * 8.0
-			Chalk.line(self, Vector2(x + 1, 39), Vector2(x - 1, 48), Chalk.WHITE, 2.6, night * 3 + i)
+	if not buttons.is_empty():
+		for i in buttons.size():
+			CoatButton.draw_on(self, Vector2(mid.x + (i - (buttons.size() - 1) / 2.0) * 13.0, 45), 6.0, buttons[i], true)
 	elif survived:
 		Chalk.tick(self, Vector2(mid.x - 1, 43), 11.0, ink, 2.2, night)

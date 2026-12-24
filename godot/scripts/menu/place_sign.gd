@@ -13,7 +13,7 @@ var marks: Array[NightMark] = []
 var _line: Label
 
 
-## place_: {id, title, nights, night, done, begun, here}, and for each night titles, open, survived and medals.
+## place_: {id, title, nights, night, done, begun, here}, and for each night titles, open, survived and buttons.
 func _init(place_: Dictionary) -> void:
 	place = place_
 	size = Vector2(WIDE, 140)
@@ -28,7 +28,7 @@ func _ready() -> void:
 	_watch(word, words())
 	for i in int(place.nights):
 		var n := i + 1
-		var m := NightMark.new(n, place.titles[i], place.open[i], place.survived[i], place.begun and not place.done and n == int(place.night), place.medals[i])
+		var m := NightMark.new(n, place.titles[i], place.open[i], place.survived[i], place.begun and not place.done and n == int(place.night), place.buttons[i])
 		add_child(m)
 		m.position = Vector2(10 + i * 45, 77)
 		m.pressed.connect(func() -> void: picked.emit(place.id, n))

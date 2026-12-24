@@ -167,8 +167,8 @@ func open() -> void:
 	# the window may have been changed by its own buttons
 	if DisplayServer.get_name() != "headless":
 		Settings.put("fullscreen", DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN)
-	visible = true
 	move_to_front()
+	visible = true
 	_in = 1.0 if Settings.get_value("calm") else 0.0
 	_slide()
 	ticks.sound.grab_focus(true)

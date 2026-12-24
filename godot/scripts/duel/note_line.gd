@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var left := int(shown)
-	DuelPaper.hand(self, number, Vector2(MARGIN - 11 - number.length() * 8.4, SIZE + 1), SIZE, DuelPaper.RED, left, seed_)
+	DuelPaper.hand(self, number, Vector2(MARGIN - 9 - DuelPaper.hand_width(number, SIZE), SIZE + 1), SIZE, DuelPaper.RED, left, seed_)
 	left -= number.length()
 	var pen := Vector2(MARGIN, SIZE + 1)
 	for i in _rows.size():

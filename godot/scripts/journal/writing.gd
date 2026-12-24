@@ -4,7 +4,7 @@ extends Control
 
 signal written
 
-var ink := Color("2b3038")
+var ink := PaperSheet.INK
 var tall := 17.0
 var thick := 1.5
 var wide := 420.0
