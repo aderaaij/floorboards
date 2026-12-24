@@ -51,7 +51,7 @@ var go_out: Button
 var layer_name: Label
 var undo: Button
 var restart: Button
-var come: Button
+var come: HoldButton
 var dock_build: Control
 var dock_search: Control
 var dock_result: Control
@@ -298,7 +298,8 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 		lines.append(["Alt + scroll", "change layer"])
 	if HayCrawl.can(view.place, Place.Job.PULL):
 		lines.append(["Shift + pull", "crawl on, and stuff it shut behind you"])
-	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo"], ["Escape", "menu"]])
+	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Tab", "to the buttons, and arrows back"],
+		["Hold %s" % KeyPlaces.label(HoldButton.KEY), view.come_words.left(1).to_lower() + view.come_words.substr(1)], [Keys.undo(), "undo"], ["Escape", "menu"]])
 	for line in lines:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
@@ -383,7 +384,7 @@ func _dock() -> void:
 	undo.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	restart = _button(side, "Restart night", "PlainButton", func() -> void: restart_pressed.emit())
 	restart.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	come = _button(dock_build, "Let the patrol come", "MainButton", func() -> void: come_pressed.emit())
+	come = _hold_button(dock_build, "Let the patrol come", func() -> void: come_pressed.emit())
 
 	dock_search = _section(26)
 	caption = _label(dock_search, "", "Sign", 33)
@@ -423,6 +424,15 @@ func _dock() -> void:
 	for dock: Container in [dock_search, dock_result]:
 		dock.sort_children.connect(_seat_layers)
 		dock.visibility_changed.connect(_seat_layers)
+
+
+func _hold_button(parent: Node, text: String, done: Callable) -> HoldButton:
+	var b := HoldButton.new(text)
+	b.closed = covered
+	b.pressed.connect(done)
+	b.tapped.connect(func() -> void: say("Hold %s for that, until the button is full." % KeyPlaces.label(HoldButton.KEY)))
+	parent.add_child(b)
+	return b
 
 
 ## Keeps the place of the layers free between the words on the left and the buttons on the right.
@@ -696,10 +706,35 @@ func release_focus_now() -> void:
 		f.release_focus()
 
 
+## Tab, while nothing has the focus: the keyboard goes to the lit button of the moment, or to the first there is.
+func tab_in() -> bool:
+	if top.now() or get_viewport().gui_get_focus_owner():
+		return false
+	var to: Button = null
+	for b: BaseButton in find_children("*", "BaseButton", true, false):
+		if not b is Button or not TopLayer._can(b):
+			continue
+		if b.theme_type_variation in ["MainButton", "HoldButton"]:
+			to = b
+			break
+		if to == null:
+			to = b
+	if to:
+		to.grab_focus()
+	return to != null
+
+
+## The arrows belong to the ground. A button that has the focus gives it back.
+func arrows_back(k: InputEventKey) -> void:
+	if k.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN] and not covered():
+		release_focus_now()
+
+
 func open_pause(on: bool) -> void:
 	pause.visible = on
-	_menu.visible = true
-	_sure.visible = false
+	if _menu: # the duel has a menu of its own
+		_menu.visible = true
+		_sure.visible = false
 	if on:
 		pause_go.grab_focus()
 

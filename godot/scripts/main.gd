@@ -1151,6 +1151,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
+	if phase == "build":
+		hud.arrows_back(k)
 	if KeyPlaces.fullscreen(k):
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
@@ -1188,6 +1190,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
 	var code := KeyPlaces.of(k)
+	if code == KEY_TAB and hud.tab_in():
+		get_viewport().set_input_as_handled()
+		return
 	match code:
 		KEY_E:
 			set_layer(layer + 1)

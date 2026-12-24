@@ -1628,6 +1628,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
+	if phase in ["build", "search"]:
+		hud.arrows_back(k)
 	if KeyPlaces.fullscreen(k):
 		Settings.put("fullscreen", not Graphics.fullscreen())
 		SettingsPanel.apply_fullscreen()
@@ -1651,6 +1653,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
 	var code := KeyPlaces.of(k)
+	if code == KEY_TAB and hud.tab_in():
+		get_viewport().set_input_as_handled()
+		return
 	if code == KEY_V:
 		reset_view()
 	elif k.keycode == KEY_N and hud.note_tab.is_visible_in_tree() and not k.echo:
