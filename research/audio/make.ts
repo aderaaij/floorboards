@@ -14,7 +14,7 @@ if (what !== "sounds") for (const [name, make] of Object.entries(PIECES)) {
 	console.log(`${name}: gain ${gain.toFixed(1)} peak ${peak.toFixed(1)} notes ${notes} clashes ${clashes(p.score).join("; ") || "none"}`);
 	for (const [k, s] of Object.entries(p.stems)) {
 		console.log(`  ${k.padEnd(18)} ${(s.n / 44100).toFixed(2)} s  ${loudness(s).toFixed(1)} LUFS  loudest ${loudest(s).toFixed(1)}  peak ${todb(s.peak()).toFixed(1)}  above 5 kHz ${above(s, 5000).toFixed(0)} dB`);
-		ogg(`${TO}music/${k}.ogg`, s, name === "title" ? 0.3 : 0.2); if (OUT) await wav(`${OUT}/${k}.wav`, s);
+		ogg(`${TO}music/${k}.ogg`, s, k === "search_far" ? 0.6 : name === "title" ? 0.3 : 0.2) /* a drone over the seam wants the finer grain */; if (OUT) await wav(`${OUT}/${k}.wav`, s);
 	}
 }
 if (what !== "music") for (const [name, e] of Object.entries(SOUNDS)) {
