@@ -242,7 +242,7 @@ func panel_width() -> float:
 	if story.visible:
 		return 330.0
 	if tabs_row.visible and (cards.visible or notes_folded):
-		return 304.0 if cards.fold or notes_folded else 312.0
+		return 312.0
 	return _page(_window().x)
 
 
@@ -275,7 +275,8 @@ func _lay_out() -> void:
 	panel.reset_size.call_deferred() # once the lines inside have found their height
 	stage.middle = (EDGE + wide + _window().x) / 2 / _window().x if panel.visible else 0.5
 	signs.reset_size()
-	signs.position = Vector2(_window().x - signs.size.x - 20, 96)
+	signs.position = Vector2(_window().x - signs.size.x - 20, 96) if not result.visible \
+		else Vector2((_window().x - signs.size.x) / 2, _window().y - signs.size.y - 14).round()
 	_place_clue()
 
 

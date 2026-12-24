@@ -72,6 +72,7 @@ var _acted := false
 var _beats: Array[Dictionary] = [] ## The steps of the story that is told now.
 var _pulse := 0.0 ## Until the next heartbeat.
 var _met_for := 0.0
+var _silent := false ## The last call was not answered.
 var _lesson := "" ## The method whose reach is shown while building.
 var _lesson_for := 0.0
 var _lesson_at := -1
@@ -403,6 +404,7 @@ func connect_to(url: String, code: String) -> void:
 	s.again.connect(_new_round)
 	s.ended.connect(_ended)
 	s.signed.connect(_hear_noise)
+	_silent = false
 	hud.online_says.text = "Calling…"
 	if code == "":
 		line.start(tidy)
@@ -427,7 +429,7 @@ func _run_lobby(dt: float) -> void:
 	l.them = people[1].title
 	l.here = line != null and line.state in [SocketLink.TOGETHER, SocketLink.AWAY]
 	l.waiting = line != null and line.state == SocketLink.ALONE
-	l.relay = "" if line == null else "calling" if line.state in [SocketLink.IDLE, SocketLink.DIALING] else "lost" if line.state == SocketLink.BROKEN else "there"
+	l.relay = ("silent" if _silent else "") if line == null else "calling" if line.state in [SocketLink.IDLE, SocketLink.DIALING] else "lost" if line.state == SocketLink.BROKEN else "there"
 	hud.copy.visible = not l.met
 	if phase == "met" and not hud.question.visible:
 		_met_for += dt
@@ -479,6 +481,7 @@ func _to_search() -> void:
 func _ended(reason: String) -> void:
 	if phase in ["online", "met"]:
 		_drop_seats()
+		_silent = reason in ["unreachable", "silence"]
 		_open_online(WHY.get(reason, WHY.strange)[1])
 		audio.play("no")
 		return
@@ -691,6 +694,8 @@ func _sit(dt: float) -> void:
 ## Between the notebook and the own hideout, while the other one still searches.
 func _home_or_notes() -> void:
 	audio.play("click", -4.0)
+	hud.stage.clear() # a "Found" from our own search would look as if it was about us
+	_marks.clear()
 	if phase == "searched" and not local:
 		phase = "home"
 		yard = me.yard # as it was built, never as it is by now
@@ -711,6 +716,7 @@ func _home_or_notes() -> void:
 func _show_own(id: String) -> void:
 	var s := yard.places[id]
 	view.begin_night(s)
+	view.set_clock(_approach if phase == "built" else 1.0, -1.0, phase == "built") # the soldiers are on their way, or here
 	view.show_state(s, 0, false, true)
 	view.hider.visible = id == yard.here
 	view.seat_player(s, true)
@@ -1219,6 +1225,7 @@ func _result() -> void:
 	r.wins = wins
 	r.draws = draws
 	r.open(_calm())
+	hud._lay_out() # the noises make room for the score
 	hud.result_title.text = "Another one?"
 	hud.result_hint.text = "%s hides first next time." % people[seats[0].round_ % 2].title if local else "The yard is as good as new."
 	hud.onward.text = "Another match"

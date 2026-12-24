@@ -8,7 +8,7 @@ var you := "You"
 var them := "" ## The name, once they are here.
 var here := false ## The other one is in the room.
 var met := false ## And said hello.
-var relay := "" ## "" not asked yet, "calling", "there", "lost"
+var relay := "" ## "" not asked yet, "calling", "there", "lost", "silent"
 var waiting := false ## We have a room with a place free.
 
 var _time := 0.0
@@ -54,7 +54,7 @@ func _draw() -> void:
 		while letters > 14 and GameTheme.SIGN.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > s * 3.3:
 			letters -= 1
 		draw_string(GameTheme.SIGN, Vector2(x - s * 1.75, ground + 42), name_, HORIZONTAL_ALIGNMENT_CENTER, s * 3.5, letters, GameTheme.MOON if i == 0 or met else GameTheme.MOON_FAINT)
-	var rows := [["Relay", {"": "not called yet", "calling": "calling", "there": "connected", "lost": "lost, trying again"}[relay], relay == "there", relay in ["calling", "lost"]],
+	var rows := [["Relay", {"": "not called yet", "calling": "calling", "there": "connected", "lost": "lost, trying again", "silent": "no answer"}[relay], relay == "there", relay in ["calling", "lost"]],
 		["Other player", "here" if met else "just came in" if here else "waiting for them" if waiting else "not here", met, waiting or here]]
 	for i in 2:
 		var y := ground + 84 + i * 27
