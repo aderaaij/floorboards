@@ -828,7 +828,7 @@ func _input(e: InputEvent) -> void:
 			_drag = 0
 		if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_end_stroke()
-			if phase == "build" and not hud.pause.visible:
+			if phase == "build" and not hud.covered():
 				hud.release_focus_now.call_deferred()
 	var k := e as InputEventKey
 	if k == null or not k.pressed:

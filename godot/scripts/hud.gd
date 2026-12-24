@@ -28,6 +28,7 @@ signal quit_wanted
 signal title_wanted
 
 const DOCK := 104.0
+const LAYERS_RIGHT := -364.0 ## Where the layers end, from the right edge, unless the buttons need more.
 
 var tools: Array[JobButton] = []
 var minutes: Label
@@ -58,6 +59,8 @@ var fast: Button
 var result_title: Label
 var result_hint: Label
 var replay: Button
+var _room_search: Control
+var _room_result: Control
 var onward: Button
 var tip: PanelContainer
 var tip_text: Label
@@ -311,8 +314,8 @@ func _layer_box() -> void:
 	_chrome.append(row)
 	row.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
 	row.grow_horizontal = GROW_DIRECTION_BEGIN
-	row.offset_right = -364
-	row.offset_left = -364
+	row.offset_right = LAYERS_RIGHT
+	row.offset_left = LAYERS_RIGHT
 	row.offset_top = -DOCK + 2
 	row.offset_bottom = -6
 	picker = LayerPicker.new()
@@ -327,6 +330,8 @@ func _layer_box() -> void:
 	go_in.tooltip_text = "Work one layer further from you"
 	go_out = _key_button(box, "Q", "Nearer", func() -> void: layer_stepped.emit(-1))
 	go_out.tooltip_text = "Work one layer closer to you"
+	row.resized.connect(_seat_layers)
+	row.visibility_changed.connect(_seat_layers)
 
 
 func _key_button(parent: Node, key: String, text: String, done: Callable) -> Button:
@@ -379,12 +384,16 @@ func _dock() -> void:
 	air_box.add_child(air_bar)
 	fast = _button(dock_search, "Fast-forward", "PlainButton", func() -> void: fast_toggled.emit())
 
+	_room_search = _room(dock_search, 1)
+
 	dock_result = _section(26)
 	var words := _stack(dock_result, VBoxContainer.new(), 0)
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	words.size_flags_vertical = SIZE_SHRINK_CENTER
 	result_title = _label(words, "", "Sign", 35)
 	result_hint = _label(words, "", "Quiet", 16)
+	result_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_room_result = _room(dock_result, 1)
 	var other := _stack(dock_result, VBoxContainer.new(), 2)
 	other.size_flags_vertical = SIZE_SHRINK_CENTER
 	fresh = _button(other, "", "PlainButton", func() -> void: fresh_wanted.emit())
@@ -393,6 +402,30 @@ func _dock() -> void:
 	for b: Button in [fresh, evening, replay]:
 		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	onward = _button(dock_result, "", "MainButton", func() -> void: onward_pressed.emit())
+	for dock: Container in [dock_search, dock_result]:
+		dock.sort_children.connect(_seat_layers)
+		dock.visibility_changed.connect(_seat_layers)
+
+
+## Keeps the place of the layers free between the words on the left and the buttons on the right.
+func _room(dock: Container, at: int) -> Control:
+	var c := Control.new()
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	dock.add_child(c)
+	dock.move_child(c, at)
+	return c
+
+
+## The layers stand left of the buttons of this moment, which are wider after a search than before it.
+func _seat_layers() -> void:
+	var right := LAYERS_RIGHT
+	for room: Control in [_room_search, _room_result]:
+		room.custom_minimum_size.x = layers.size.x if layers.visible else 0.0
+		if room.is_visible_in_tree():
+			var next: Control = room.get_parent().get_child(room.get_index() + 1)
+			right = minf(right, next.global_position.x - size.x - 26.0)
+	layers.offset_right = right
+	layers.offset_left = right - layers.get_combined_minimum_size().x
 
 
 func _draw_air() -> void:
@@ -666,7 +699,7 @@ func show_minutes(n: int) -> void:
 func _count(dt: float) -> void:
 	if _minutes_shown == _minutes_to or _minutes_shown < 0.0:
 		return
-	_minutes_shown = move_toward(_minutes_shown, _minutes_to, dt * maxf(14.0, absf(_minutes_to - _minutes_shown) * 7.0))
+	_minutes_shown = move_toward(_minutes_shown, _minutes_to, dt * maxf(9.0, absf(_minutes_to - _minutes_shown) * 4.0))
 	minutes.text = str(roundi(_minutes_shown))
 
 

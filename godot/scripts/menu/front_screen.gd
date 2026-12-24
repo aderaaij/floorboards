@@ -293,3 +293,6 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if places.visible:
 			leave_places()
+	elif visible and k and k.pressed and k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB] and get_viewport().gui_get_focus_owner() == null:
+		(settings.done if settings.visible else go if title.visible else signs[0].word).grab_focus()
+		get_viewport().set_input_as_handled()

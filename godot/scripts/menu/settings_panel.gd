@@ -74,7 +74,11 @@ func _chain() -> void:
 	for i in rows.size():
 		rows[i].focus_neighbor_top = rows[i].get_path_to(rows[posmod(i - 1, rows.size())])
 		rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[(i + 1) % rows.size()])
-	for b: Control in qualities.values():
+	var four: Array = qualities.values()
+	for i in four.size():
+		four[i].focus_neighbor_left = four[i].get_path_to(four[posmod(i - 1, four.size())])
+		four[i].focus_neighbor_right = four[i].get_path_to(four[(i + 1) % four.size()])
+	for b: Control in four:
 		b.focus_neighbor_top = b.get_path_to(sliders.ambience)
 		b.focus_neighbor_bottom = b.get_path_to(ticks.fullscreen)
 

@@ -62,8 +62,7 @@ func show_patrols(patrols: Array[Dictionary], now: int) -> void:
 		var from := _all.size()
 		if patrols.size() > 1:
 			var head := _heading(_who(patrols[v], v), 0 if v == 0 else 8)
-			if v == now:
-				head.add_theme_color_override("font_color", PaperSheet.INK)
+			head.add_theme_color_override("font_color", PaperSheet.INK)
 			_all.append(head)
 		_add_rows(list[v + 1], v)
 		if v != now:
