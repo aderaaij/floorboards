@@ -19,6 +19,7 @@ var _ghost: JobGhost
 var _cracks: Cracks
 var _frozen := 0.0
 var _near := 0.0
+var _close := 0.0 ## How much of the picture is a close look.
 var _since_check := 0.0
 var _at_check := -2
 var _why := false ## The giveaway is drawn.
@@ -258,6 +259,9 @@ func watch(dt: float, playhead: float, near: float, frame: Dictionary, over: boo
 	_near = lerpf(_near, near, 1.0 - exp(-dt * 4.0))
 	var m := film.moment(playhead)
 	var by: float = m.get("by", 0.0)
+	var found := film.caught >= 0 and playhead >= film.caught - 3 and playhead < film.caught + 10
+	_close = move_toward(_close, 1.0 if found else smoothstep(0.0, 0.5, by), dt * 3.0)
+	_view.close_up(_close if not over else 0.0)
 	var check := film.check_at(int(playhead))
 	_since_check = _since_check + dt if check == _at_check else 0.0
 	_at_check = check
@@ -297,6 +301,9 @@ func finished(found: bool) -> void:
 ## Back to work, or to another place.
 func leave() -> void:
 	film = null
+	_close = 0.0
+	if _view:
+		_view.close_up(0.0)
 	lens.clear()
 	_cracks.show_light(null, {}, Vector3.ZERO, false)
 	cinema.on = false

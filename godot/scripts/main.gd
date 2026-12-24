@@ -723,7 +723,7 @@ func _air_change(p: Vector3i) -> String:
 			if now.vented != then.vented:
 				_air_told = "\nLets air in" if then.vented else "\nShuts the air out"
 			elif not now.vented and absi(int(then.minutes + 0.001) - int(now.minutes + 0.001)) >= 1:
-				_air_told = "\nAir for %d minutes, now %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]
+				_air_told = "\nAir for %d minutes instead of %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]
 	return _air_told
 
 

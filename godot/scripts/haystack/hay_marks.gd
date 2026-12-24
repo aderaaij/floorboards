@@ -14,13 +14,15 @@ var _scent: MeshInstance3D
 var _scent_mat: ShaderMaterial
 var _scent_tex: ImageTexture
 var _size := Vector2i.ZERO
+var _dark: Material
+var _fading: StandardMaterial3D
 var _held: Array = [] ## The holes that were drawn, and the hay they were in.
 var _held_in := PackedByteArray()
 
 
 func _ready() -> void:
-	var dark := HayProps.matte()
-	_holes = _mesh(dark)
+	_dark = HayProps.matte()
+	_holes = _mesh(_dark)
 	_threat_mat = ShaderMaterial.new()
 	_threat_mat.shader = preload("res://shaders/mark.gdshader")
 	_threat_mat.render_priority = 4
@@ -92,6 +94,22 @@ func show_holes(holes: Array, grid: PackedByteArray) -> void:
 			var p := from + across * s + Vector3(0, 0, 0.03)
 			kit.tri(p - across * 0.06, p + across * 0.06, p + along * r * 1.6, Vector3.BACK, Color("1a1611"))
 	_holes.mesh = kit.mesh()
+
+
+## Older holes run right across a close look, so there they step back. left: 1 is as always.
+func fade_holes(left: float) -> void:
+	left = clampf(left, 0.0, 1.0)
+	_holes.visible = left > 0.02
+	if left > 0.98:
+		_holes.material_override = _dark
+		return
+	if _fading == null:
+		_fading = StandardMaterial3D.new()
+		_fading.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_fading.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_fading.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_fading.albedo_color = Color(Color("1a1611") * 0.4, left)
+	_holes.material_override = _fading
 
 
 # --- What a check reaches ----------------------------------------------------------------------------------------

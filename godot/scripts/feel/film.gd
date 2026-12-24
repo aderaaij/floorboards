@@ -175,7 +175,7 @@ func _read_rod(b: BarrelState, x: int, frame: int) -> void:
 	var tip := Vector3(x + 0.5, BarrelBody.TOP - stop, -0.9)
 	var under := Vector3i(x, stop, 0)
 	if b.inside(under) and b.tile(under) == BarrelState.Tile.WALL:
-		_miss(frame, 0.1, "One push more and it had knocked on your roof.", tip)
+		_miss(frame, 0.1, "One more push and it would have knocked on your roof.", tip)
 		return
 	for side: int in [-1, 1]:
 		for y in mini(stop, b.height):
@@ -240,15 +240,15 @@ func _read_fork(s: HaystackState, frame: int) -> void:
 	var t := HaystackSenses.thrust(then, from, dir, int(_checks[f.check].reach))
 	var tip := HayMarks.mouth(from, dir) + HayMarks.way(dir) * float(f.fork.depth) + Vector3(0, 0, -0.3)
 	if t.near == 1:
-		_miss(frame, 0.05, "One hand further and he had touched you.", tip)
+		_miss(frame, 0.05, "One hand further and he would have touched you.", tip)
 	elif t.near == 2:
-		_miss(frame, 0.2, "Two hands further and he had touched you.", tip)
+		_miss(frame, 0.2, "Two hands further and he would have touched you.", tip)
 	elif t.near < 0:
 		for k in int(t.length):
 			for p in s.seat:
 				var by: Vector3i = p - from - dir * k
 				if absi(by.x) + absi(by.y) == 1:
-					_miss(frame, 0.15, "The fork slid past right beside you.", tip)
+					_miss(frame, 0.15, "The fork went in right beside you.", tip)
 					return
 
 
@@ -266,7 +266,7 @@ func _read_dog(s: HaystackState, n: int) -> void:
 		var side := "left" if f.facing > 0 else "right"
 		var spare: float = smell[side] - smell.strength
 		if spare > 0.0 and spare <= 2.0:
-			_miss(mini(i + 3, _frames.size() - 1), 0.1 + spare * 0.2, "Your scent ran out just short of its nose.", MeshKit.at(Vector3i((f.dog as Vector3).round())))
+			_miss(mini(i + 3, _frames.size() - 1), 0.1 + spare * 0.2, "Your scent ran out just short of the dog's nose.", MeshKit.at(Vector3i((f.dog as Vector3).round())))
 			
 
 func _read_air() -> void:

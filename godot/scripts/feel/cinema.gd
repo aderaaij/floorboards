@@ -17,7 +17,7 @@ var replaying := false
 var held := false:
 	set(v):
 		held = v
-		_hold.text = "Go on" if v else "Pause"
+		_hold.text = "Resume" if v else "Pause"
 
 var _hud: Hud
 var _front := Control.new() ## The words lie over the interface, the bars under it.
@@ -42,13 +42,13 @@ func _init(hud: Hud) -> void:
 	_front.theme = GameTheme.build()
 	_line = _words(36)
 	_hint = _words(17)
-	_hint.text = "Space or a click to hurry"
+	_hint.text = "Press space or click to hurry"
 	_hint.add_theme_color_override("font_color", GameTheme.MOON_DIM)
 	_bar = HBoxContainer.new()
 	_bar.add_theme_constant_override("separation", 26)
 	_bar.mouse_filter = MOUSE_FILTER_IGNORE
 	_front.add_child(_bar)
-	for b: Array in [["Check before", "back", "Left arrow"], ["", "hold", "P"], ["Next check", "on", "Right arrow"], ["To the end", "end", "End"]]:
+	for b: Array in [["Previous check", "back", "Left arrow"], ["", "hold", "P"], ["Next check", "on", "Right arrow"], ["Skip to the end", "end", "End"]]:
 		var button: Button = _hold if b[1] == "hold" else Button.new()
 		if b[0]:
 			button.text = b[0]
