@@ -140,6 +140,16 @@ func _leave_front() -> void:
 	elif hud.card.visible:
 		hud.card_go.grab_focus(true)
 	else:
+		_focus_back()
+
+
+## After something that lay over the game: to the button of the moment, or to the ground.
+func _focus_back() -> void:
+	if phase in ["search", "dawn"]:
+		hud.fast.grab_focus(true)
+	elif phase in ["found", "survived"]:
+		hud.onward.grab_focus(true)
+	else:
 		hud.release_focus_now()
 
 
@@ -1183,7 +1193,7 @@ func _input(e: InputEvent) -> void:
 		elif not front.visible:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
-	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
+	elif phase in ["arriving", "search", "dawn"] and not hud.covered() and _film_input(k):
 		get_viewport().set_input_as_handled()
 	elif KeyPlaces.undo(k) and not hud.covered():
 		undo()
@@ -1196,7 +1206,7 @@ func _film_input(k: InputEventKey) -> bool:
 		return false
 	if k.keycode == KEY_SPACE:
 		return _hurry()
-	if k.keycode == KEY_F and phase == "search":
+	if k.keycode == KEY_F and phase in ["search", "dawn"]:
 		set_fast(not fast)
 		return true
 	var film_keys: Dictionary[int, String] = {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_P: "hold", KEY_END: "end"}
@@ -1281,16 +1291,16 @@ func set_paused(on: bool) -> void:
 		if hud.card.visible:
 			hud.card_go.grab_focus(true)
 		else:
-			hud.release_focus_now()
+			_focus_back()
 
 
 func quit() -> void:
+	if not Shutters.leave(get_tree()):
+		return
 	_save()
 	Settings.write()
 	process_mode = PROCESS_MODE_DISABLED # or the search goes on and makes new sounds
 	audio.stop()
-	await get_tree().create_timer(0.25).timeout # the sound thread lets go of the loops
-	get_tree().quit()
 
 
 func _notification(what: int) -> void:
