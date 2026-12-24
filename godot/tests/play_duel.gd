@@ -73,6 +73,8 @@ func _run() -> void:
 	await until("a second match", func() -> bool: return g.phase == "card" and g.me.round_ == 2)
 	await card("build")
 	await _menu()
+	var large: Array = GameTheme.SIGN.get_size_cache_list(0).filter(func(s: Vector2i) -> bool: return s.x > 200)
+	ok(large.size() <= 2, "the count is written in letters of one size, for each size is kept for good: %s" % [large])
 	print("PLAYED %d passed, %d failed" % [passed, failed])
 	quit()
 

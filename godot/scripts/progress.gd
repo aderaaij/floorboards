@@ -163,11 +163,18 @@ static func _all_there(f: ConfigFile) -> bool:
 	return true
 
 
+## This copy may write after all: what was changed until now is kept too. Only while the file is still what it was, see CopyLock.
+static func may_write() -> void:
+	read_only = false
+	if _unsaved:
+		_write(_unsaved)
+
+
 static func _write(f: ConfigFile) -> bool:
-	if read_only:
-		return false
 	_unsaved = f
 	_unsaved_for = path
+	if read_only:
+		return false
 	var tmp := path + ".tmp"
 	var main: int = _look(path).found
 	if main == Found.NOTHING and _look(tmp).found == Found.WHOLE:
@@ -227,11 +234,13 @@ static func _free_name(what: String) -> String:
 
 ## kept: for each place {now, start, evening, phase}. A place in the file that this version does not know is left alone.
 static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
-	if off or read_only:
+	if off:
 		return
 	var f := current()
 	var v := _version(f)
 	if v != 0 and v != VERSION:
+		if read_only:
+			return
 		if FileAccess.file_exists(path) and DirAccess.copy_absolute(path, _free_name("v%d" % v)) != OK:
 			return
 		f.clear()
