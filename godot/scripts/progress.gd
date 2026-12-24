@@ -43,6 +43,19 @@ static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
 	f.save(path)
 
 
+## Writes settings only. A file from version 1 is left for save() to convert.
+static func save_settings(settings: Dictionary) -> void:
+	if off:
+		return
+	var f := ConfigFile.new()
+	if f.load(path) == OK and int(f.get_value("game", "version", 0)) != VERSION:
+		return
+	f.set_value("game", "version", VERSION)
+	for k: String in settings:
+		f.set_value("settings", k, settings[k])
+	f.save(path)
+
+
 ## {places: {id: {now, start, evening, phase}}, place, settings}. start is where the building time now running began, and
 ## evening where the night did: the same thing until the first patrol has gone. What cannot be used is left out.
 static func read() -> Dictionary:

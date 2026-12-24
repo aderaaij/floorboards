@@ -121,6 +121,12 @@ func play(key: String, louder: float = 0.0, muffled: bool = false) -> void:
 	p.play()
 
 
+## A sound by name that may not exist yet. Unknown names are silent.
+func cue(key: String, louder: float = 0.0, muffled: bool = false) -> void:
+	if _streams.has(key):
+		play(key, louder, muffled)
+
+
 func _process(dt: float) -> void:
 	_hush = lerpf(_hush, _hush_to, 1.0 - exp(-dt * 1.2))
 	_crickets.volume_db = lerpf(-9.0, -40.0, _hush) if _outside else -60.0
