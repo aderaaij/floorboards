@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 // Fireflies: each has its own loop, its own rhythm and its own idea of when somebody is too near.
-uniform vec3 colour : source_color = vec3(0.62, 1.0, 0.50);
+uniform vec3 colour : source_color = vec3(0.66, 0.92, 0.50);
 uniform float awake = 1.0;
 varying float light_now;
 void vertex() {
@@ -15,5 +15,5 @@ void vertex() {
 }
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
-	ALBEDO = colour * light_now * (smoothstep(0.26, 0.08, d) * 1.5 + 0.30 * pow(max(1.0 - d, 0.0), 2.2));
+	ALBEDO = colour * light_now * (smoothstep(0.20, 0.05, d) * 1.1 + 0.28 * pow(max(1.0 - d, 0.0), 2.2));
 }

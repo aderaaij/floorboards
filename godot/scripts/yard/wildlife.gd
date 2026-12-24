@@ -64,8 +64,9 @@ func _make_owl(scenery: Scenery) -> void:
 	var grey := Color("8d8a86")
 	var kit := MeshKit.new()
 	kit.lathe(Transform3D.IDENTITY, [Vector2(0.05, 0.0), Vector2(0.14, 0.1), Vector2(0.16, 0.24), Vector2(0.11, 0.36)], 8, grey, 0.9, 0.25)
-	for i in 6: # the pale breast with its flecks
-		kit.box(Transform3D(Basis.IDENTITY, Vector3((i % 3 - 1) * 0.06, 0.13 + (i / 3) * 0.09, 0.125)), Vector3(0.045, 0.07, 0.03), Color("bdb7ab"), 0.01, i)
+	kit.ball(Transform3D(Basis.IDENTITY, Vector3(0, 0.19, 0.05)), Vector3(0.115, 0.15, 0.105), 5, 8, Color("aaa498"), 0.1, 5)
+	for at: Vector2 in [Vector2(-0.045, 0.25), Vector2(0.045, 0.25), Vector2(0.0, 0.2), Vector2(-0.05, 0.15), Vector2(0.05, 0.15)]: # flecks
+		kit.box(Transform3D(Basis(Vector3.BACK, at.x * 4.0), Vector3(at.x, at.y, 0.148 - absf(at.x) * 0.25)), Vector3(0.014, 0.034, 0.014), grey * 0.62)
 	kit.box(Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.0, -0.13)), Vector3(0.13, 0.2, 0.03), grey * 0.7)
 	scenery._add(kit.mesh(), Color.WHITE, 0, _owl)
 	_owl_head = Node3D.new()
@@ -98,8 +99,8 @@ func _make_owl(scenery: Scenery) -> void:
 
 func _make_rabbit(scenery: Scenery) -> void:
 	var earth := MeshKit.new()
-	earth.ball(Transform3D(Basis.IDENTITY, HOLE + Vector3(0.05, -0.02, -0.16)), Vector3(0.52, 0.34, 0.34), 5, 9, Color("5d5350"), 0.3, 6)
-	earth.ball(Transform3D(Basis.IDENTITY, HOLE + Vector3(0.0, 0.11, 0.13)), Vector3(0.17, 0.14, 0.06), 4, 9, Color("0d0c0f"))
+	earth.ball(Transform3D(Basis.IDENTITY, HOLE + Vector3(0.05, -0.02, -0.16)), Vector3(0.70, 0.46, 0.40), 5, 9, Color("5d5350"), 0.3, 6)
+	earth.ball(Transform3D(Basis.IDENTITY, HOLE + Vector3(0.0, 0.14, 0.20)), Vector3(0.25, 0.20, 0.06), 4, 9, Color("0d0c0f"))
 	scenery._add(earth.mesh(), Color.WHITE, 0, self)
 	_rabbit = Node3D.new()
 	add_child(_rabbit)
@@ -178,6 +179,7 @@ func _move_owl(dt: float) -> void:
 	var path := Vector3(-15.0 * pow(t, 1.4), -1.1 * sin(PI * minf(t * 3.0, 1.0)) + 9.0 * t * t, -26.0 * pow(t, 1.8))
 	_owl.position = _perch + path
 	var flying := smoothstep(0.0, 0.06, _away)
+	_owl.scale = Vector3.ONE * 1.4
 	_owl.rotation = Vector3(0.9 * flying, lerpf(0.25, -2.6 if gone else 0.55, flying), 0)
 	var beat := sin(_time * 13.0) * 0.75 + 0.1
 	for i in 2:
@@ -215,9 +217,9 @@ func _move_rabbit(dt: float) -> void:
 		var at := _hop_to.lerp(to, smoothstep(0.0, 0.8, _hidden))
 		_rabbit.position = at + Vector3(0, 0.16 * absf(sin(_hidden * PI * 3.0)), 0)
 		_face(to - _hop_to, dt * 3.0)
-		_rabbit.scale = Vector3.ONE * 1.25 * smoothstep(1.0, 0.8, _hidden)
+		_rabbit.scale = Vector3.ONE * 1.7 * smoothstep(1.0, 0.8, _hidden)
 		return
-	_rabbit.scale = Vector3.ONE * 1.25 * smoothstep(0.98, 0.7, _hidden)
+	_rabbit.scale = Vector3.ONE * 1.7 * smoothstep(0.98, 0.7, _hidden)
 	_hop = minf(1.0, _hop + dt * 2.6)
 	_hop_in -= dt
 	if _hop_in < 0.0 and _alert <= 0.0 and _way < 0.6:

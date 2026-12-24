@@ -74,9 +74,7 @@ func _dark(kit: MeshKit, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = kit.mesh()
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/matte.gdshader")
-	mat.set_shader_parameter("mask_mode", 0)
-	mat.set_shader_parameter("rim", Color(0.55, 0.68, 0.82, 0.30))
+	mat.shader = preload("res://shaders/far_figure.gdshader")
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m)
@@ -112,7 +110,7 @@ func _person(i: int) -> Node3D:
 ## Stands them on the road. ahead: a point a little further on. far: how far the eye is. seen: 0 behind the earth, 1 in the open.
 func put(at: Vector3, ahead: Vector3, far: float, way: float, seen: float) -> void:
 	position = at
-	_size = far * lerpf(0.0155, 0.0200, way) / TALL
+	_size = far * lerpf(0.0195, 0.0215, way) / TALL
 	var to := ahead - at
 	if Vector2(to.x, to.z).length() > 0.001:
 		_turn = atan2(to.x, to.z)

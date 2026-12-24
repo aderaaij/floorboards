@@ -215,7 +215,7 @@ func _set_dim(d: float) -> void:
 		(_shaft.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(1.0, 0.45, d) * open)
 	for m: MeshInstance3D in [_earth, _old_earth]:
 		if m:
-			(m.material_override as ShaderMaterial).set_shader_parameter("room_light", Vector3(0.50, 0.56, 0.68) * lerpf(1.0, 0.42, d))
+			(m.material_override as ShaderMaterial).set_shader_parameter("room_light", Vector3(0.52, 0.56, 0.66) * lerpf(1.05, 0.58, d))
 
 
 func dim(on: bool) -> void:

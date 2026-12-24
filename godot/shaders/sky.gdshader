@@ -48,18 +48,28 @@ void sky() {
 			c += vec3(0.80, 0.87, 0.95) * smoothstep(0.42, 0.05, d) * (0.25 + 0.75 * hash(cell + 3.0)) * twinkle * smoothstep(0.015, 0.08, h)
 				* stars * (1.0 - cover) * smoothstep(0.03, 0.12, apart);
 		}
+		// now and then, on a very clear night, a star falls
+		if (stars > 1.2) {
+			float turn = TIME / 41.0 + 0.72, n = floor(turn), go = fract(turn) * 41.0 / 0.8;
+			if (go < 1.0) {
+				vec2 from = vec2(-0.30 + 0.5 * hash(vec3(n, 3.0, 1.0)), 0.095), way = vec2(0.11, -0.035);
+				vec2 at = vec2(EYEDIR.x, h) - from;
+				float along = clamp(dot(at, way) / dot(way, way), max(go - 0.35, 0.0), go);
+				c += vec3(0.7, 0.8, 0.9) * smoothstep(0.0016, 0.0002, length(at - way * along)) * sin(go * PI) * (along / max(go, 0.01)) * (1.0 - cover);
+			}
+		}
 		// the moon and the light round it
 		c += moonlight * (0.20 * exp(-apart * 13.0) + 0.10 * exp(-apart * 4.2));
 		float face = smoothstep(moon_size, moon_size * 0.94, apart);
 		vec2 on = vec2(EYEDIR.x - m.x, EYEDIR.y - m.y) / moon_size;
 		float seas = noise(on * 1.7 + 4.0) * 0.6 + noise(on * 4.3 + 1.0) * 0.4;
-		vec3 disc = moonlight * vec3(1.42, 1.40, 1.30) * (1.0 - 0.36 * smoothstep(0.42, 0.66, seas)) * (1.0 - 0.18 * dot(on, on));
+		vec3 disc = moonlight * vec3(1.75, 1.72, 1.58) * (1.0 - 0.28 * smoothstep(0.42, 0.70, seas)) * (1.0 - 0.18 * dot(on, on));
 		c = mix(c, disc, face);
 		// clouds: dark in the body, silver where the moon is behind a thin part
 		float thin = 1.0 - smoothstep(edge + 0.02, edge + 0.32, thick);
 		vec3 body = mix(low * 0.92, top * 1.5, smoothstep(0.0, 0.14, h));
 		vec3 lit = body + moonlight * (0.10 + 0.55 * thin) * (exp(-apart * 9.0) * 0.8 + exp(-apart * 2.6) * 0.14);
-		c = mix(c, lit, cover * mix(0.62, 0.86, clouds) * mix(1.0, 0.72, face));
+		c = mix(c, lit, cover * mix(0.62, 0.86, clouds) * mix(1.0, mix(0.6, 1.05, clouds), face));
 		COLOR = c;
 	}
 }

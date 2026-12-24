@@ -51,7 +51,7 @@ void fragment() {
 		if (over > 0.0) {
 			float torn = texture(noise, p * 0.11 + vec3(-TIME * 0.03 * (0.5 + drift), -TIME * 0.05, 0.0)).r - 0.5;
 			float torn_b = texture(noise, p * 0.27 + vec3(-TIME * 0.05, -TIME * 0.09, 0.3)).r - 0.5;
-			q.x -= drift * over * over * 0.07 + torn * min(over, 3.0) * 1.3 + torn_b * min(over, 2.0) * 0.8;
+			q.x -= drift * over * over * 0.07 + torn * min(over, 3.0) * 1.0 + torn_b * min(over, 2.0) * 0.6;
 			q.z += torn_b * min(over, 2.0) * 0.6;
 		}
 		vec3 uv = tile_uv(q);
@@ -64,7 +64,7 @@ void fragment() {
 				+ texture(noise, p * 0.61 + vec3(-TIME * 0.02, -TIME * 0.08, TIME * 0.01)).r * 0.4;
 			curl = smoothstep(0.28, 0.72, curl);
 			float thick = clamp(s, 0.0, 1.0) * inside * (0.45 + curl * 1.2);
-			thick *= mix(1.0, smoothstep(0.15, 0.75, curl) * exp(-over * 0.42), smoothstep(0.2, 1.4, over));
+			thick *= mix(1.0, (0.35 + 0.65 * curl) * 1.5 * exp(-over * 0.24), smoothstep(0.2, 1.4, over));
 			float density = thick * 2.6 + l * 0.05 * lantern_power;
 			if (density > 0.0005) {
 				vec3 to_lamp = p - lantern;

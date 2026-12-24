@@ -32,6 +32,7 @@ func build(scenery: Scenery) -> void:
 	for key in FINDS:
 		var m := scenery._add(_thing(key.trim_suffix("_b")), Color.WHITE, 1, self)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(m.material_override as ShaderMaterial).set_shader_parameter("glow", Color(0.34, 0.35, 0.42, 0.05)) # never a black hole in the shade
 		_things[key] = m
 		_up[key] = false
 	var flat := MeshKit.new()
@@ -137,7 +138,12 @@ static func _dirt(s: GameState, cut: PackedInt32Array, x: float, y: float) -> bo
 
 ## cut: for each column the first layer that is still there, as in EarthMesh.
 func show_state(s: GameState, cut: PackedInt32Array) -> void:
-	var fresh := _state == null
+	# only what the last job dug up makes a show of it, not everything in a night that is opened again
+	var new_ := 0
+	for key in FINDS:
+		if not _up[key] and s.tile(FINDS[key]) != Sim.Tile.DIRT:
+			new_ += 1
+	var fresh := _state == null or new_ > 1
 	_state = s
 	var at: Array[Transform3D] = []
 	var tones := PackedColorArray()

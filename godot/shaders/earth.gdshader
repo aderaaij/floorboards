@@ -11,8 +11,8 @@ uniform vec3 humus : source_color = vec3(0.245, 0.200, 0.205);
 uniform vec3 ash : source_color = vec3(0.440, 0.400, 0.395);
 uniform vec3 rust : source_color = vec3(0.430, 0.325, 0.275);
 uniform vec3 loam : source_color = vec3(0.355, 0.310, 0.305);
-uniform vec3 seam : source_color = vec3(0.425, 0.330, 0.340);
-uniform vec3 marl : source_color = vec3(0.250, 0.250, 0.310);
+uniform vec3 seam : source_color = vec3(0.405, 0.328, 0.312);
+uniform vec3 marl : source_color = vec3(0.255, 0.245, 0.280);
 uniform vec3 cave_dirt : source_color = vec3(0.400, 0.300, 0.250);
 uniform vec3 stone : source_color = vec3(0.455, 0.505, 0.54);
 uniform vec3 stone_dark : source_color = vec3(0.255, 0.30, 0.345);
@@ -87,8 +87,8 @@ void fragment() {
 			if (has_room > 0.5 && world_normal.z > 0.8) {
 				// fresh earth shows pale round a hole, with the dark of the hole beyond it
 				float open = texture(room, tile_uv(vec3(world.xy, world.z - 0.5))).r * smoothstep(-0.75, -1.0, world.y);
-				c *= 1.0 - 0.34 * smoothstep(0.04, 0.34, open);
-				c = mix(c, (layers(band) + 0.10) * 1.25, smoothstep(0.375, 0.41, open) * 0.85);
+				c *= 1.0 - 0.30 * smoothstep(0.02, 0.24, open);
+				c = mix(c, (layers(band) + 0.05) * 1.35, smoothstep(0.24, 0.42, open) * 0.75);
 			}
 		} else {
 			// the marks of the spade, one stroke beside the other

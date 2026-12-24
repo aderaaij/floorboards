@@ -4,6 +4,7 @@ extends Node3D
 ## where the lantern on its way here is the clock.
 
 const EYE := Vector3(20, 2.2, 47) ## Where the hills are composed from: the standard view.
+const TURNED_EYE := Vector3(34.2, 2.2, 45) ## The same while building, where the block is seen from the side.
 const ROAD: Array[Vector2] = [Vector2(38.6, 2.75), Vector2(33.5, 2.95), Vector2(29.5, 3.3), Vector2(33, 3.75), Vector2(30, 4.15),
 	Vector2(21, 4.05), Vector2(13.5, 4.2), Vector2(10.5, 4.6), Vector2(14.5, 5.05), Vector2(9, 5.45), Vector2(3, 5.75), Vector2(-3, 6.5)]
 const DEEP := 150.0
@@ -13,7 +14,7 @@ const WEST := -130.0
 const EAST := 170.0
 const FOOT := -2.42 ## How far below the eye the near edge of the meadow lies, in degrees,
 const CREST := 0.95 ## and how far above it the furthest field.
-const HOUSE_WAY := 0.50 ## The farm stands where the road has come this far.
+const HOUSE_WAY := 0.36 ## The farm stands where the road has come this far.
 const BACK_LAYER := 2 ## What stands in the open is also lit from behind, by the moon in the picture.
 
 var matte: Shader = preload("res://shaders/matte.gdshader")
@@ -173,7 +174,7 @@ func _land() -> void:
 			kit.tri(a, c, d, Vector3.UP, Color(0, MeshKit.rnd(i, j, 2), 0))
 	for i in COLS: # the face of the cliff
 		var x0 := WEST + i * step
-		kit.quad(Vector3(x0, 0, -5), Vector3(x0 + step, 0, -5), Vector3(x0 + step, -60, -5), Vector3(x0, -60, -5), Vector3.BACK, Color(0, 0.5, 0))
+		kit.quad(Vector3(x0, 0, -5.4), Vector3(x0 + step, 0, -5.4), Vector3(x0 + step, -60, -5.4), Vector3(x0, -60, -5.4), Vector3.BACK, Color(0, 0.5, 0))
 	var m := MeshInstance3D.new()
 	m.mesh = kit.mesh()
 	var mat := ShaderMaterial.new()
@@ -242,7 +243,8 @@ func _lay(p: Vector3) -> Vector3:
 
 func _road_point(q: Vector2) -> void:
 	var d := _depth_for(_rise(q.y))
-	var x := 20.0 + (q.x - 20.0) * 0.9 * (52.0 + d) / 47.0
+	# the far end is pulled to the left, so that the light can be seen from the start in the turned view of the building
+	var x := 20.0 + (q.x - 20.0) * 0.9 * (52.0 + d) / 47.0 - d * 0.36
 	road_points.append(Vector3(x, ground(x, -5.0 - d) + 0.05, -5.0 - d))
 
 
@@ -351,6 +353,7 @@ func _farm() -> void:
 	kit.quad(Vector3(-6.4, 1.5, 1.9), Vector3(-2.7, 1.5, 1.9), Vector3(-2.7, 2.5, -1.2), Vector3(-6.4, 2.5, -1.2), Vector3(0, 1, 0.4), roof * 0.9)
 	var m := _add(kit.mesh(), Color.WHITE, 0)
 	m.position = _house
+	m.scale = Vector3.ONE * 0.78
 	m.rotation.y = 0.28
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pane := QuadMesh.new()
@@ -426,6 +429,12 @@ func _trees() -> void:
 				var gap := Vector2(q.x - p.x, q.z - p.z)
 				# a tree in front of the road would hide the light
 				if absf(gap.x) < 2.5 + d * 0.02 and gap.y < 2.0 and gap.y > -9.0 - d * 0.3:
+					free = false
+					break
+			for r in range(0, int(road_points.size() * 0.36), 4): # and in the turned view, over the first part of the way
+				var q := road_points[r] - TURNED_EYE
+				var own := p - TURNED_EYE
+				if own.z > q.z and absf(own.x / -own.z - q.x / -q.z) < 1.6 / -own.z + 0.004 and MeshKit.rnd(i, k, 8) > 0.12:
 					free = false
 					break
 			if not free or (absf(p.x - _house.x) < 9.0 and p.z > _house.z - 5.0 and p.z < _house.z + 22.0):

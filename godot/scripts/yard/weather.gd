@@ -12,9 +12,9 @@ var stars := 1.0
 var moon := 1.0 ## How strong the moonlight is.
 var tint := Color("cbdaee") ## The moonlight.
 var shade := Color("8790b4") ## What fills the shadows.
-var haze := Color("34475e") ## What the far hills sink into.
-var sky_low := Color("394960")
-var sky_top := Color("0c1020")
+var haze := Color("2c3f5c") ## What the far hills sink into.
+var sky_low := Color("36476a")
+var sky_top := Color("0b1026")
 
 
 static func of_night(night: int) -> Weather:
@@ -31,7 +31,7 @@ static func of_night(night: int) -> Weather:
 			w.stars = 0.7
 			w.tint = Color("cde0e0")
 			w.shade = Color("829aa8")
-			w.haze = Color("40575f")
+			w.haze = Color("36505a")
 			w.sky_low = Color("425a64")
 			w.sky_top = Color("0c151f")
 		3: # a gale, and the clouds race
@@ -41,7 +41,7 @@ static func of_night(night: int) -> Weather:
 			w.leaves = 1.0
 			w.tint = Color("d2d6ee")
 			w.shade = Color("8c89b6")
-			w.haze = Color("3d4263")
+			w.haze = Color("373a5e")
 			w.sky_low = Color("434668")
 			w.sky_top = Color("100f22")
 		4: # still, cold and very clear
@@ -53,7 +53,7 @@ static func of_night(night: int) -> Weather:
 			w.moon = 1.1
 			w.tint = Color("c8def0")
 			w.shade = Color("7f95bd")
-			w.haze = Color("2f4c66")
+			w.haze = Color("264562")
 			w.sky_low = Color("33506a")
 			w.sky_top = Color("081226")
 		5: # a thin rain

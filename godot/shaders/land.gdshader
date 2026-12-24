@@ -20,7 +20,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	open_sky = moon_through(world, TIME);
 	// the cliff the block was pulled out of
-	if (world.y < -0.05 && world.z > -5.2) ALBEDO = mix(vec3(0.020, 0.017, 0.021), vec3(0.005, 0.005, 0.008), clamp(-world.y / 14.0, 0.0, 1.0));
+	if (world.y < -0.05 && world.z > -5.6) ALBEDO = mix(vec3(0.020, 0.017, 0.021), vec3(0.005, 0.005, 0.008), clamp(-world.y / 14.0, 0.0, 1.0));
 }
 void light() {
 	float d = clamp((dot(NORMAL, LIGHT) + 0.1) / 1.1, 0.0, 1.0);
