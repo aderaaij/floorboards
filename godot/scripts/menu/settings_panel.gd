@@ -17,6 +17,7 @@ var _board: PlankBoard
 var _shade: ColorRect
 var _box: BoxContainer
 var _in := 0.0
+var _rest: Timer ## Runs after a slider moved. The file is written once the hand is still.
 
 
 func _init() -> void:
@@ -25,6 +26,12 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_rest = Timer.new()
+	_rest.one_shot = true
+	_rest.wait_time = 0.6
+	_rest.timeout.connect(Settings.write)
+	add_child(_rest)
+	tree_exiting.connect(Settings.write)
 	if theme == null:
 		theme = GameTheme.build()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -121,7 +128,10 @@ func _slider(key: String, name_: String) -> void:
 	s.accessibility_name = name_
 	s.value = float(Settings.get_value(key))
 	s.size_flags_horizontal = SIZE_EXPAND_FILL
-	s.value_changed.connect(func(v: float) -> void: Settings.put(key, v))
+	s.value_changed.connect(func(v: float) -> void:
+		Settings.put(key, v, true)
+		_rest.start())
+	s.drag_ended.connect(func(_changed: bool) -> void: Settings.write())
 	_row(name_).add_child(s)
 	sliders[key] = s
 
@@ -165,6 +175,7 @@ func open() -> void:
 
 
 func close() -> void:
+	Settings.write()
 	if visible:
 		visible = false
 		closed.emit()

@@ -21,8 +21,9 @@ func run() -> bool:
 
 func _clean() -> void:
 	NightBook._from = "-"
-	if FileAccess.file_exists(FILE):
-		DirAccess.remove_absolute(FILE)
+	for f: String in [FILE, FILE + ".bak"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 
 
 ## As if the game was closed and opened.
@@ -57,7 +58,9 @@ func _nights() -> void:
 	_again()
 	ok(NightBook.is_finished("haystack") and NightBook.reached("haystack", 1) == 4, "finished stays finished")
 	NightBook.begin("haystack", place.fresh_night(4))
-	ok(not NightBook.open("haystack", 3).now.minutes_left < three.minutes_left, "a night that is over leaves no work behind")
+	ok(Progress.same(NightBook.open("haystack", 3).now, worked), "another night does not touch it")
+	NightBook.taken("haystack", 3)
+	ok(Progress.same(NightBook.open("haystack", 3).now, three), "work that was taken up is no longer in the book")
 
 
 ## From before there was a book: only what can be promised is offered.
