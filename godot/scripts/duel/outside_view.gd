@@ -7,6 +7,10 @@ extends Node3D
 const WARM := Color("ffd28a")
 const MOON := Color("d5e1e6")
 
+signal breath(on: bool) ## Just before an answer everybody holds their breath. As long for every action and every answer.
+
+const BREATH := 0.55 ## Seconds.
+
 var id := ""
 var rig: CameraRig
 var audio: GameAudio
@@ -322,6 +326,13 @@ func _begin_film() -> void:
 	_turn += 1
 	hover("", null, false)
 	_clear_answers()
+
+
+## The moment before the answer. It comes at a fixed place in every film, before anything that depends on the reply.
+func _hold() -> void:
+	breath.emit(true)
+	await _during(BREATH)
+	breath.emit(false)
 
 
 func _end_film() -> void:

@@ -19,6 +19,14 @@ signal step_picked(index: int)
 signal hold_toggled
 signal result_wanted
 signal story_picked(index: int)
+signal view_folded ## The notebook went away or came back.
+signal reach_wanted(method: String) ## While building: a method of the other one is pointed at, or "".
+signal methods_folded(on: bool)
+signal sign_wanted(what: String)
+signal home_wanted ## Back to one's own hideout, to wait there.
+signal cover_opening
+signal names_given
+signal copied
 
 const EDGE := 14.0
 const PANEL_TOP := 98.0
@@ -26,8 +34,10 @@ const PANEL_TOP := 98.0
 var panel: PanelContainer
 var tabs_row: BoxContainer
 var tabs: Array[PlaceTab] = []
-var methods_text: VBoxContainer ## While building: what the other one can do.
-var notes: VBoxContainer ## While searching.
+var cards: MethodCards ## While building: what the other one can do.
+var notes: PanelContainer ## While searching: a page of paper.
+var notes_folded := false
+var note_tab: Button
 var notebook: Notebook
 var tile_words: Label
 var log_scroll: ScrollContainer
@@ -36,7 +46,7 @@ var story: VBoxContainer ## At the reveal.
 var story_title: Label
 var story_scroll: ScrollContainer
 var story_list: VBoxContainer
-var story_rows: Array[CheckRow] = []
+var story_rows: Array[StoryRow] = []
 
 var dock_hunt: Control
 var method_row: BoxContainer
@@ -45,6 +55,12 @@ var walk: Button
 var give_up: Button
 var clue_box: PanelContainer
 var clue: Label
+var clue_sign: Control
+var home: Button ## To the own hideout, while the other one still searches.
+var signs: SignBar
+var stage: DuelStage
+var result: DuelResult
+var cover: DuelCover
 
 var dock_story: Control
 var step_title: Label
@@ -57,6 +73,11 @@ var banner_text: Label
 var banner_leave: Button
 var start_sheet: Control
 var start_go: Button
+var name_a: LineEdit
+var name_b: LineEdit
+var name_me: LineEdit
+var lobby: DuelLobby
+var copy: Button
 var online: Control
 var address: LineEdit
 var address_row: Control
@@ -73,6 +94,12 @@ var question_yes: Button
 var question_no: Button
 
 var _answer: Callable
+var _clue_what := ""
+var _clue_move: Tween
+
+## The clipboard of the computer. The tests put something else here.
+static var clip_put := func(text: String) -> void: DisplayServer.clipboard_set(text)
+static var clip_take := func() -> String: return DisplayServer.clipboard_get()
 
 
 func _ready() -> void:
@@ -93,6 +120,8 @@ func _dock() -> void:
 	method_row.size_flags_horizontal = SIZE_EXPAND_FILL
 	method_row.size_flags_vertical = SIZE_SHRINK_CENTER
 	give_up = _button(dock_hunt, "Give up", "PlainButton", func() -> void: give_up_pressed.emit())
+	home = _button(dock_hunt, "Back to your hideout", "PlainButton", func() -> void: home_wanted.emit())
+	home.visible = false
 	walk = _button(dock_hunt, "", "MainButton", func() -> void: walk_wanted.emit())
 	dock_story = _section(24)
 	var words := _stack(dock_story, VBoxContainer.new(), 0)
@@ -111,6 +140,11 @@ func _dock() -> void:
 
 func _make_checks() -> void:
 	super() # stays hidden; Hud counts on it
+	result = DuelResult.new()
+	add_child(result)
+	move_child(result, 2) # over the shade, under the controls
+	result.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	result.offset_bottom = -DOCK
 	panel = PanelContainer.new()
 	var shade := GameTheme._box(Color(GameTheme.NIGHT, 0.82), 6, Vector4(12, 10, 12, 10))
 	panel.add_theme_stylebox_override("panel", shade)
@@ -124,23 +158,40 @@ func _make_checks() -> void:
 		tabs_row.add_child(t)
 		tabs.append(t)
 
-	methods_text = _stack(all, VBoxContainer.new(), 5) as VBoxContainer
+	cards = MethodCards.new()
+	cards.pointed.connect(func(m: String) -> void: reach_wanted.emit(m))
+	cards.folded.connect(func(on: bool) -> void:
+		_lay_out()
+		methods_folded.emit(on))
+	all.add_child(cards)
 
-	notes = _stack(all, VBoxContainer.new(), 6) as VBoxContainer
+	notes = PanelContainer.new()
 	notes.size_flags_vertical = SIZE_EXPAND_FILL
+	var pad := StyleBoxEmpty.new()
+	for side: String in ["left", "right"]:
+		pad.set("content_margin_" + side, 12.0)
+	pad.content_margin_top = 11.0
+	pad.content_margin_bottom = 10.0
+	notes.add_theme_stylebox_override("panel", pad)
+	notes.draw.connect(func() -> void: DuelPaper.sheet(notes, Rect2(Vector2.ZERO, notes.size), 11))
+	all.add_child(notes)
+	var page := _stack(notes, VBoxContainer.new(), 4)
 	notebook = Notebook.new()
 	notebook.pointed.connect(func(t: Variant) -> void: tile_pointed.emit(t))
 	notebook.marked.connect(func() -> void: tile_pointed.emit(notebook.under))
-	notes.add_child(notebook)
-	tile_words = _label(notes, "", "Quiet", 14)
+	page.add_child(notebook)
+	tile_words = _label(page, "", "Quiet", 13)
 	tile_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tile_words.custom_minimum_size.y = 36
+	tile_words.custom_minimum_size.y = 34
+	tile_words.add_theme_color_override("font_color", DuelPaper.FAINT)
 	log_scroll = ScrollContainer.new()
 	log_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	notes.add_child(log_scroll)
-	log_list = _stack(log_scroll, VBoxContainer.new(), 5) as VBoxContainer
+	log_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	page.add_child(log_scroll)
+	log_list = _stack(log_scroll, VBoxContainer.new(), 0) as VBoxContainer
 	log_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	note_tab = _key_button(all, "N", "Put the notebook away", func() -> void: fold_notes(not notes_folded))
 
 	story = _stack(all, VBoxContainer.new(), 6) as VBoxContainer
 	story.size_flags_vertical = SIZE_EXPAND_FILL
@@ -154,72 +205,98 @@ func _make_checks() -> void:
 
 	clue_box = PanelContainer.new()
 	clue_box.mouse_filter = MOUSE_FILTER_IGNORE
-	clue_box.add_theme_stylebox_override("panel", GameTheme._box(Color(GameTheme.NIGHT, 0.82), 4, Vector4(16, 6, 16, 8)))
+	var strip := StyleBoxEmpty.new()
+	strip.content_margin_left = 16.0
+	strip.content_margin_right = 20.0
+	strip.content_margin_top = 7.0
+	strip.content_margin_bottom = 10.0
+	clue_box.add_theme_stylebox_override("panel", strip)
+	clue_box.draw.connect(func() -> void: DuelPaper.sheet(clue_box, Rect2(Vector2.ZERO, clue_box.size), 23))
 	add_child(clue_box)
 	clue_box.visible = false
-	clue = _label(clue_box, "", "Sign", 25)
+	var said := _stack(clue_box, HBoxContainer.new(), 10)
+	clue_sign = Control.new()
+	clue_sign.custom_minimum_size = Vector2(44, 44)
+	clue_sign.mouse_filter = MOUSE_FILTER_IGNORE
+	clue_sign.draw.connect(_draw_clue_sign)
+	said.add_child(clue_sign)
+	clue = _label(said, "", "Sign", 30)
+	clue.add_theme_color_override("font_color", DuelPaper.INK)
+	clue.size_flags_vertical = SIZE_SHRINK_CENTER
+	signs = SignBar.new()
+	signs.picked.connect(func(what: String) -> void: sign_wanted.emit(what))
+	add_child(signs)
+	signs.visible = false
 
 
 func _window() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 
+static func _page(window: float) -> float:
+	return clampf(window * 0.235, 272.0, 380.0)
+
+
 ## How wide the panel is in this window.
 func panel_width() -> float:
-	return clampf(_window().x * 0.31, 324.0, 460.0) if notes.visible else 368.0 if story.visible else 330.0
+	if story.visible:
+		return 330.0
+	if tabs_row.visible and (cards.visible or notes_folded):
+		return 312.0
+	return _page(_window().x)
 
 
 ## The part of the window that the outside view may use: left, top, right, bottom.
 func free_room() -> Vector4:
-	return Vector4(EDGE + clampf(_window().x * 0.31, 324.0, 460.0) + 10, 92, 20, DOCK + 54)
+	return Vector4(EDGE + (_page(_window().x) if not notes_folded else 60.0) + 10, 92, 20, DOCK + 66)
+
+
+## The notebook goes in the pocket, and the place gets the whole window.
+func fold_notes(on: bool) -> void:
+	notes_folded = on
+	(note_tab as KeyButton).label = "Take out the notebook" if on else "Put the notebook away"
+	note_tab.queue_redraw()
+	if note_tab.visible:
+		notes.visible = not on
+	_lay_out()
+	view_folded.emit()
 
 
 func _lay_out() -> void:
 	var wide := panel_width()
 	var tall := _window().y - PANEL_TOP - DOCK - 12
+	var full := notes.visible or story.visible
 	panel.custom_minimum_size.x = wide
-	notebook.room = Vector2(wide - 24, clampf(tall * 0.56, 200.0, 380.0))
+	notebook.room = Vector2(wide - 50, clampf(tall * 0.47, 170.0, 340.0))
 	if notebook.book:
 		notebook.fit()
-	panel.custom_minimum_size.y = tall if notes.visible or story.visible else 0.0
+	panel.custom_minimum_size.y = tall if full else 0.0
 	panel.reset_size()
 	panel.reset_size.call_deferred() # once the lines inside have found their height
+	stage.middle = (EDGE + wide + _window().x) / 2 / _window().x if panel.visible else 0.5
+	signs.reset_size()
+	signs.position = Vector2(_window().x - signs.size.x - 20, 96) if not result.visible \
+		else Vector2((_window().x - signs.size.x) / 2, _window().y - signs.size.y - 14).round()
 	_place_clue()
 
 
 func _place_clue() -> void:
 	clue_box.reset_size()
-	var left := EDGE + panel_width() + 10
+	var left := (EDGE + panel_width() + 10) if panel.visible else 0.0
 	var win := _window()
-	clue_box.position = Vector2(left + maxf(0.0, (win.x - left - clue_box.size.x) / 2), win.y - DOCK - clue_box.size.y - 6).round()
+	clue_box.position = Vector2(left + maxf(0.0, (win.x - left - clue_box.size.x) / 2), win.y - DOCK - clue_box.size.y - 8).round()
+	clue_box.pivot_offset = clue_box.size / 2
 
 
 ## Which of the three the panel holds: "methods", "notes", "story", or "" for no panel at all.
 func show_panel(what: String) -> void:
 	panel.visible = what != ""
-	methods_text.visible = what == "methods"
-	notes.visible = what == "notes"
+	cards.visible = what == "methods"
+	notes.visible = what == "notes" and not notes_folded
+	note_tab.visible = what == "notes"
 	story.visible = what == "story"
 	tabs_row.visible = what != "story"
 	_lay_out()
-
-
-## What the other one can do, for every place, with the prices. Not where: that is theirs to decide.
-func list_methods(minutes_: float) -> void:
-	_empty(methods_text)
-	_label(methods_text, "They have %s for the whole yard, and see it only from outside. This is what they have:" % DuelWords.minutes(minutes_), "Quiet", 14).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for id in Duel.PLACES:
-		_label(methods_text, "In " + DuelWords.THE[id], "Sign", 19)
-		for m in Duel.methods(id):
-			var row := _stack(methods_text, HBoxContainer.new(), 8)
-			var price := _label(row, str(int(m.price)), "Sign", 17)
-			price.custom_minimum_size.x = 14
-			price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			price.size_flags_vertical = SIZE_SHRINK_BEGIN
-			var l := _label(row, "%s. %s" % [m.name, m.hint], "", 14)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.size_flags_horizontal = SIZE_EXPAND_FILL
-	_label(methods_text, "Walking takes them %s." % DuelWords.minutes(Duel.WALK), "Quiet", 14)
 
 
 static func _empty(box: Node) -> void:
@@ -228,25 +305,51 @@ static func _empty(box: Node) -> void:
 		c.queue_free()
 
 
-func show_log(history: Array[Dictionary]) -> void:
+## Everything that is in the notebook. fresh: the last line is written while you look.
+func show_log(history: Array[Dictionary], fresh: bool = false) -> void:
 	_empty(log_list)
-	for k in range(history.size() - 1, -1, -1): # the last one on top
+	for k in history.size():
 		var h := history[k]
-		var row := _stack(log_list, HBoxContainer.new(), 8)
-		var left := _label(row, str(int(h.reply.minutes_left)), "Sign", 16)
-		left.custom_minimum_size.x = 18
-		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		left.size_flags_vertical = SIZE_SHRINK_BEGIN
-		var l := _label(row, "%s. %s" % [DuelWords.action(h.action), h.reply.text] if h.action.method != "walk" else "%s." % DuelWords.action(h.action), "" if k == history.size() - 1 else "Quiet", 14)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size_flags_horizontal = SIZE_EXPAND_FILL
-	log_scroll.scroll_vertical = 0
+		var words: String = DuelWords.action(h.action) + "." if h.action.method in ["walk", "give_up"] else "%s. %s" % [DuelWords.action(h.action), h.reply.text]
+		if h.reply.cough != "" and h.action.method in ["walk", "give_up"]:
+			words += " Somebody coughs, in %s." % DuelWords.THE[h.reply.cough]
+		var l := NoteLine.new(str(int(h.reply.minutes_left)), words, k * 7)
+		log_list.add_child(l)
+		if fresh and k == history.size() - 1:
+			l.write()
+	_scroll_down.call_deferred()
 
 
-func say_clue(text: String) -> void:
+func _scroll_down() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	log_scroll.scroll_vertical = 100000
+
+
+## The answer, on a strip of paper under the picture. what: the sign that goes with it, or "". An answer that is new lands
+## with a small bounce.
+func say_clue(text: String, what: String = "", lands: bool = false) -> void:
 	clue.text = text
+	clue.add_theme_font_size_override("font_size", 30 if text.length() < 52 else 23)
+	_clue_what = what
+	clue_sign.visible = what != ""
+	clue_sign.queue_redraw()
 	clue_box.visible = text != ""
 	_place_clue()
+	if _clue_move:
+		_clue_move.kill()
+	clue_box.scale = Vector2.ONE
+	if lands and text != "" and not stage.calm:
+		clue_box.scale = Vector2.ONE * 0.6
+		_clue_move = create_tween()
+		_clue_move.tween_property(clue_box, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _draw_clue_sign() -> void:
+	if _clue_what in ["dog", "pour"]:
+		MethodIcon.draw(clue_sign, _clue_what, Vector2(4, 4), 1.0)
+	elif _clue_what != "":
+		Notebook.draw_sign(clue_sign, clue_sign.size / 2, _clue_what, 46.0)
 
 
 func set_methods(list: Array[Dictionary]) -> void:
@@ -265,22 +368,22 @@ func set_methods(list: Array[Dictionary]) -> void:
 		method_buttons.append(b)
 
 
-## The steps of one search, to be played back.
-func set_story(title: String, lines: Array[String]) -> void:
+## The steps of one search, to be played back: {number, line, note, hot}.
+func set_story(title: String, lines: Array[Dictionary]) -> void:
 	story_title.text = title
 	_empty(story_list)
 	story_rows.clear()
 	for i in lines.size():
-		var r := CheckRow.new(i, lines[i])
-		r.tooltip_text = ""
+		var r := StoryRow.new(lines[i].number, lines[i].line, lines[i].note, lines[i].hot)
 		r.pressed.connect(func() -> void: step_picked.emit(i))
 		story_list.add_child(r)
 		story_rows.append(r)
 
 
-func follow_story(at: int, found: bool) -> void:
+func follow_story(at: int) -> void:
 	for i in story_rows.size():
-		story_rows[i].how = CheckRow.FAILED if found and i == story_rows.size() - 1 and i <= at else CheckRow.RUNNING if i == at else CheckRow.TO_COME
+		story_rows[i].now = i == at
+		story_rows[i].told = i < at
 	if at >= 0 and at < story_rows.size():
 		story_scroll.ensure_control_visible.call_deferred(story_rows[at])
 
@@ -288,6 +391,8 @@ func follow_story(at: int, found: bool) -> void:
 # --- Sheets ------------------------------------------------------------------------------------------------------
 
 func _make_card() -> void:
+	stage = DuelStage.new()
+	add_child(stage)
 	banner = PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", GameTheme._box(GameTheme.RAISED, 3, Vector4(16, 5, 16, 7)))
 	add_child(banner)
@@ -296,7 +401,11 @@ func _make_card() -> void:
 	banner_text = _label(row, "", "", 16)
 	banner_text.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	banner_leave = _button(row, "Leave the match", "PlainButton", func() -> void: leave_wanted.emit())
-	super()
+	super() # stays hidden: the duel has a card of its own
+	cover = DuelCover.new()
+	add_child(cover)
+	cover.opening.connect(func() -> void: cover_opening.emit())
+	cover.done.connect(func() -> void: card_done.emit())
 
 
 ## A line across the top about the other player, or none for "".
@@ -312,21 +421,21 @@ func say_banner(text: String, leave: bool = true) -> void:
 	banner.offset_right = 0
 
 
-## A card that hides everything behind it, for when the computer changes hands.
-func open_guard(title: String, text: String, go: String) -> void:
-	(card as ColorRect).color = Color(0.043, 0.063, 0.098, 1.0)
+## A card that hides everything behind it, for when the computer changes hands. who is -1 when both may look.
+func open_guard(people: Array[DuelWho], who: int, first: bool, deed: String, text: String) -> void:
 	hush()
 	note.modulate.a = 0.0
 	show_tip("", true, Rect2())
 	say_clue("")
 	say_banner("")
+	stage.clear()
 	question.visible = false
-	open_card(title, text, go)
+	cover.open_guard(people, who, first, deed, text)
 
 
-func open_news(title: String, text: String, go: String) -> void:
-	(card as ColorRect).color = Color(0.043, 0.063, 0.098, 0.88)
-	open_card(title, text, go)
+func open_news(people: Array[DuelWho], kicker: String, title: String, text: String, go: String, faces: Array[int], pose: String = "hide") -> void:
+	stage.clear()
+	cover.open_news(people, kicker, title, text, go, faces, pose)
 
 
 func _make_pause() -> void:
@@ -377,7 +486,7 @@ func _list_keys() -> void:
 	_empty(help)
 	for line: Array in [["1 to 9", "choose a job, or what to search with"], ["Right-drag", "turn the view, or swipe with two fingers"], ["Scroll, pinch", "zoom"],
 			["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Cmd or Ctrl + Z", "undo, while building"],
-			["Click a note", "your own marks: hider, wood, nothing"], ["Space", "hold the replay"]]:
+			["Click a note", "your own marks: hider, wood, nothing"], ["N", "the notebook away, and back"], ["Space", "hold the replay"]]:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
 		k.custom_minimum_size.x = 118
@@ -420,27 +529,70 @@ func _answered(yes: bool) -> void:
 		done.call(yes)
 
 
+## A sheet that lets the yard show on the right.
+func _veil() -> Control:
+	var back := _sheet(0.0)
+	(back as ColorRect).color = Color.TRANSPARENT
+	back.draw.connect(func() -> void: DuelCover.veil(back, back.size, 0.94))
+	return back
+
+
+func _name_field(parent: Node, hint: String, key: String) -> LineEdit:
+	var e := _field(parent, hint, 208, DuelGuard.MAX_NAME)
+	e.accessibility_name = "Name"
+	e.text = DuelGuard.name_of(Settings.get_value(key))
+	e.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var keep := func() -> void:
+		var tidy := DuelGuard.name_of(e.text)
+		if tidy != e.text:
+			e.text = tidy
+		Settings.put(key, tidy)
+		names_given.emit()
+	e.focus_exited.connect(keep)
+	e.text_submitted.connect(func(_t: String) -> void: keep.call())
+	return e
+
+
 func _make_places() -> void:
 	super() # stays hidden
-	start_sheet = _sheet(0.86)
+	start_sheet = _veil()
 	var box := _column(start_sheet)
+	box.anchor_left = 0.09
 	_label(box, "Two players", "Sign", 116).add_theme_constant_override("line_spacing", -34)
-	var text := _label(box, "One yard with a barrel and a haystack. Each of you hides in it, and each searches the other's yard. Work in a place where nobody hides is bait.", "", 19)
+	var text := _label(box, "The same yard for each of you. Hide in it, and then search the other's. A place with nobody in it makes good bait.", "", 19)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = 500
+	text.custom_minimum_size.x = 520
 	text.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	var row := _stack(box, HBoxContainer.new(), 34)
-	for b: Array in [["On this computer", "You take turns. The screen is covered\nwhen it changes hands.", local_wanted],
-			["On two computers", "You hide at the same time, and\nsearch at the same time.", online_wanted]]:
-		var c := _stack(row, VBoxContainer.new(), 8)
-		var sig: Signal = b[2]
-		var go := _button(c, b[0], "MainButton", func() -> void: sig.emit())
-		go.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		if start_go == null:
-			start_go = go
-		_label(c, b[1], "Quiet", 16)
+	var row := _stack(box, HBoxContainer.new(), 56)
+	var here := _stack(row, VBoxContainer.new(), 8)
+	_face_row(here, [0, 1])
+	name_a = _name_field(here, DuelWho.PLAYER[0], "name_1")
+	name_b = _name_field(here, DuelWho.PLAYER[1], "name_2")
+	name_a.text_submitted.connect(func(_t: String) -> void: name_b.grab_focus())
+	start_go = _button(here, "On this computer", "MainButton", func() -> void: local_wanted.emit())
+	name_b.text_submitted.connect(func(_t: String) -> void: start_go.grab_focus())
+	_label(here, "You take turns, and the screen\nis covered in between.", "Quiet", 15)
+	var apart := _stack(row, VBoxContainer.new(), 8)
+	_face_row(apart, [0])
+	name_me = _name_field(apart, "Your name", "name")
+	apart.add_child(_gap(44))
+	var far := _button(apart, "On two computers", "MainButton", func() -> void: online_wanted.emit())
+	name_me.text_submitted.connect(func(_t: String) -> void: far.grab_focus())
+	_label(apart, "You hide at the same time, and\nsearch at the same time.", "Quiet", 15)
+	for b: Button in [start_go, far]:
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_button(box, "Back", "PlainButton", func() -> void: back_wanted.emit(), "Escape").size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_make_online()
+
+
+func _face_row(parent: Node, who: Array[int]) -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(208, 88)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		for i in who.size():
+			DuelFaces.draw(c, Vector2(36 + i * 76, 86), 24.0, who[i], "blind" if who.size() > 1 and i == 1 else "hide", 1.0, 1.0, 0.9, 0.7))
+	parent.add_child(c)
 
 
 func _field(parent: Node, hint: String, wide: float, longest: int) -> LineEdit:
@@ -461,8 +613,11 @@ func _field(parent: Node, hint: String, wide: float, longest: int) -> LineEdit:
 
 
 func _make_online() -> void:
-	online = _sheet(0.9)
+	online = _veil()
+	lobby = DuelLobby.new()
+	online.add_child(lobby)
 	var box := _column(online)
+	box.anchor_left = 0.09
 	_label(box, "Two computers", "Sign", 104).add_theme_constant_override("line_spacing", -30)
 	online_ask = _stack(box, VBoxContainer.new(), 14)
 	address_row = _stack(online_ask, VBoxContainer.new(), 8)
@@ -473,26 +628,63 @@ func _make_online() -> void:
 	address = _field(address_row, "wss://", 420, 200)
 	address.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	online_ask.add_child(_gap(4))
-	var row := _stack(online_ask, HBoxContainer.new(), 40)
+	var row := _stack(online_ask, HBoxContainer.new(), 48)
 	var a := _stack(row, VBoxContainer.new(), 8)
 	_button(a, "Start a game", "MainButton", func() -> void: room_wanted.emit(address.text)).size_flags_horizontal = SIZE_SHRINK_BEGIN
-	_label(a, "You get a code to read\nto the other player.", "Quiet", 16)
+	_label(a, "You get a code for\nthe other player.", "Quiet", 16)
 	var b := _stack(row, VBoxContainer.new(), 8)
 	var with_code := _stack(b, HBoxContainer.new(), 8)
 	code_in = _field(with_code, "Code", 130, 12)
 	var join := func() -> void: join_wanted.emit(address.text, code_in.text)
 	_button(with_code, "Join", "MainButton", join)
+	_button(with_code, "Paste and join", "PlainButton", _paste, "Takes the code that you copied from a message")
 	code_in.text_submitted.connect(func(_t: String) -> void: join.call())
-	_label(b, "The other player started,\nand read you the code.", "Quiet", 16)
-	online_wait = _stack(box, VBoxContainer.new(), 6)
-	_label(online_wait, "Read this to the other player:", "", 19)
-	code_out = _label(online_wait, "", "Sign", 120)
-	code_out.add_theme_constant_override("line_spacing", -30)
+	_label(b, "The other player started,\nand gave you the code.", "Quiet", 16)
+	online_wait = _stack(box, VBoxContainer.new(), 10)
+	_label(online_wait, "The other player needs this code:", "", 19)
+	var strip := PanelContainer.new()
+	strip.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var pad := StyleBoxEmpty.new()
+	for side: String in ["left", "right"]:
+		pad.set("content_margin_" + side, 30.0)
+	strip.add_theme_stylebox_override("panel", pad)
+	strip.draw.connect(func() -> void: DuelPaper.sheet(strip, Rect2(Vector2.ZERO, strip.size), 5))
+	online_wait.add_child(strip)
+	code_out = _label(strip, "", "Sign", 124)
+	code_out.add_theme_color_override("font_color", DuelPaper.INK)
+	online_wait.add_child(_gap(2))
+	copy = _button(online_wait, "Copy the code", "MainButton", func() -> void:
+		clip_put.call(code_out.text)
+		copy.text = "Copied"
+		copied.emit())
+	copy.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	online_says = _label(box, "", "", 18)
 	online_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	online_says.custom_minimum_size.x = 540
-	online_says.add_theme_color_override("font_color", GameTheme.LANTERN)
+	online_says.custom_minimum_size = Vector2(540, 26)
+	online_says.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	online_says.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	_button(box, "Back", "PlainButton", func() -> void: back_wanted.emit(), "Escape").size_flags_horizontal = SIZE_SHRINK_BEGIN
+
+
+## Whatever is on the clipboard is only looked through for a code. It is not shown and not kept.
+func _paste() -> void:
+	var code := find_code(str(clip_take.call()))
+	if code == "":
+		online_says.text = "There is no code on the clipboard. It has six letters or digits."
+		return
+	code_in.text = "%s %s" % [code.left(3), code.right(3)]
+	join_wanted.emit(address.text, code_in.text)
+
+
+## A code alone, or somewhere in a message in capitals.
+static func find_code(text: String) -> String:
+	text = text.left(400)
+	var whole := SocketLink.tidy_code(text)
+	if whole != "":
+		return whole
+	var find := RegEx.create_from_string("(?<![A-Za-z0-9])[2-9A-HJKMNP-Z]{3}[ -]?[2-9A-HJKMNP-Z]{3}(?![A-Za-z0-9])")
+	var hit := find.search(text)
+	return SocketLink.tidy_code(hit.get_string()) if hit else ""
 
 
 func open_start() -> void:
@@ -509,8 +701,11 @@ func open_online(known_address: bool, waiting: String, says: String) -> void:
 	address_row.visible = not known_address
 	online_wait.visible = waiting != ""
 	code_out.text = "%s %s" % [waiting.left(3), waiting.right(3)]
+	copy.text = "Copy the code"
 	online_says.text = says
+	if waiting != "":
+		copy.grab_focus(true)
 
 
 func covered() -> bool:
-	return super() or start_sheet.visible or online.visible or question.visible
+	return super() or cover.visible or start_sheet.visible or online.visible or question.visible

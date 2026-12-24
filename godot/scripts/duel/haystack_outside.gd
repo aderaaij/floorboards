@@ -580,6 +580,7 @@ func _stab(at: Array, reply: Dictionary) -> void:
 	var tiles: Array[Vector2i] = l.tiles
 	var deep: float = film.length + (0.12 if film.end == "wood" else 0.45 if film.end == "you" else 0.0)
 	await _during(0.22, func(t: float) -> void: _thrust(l, -0.35 - 0.6 * sin(t * PI * 0.5)))
+	await _hold()
 	audio.play("stab")
 	_burst(_flat(l.mouth, 0.6), HayStack.HAY)
 	# loose hay does not slow it down: it goes in with a rush
@@ -615,6 +616,8 @@ func _dig(at: Array, reply: Dictionary) -> void:
 	await _take_place(l)
 	var clues: Array = reply.clues
 	var strokes := maxi(2, ceili(clues.size() / 2.0))
+	_thrust(l, -0.6)
+	await _hold()
 	for k in strokes:
 		var deep := minf(clues.size(), k * 2.0 + 2.0)
 		await _during(0.13, func(t: float) -> void: _thrust(l, lerpf(-0.6, deep, t)))
@@ -682,6 +685,7 @@ func _smell(reply: Dictionary) -> void:
 		if int(t * 4.0) != sniffed[0]:
 			sniffed[0] = int(t * 4.0)
 			audio.play("sniff", 3.0))
+	await _hold()
 	if film.level == 0:
 		_pose = "look"
 		_sniffs = false
@@ -744,6 +748,7 @@ func _load(side: String, reply: Dictionary) -> void:
 	_pose = "stab"
 	soldier.set_down = Vector3(0.5, 0.13, -0.25)
 	var clues: Array = reply.clues
+	await _hold()
 	for k in DuelHaystack.CART_COLUMNS:
 		var x := int(x0) + k if left else int(x0) - 1 - k
 		var mouth := Vector2(x if left else x + 1, 8.1)

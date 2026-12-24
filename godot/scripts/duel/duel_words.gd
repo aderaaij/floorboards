@@ -7,6 +7,34 @@ const THE: Dictionary[String, String] = {"barrel": "the barrel", "haystack": "th
 const IS: Dictionary[String, String] = {"wine": "wine", "dry": "nothing, and it is dry", "wood": "wood", "clear": "the rod went through", "hay": "good hay",
 	"loose": "loose hay", "hollow": "a hollow", "soft": "somewhere here it gave way"}
 
+## What went into the place, in a sentence.
+const TOOL: Dictionary[String, String] = {"knock": "knock", "rod": "rod", "pour": "tap", "prise": "arm", "chop": "axe", "stab": "fork", "dog": "dog", "dig": "spade", "cart": "cart"}
+## One line for each thing the searcher can do, for whoever has to hide from it.
+const SHORT: Dictionary[String, String] = {"knock": "Hears what is behind one stave", "rod": "Down the hatch, until it hits something", "pour": "Ten tiles of wine out, to see lower",
+	"prise": "An arm in: three tiles, through walls", "chop": "A whole column, through everything", "stab": "Four tiles of packed hay, loose is free",
+	"dog": "Smells hollows, and pulls to one side", "dig": "Eight tiles in, through anything", "cart": "Takes three whole columns away"}
+
+
+## The sign that goes with an answer.
+static func sign_of(h: Dictionary) -> String:
+	var film: Dictionary = h.reply.film
+	if h.reply.found:
+		return "you"
+	match String(h.action.method):
+		"knock":
+			return film["is"]
+		"rod":
+			return "wood" if film.end == "wood" else "clear"
+		"dog", "pour":
+			return h.action.method
+		"stab":
+			return "wood" if film.end == "wood" else "soft" if film.soft else "hay"
+		"dig", "cart":
+			return "wood" if film.wood else "loose" if film.soft else "hay"
+		"prise", "chop":
+			return "wood" if film.wood else "" if h.reply.clues.is_empty() else String(h.reply.clues[-1]["is"])
+	return ""
+
 
 static func minutes(n: float) -> String:
 	return "1 minute" if roundi(n) == 1 else "%d minutes" % roundi(n)

@@ -6,9 +6,9 @@ extends Node
 ## On one computer both players have a seat here and take turns at the screen. Between them comes a card that hides everything,
 ## and before it opens every picture and sound of the last player is gone.
 
-const STEP_SECONDS := 2.4 ## At the reveal, for one action.
-const STEP_ACT := 0.9 ## Of these, before the yard shows what it did.
-const PLAYER: Array[String] = ["Player 1", "Player 2"]
+## How long the steps of the reveal last, in seconds.
+const STEP := {"bait": 3.4, "hide": 3.4, "walk": 1.3, "act": 2.4, "slow": 5.6, "end": 4.2}
+const MET := 1.5 ## In the lobby, from seeing each other to the first card.
 const WHY: Dictionary[String, Array] = {
 	"left": ["They left", "The other player has left the match."],
 	"time": ["The room is closed", "One of you was away for too long, or the relay has stopped."],
@@ -23,13 +23,16 @@ const WHY: Dictionary[String, Array] = {
 
 static var _typed := "" ## The relay's address, for as long as the game runs.
 static var _window := -1 ## How the window was before.
+static var _boards: Dictionary[String, Array] = {} ## Two names at this computer to [wins, wins, draws], for as long as the game runs.
 
-var phase := "start" ## start, online, card, build, built, search, searched, reveal, result
+var phase := "start" ## start, online, met, card, build, built, search, searched, home, reveal, result
 var local := true
 var seats: Array[DuelSeat] = []
 var me: DuelSeat ## Whose turn it is at this screen.
 var line: SocketLink
+var people: Array[DuelWho] = [] ## By seat. On two computers we are the first.
 var wins: Array[int] = [0, 0]
+var draws := 0
 
 var yard: YardState ## While building.
 var past: Array[YardState] = []
@@ -66,6 +69,16 @@ var _approach := 0.0
 var _hold := false
 var _step_for := 0.0
 var _acted := false
+var _beats: Array[Dictionary] = [] ## The steps of the story that is told now.
+var _pulse := 0.0 ## Until the next heartbeat.
+var _met_for := 0.0
+var _silent := false ## The last call was not answered.
+var _lesson := "" ## The method whose reach is shown while building.
+var _lesson_for := 0.0
+var _lesson_at := -1
+var _lesson_book: SearchBook
+var _sitting := 0.0 ## Seconds of waiting in the own hideout.
+var _sat := 0
 var _fullscreen := false
 var _sound := true
 
@@ -119,6 +132,16 @@ func _ready() -> void:
 
 func _connect() -> void:
 	hud.job_picked.connect(choose)
+	hud.cover_opening.connect(_cover_opening)
+	hud.reach_wanted.connect(_teach)
+	hud.methods_folded.connect(func(_on: bool) -> void: audio.play("layer"))
+	hud.view_folded.connect(func() -> void:
+		audio.play("layer")
+		_fit_pixels())
+	hud.sign_wanted.connect(_make_noise)
+	hud.home_wanted.connect(_home_or_notes)
+	hud.copied.connect(func() -> void: audio.play("click", -4.0))
+	hud.result.landed.connect(func(_n: int) -> void: audio.cue("stamp"))
 	hud.undo_pressed.connect(undo)
 	hud.restart_pressed.connect(restart)
 	hud.come_pressed.connect(_ask_ready)
@@ -166,8 +189,14 @@ func _wipe() -> void:
 	_hover = null
 	_done = null
 	_at_once = ""
+	_beats.clear()
+	_lesson = ""
+	_lesson_book = null
+	_sitting = 0.0
 	_end_stroke()
 	_drag = 0
+	hud.stage.clear()
+	hud.result.close()
 	_marks.clear()
 	_light.show_tile([])
 	_drop_pictures()
@@ -181,7 +210,7 @@ func _wipe() -> void:
 	hud.notebook.under = null
 	hud.show_log([] as Array[Dictionary])
 	hud.tile_words.text = ""
-	hud.set_story("", [] as Array[String])
+	hud.set_story("", [] as Array[Dictionary])
 	hud.show_panel("")
 	hud.hush()
 	hud.say_clue("")
@@ -208,7 +237,9 @@ func _to_start() -> void:
 	_wipe()
 	phase = "start"
 	wins = [0, 0]
-	hud.card.visible = false
+	draws = 0
+	people = DuelWho.pair("", "")
+	hud.cover.close()
 	hud.question.visible = false
 	hud.pause.visible = false
 	hud.say_banner("")
@@ -229,7 +260,7 @@ func _drop_seats() -> void:
 
 func _back() -> void:
 	audio.play("click", -4.0)
-	if phase == "online":
+	if phase in ["online", "met"]:
 		_drop_seats()
 		if hud.online_wait.visible:
 			_open_online()
@@ -244,8 +275,12 @@ func _back() -> void:
 	SceneSwap.swap(self, "res://scenes/main.tscn")
 
 
-func _name(seat: DuelSeat) -> String:
-	return PLAYER[seats.find(seat)] if local else "You" if seat == me else "The other player"
+func _who(seat: DuelSeat) -> DuelWho:
+	return people[seats.find(seat) if local else 0 if seat == me else 1]
+
+
+func _calm() -> bool:
+	return bool(Settings.get_value("calm"))
 
 
 # --- One computer ------------------------------------------------------------------------------------------------
@@ -254,6 +289,10 @@ func begin_local() -> void:
 	audio.play("click", -4.0)
 	local = true
 	_drop_seats()
+	people = DuelWho.pair(hud.name_a.text, hud.name_b.text)
+	var kept: Array = _boards.get(_pair_key(), [0, 0, 0])
+	wins = [kept[0], kept[1]]
+	draws = kept[2]
 	hud.start_sheet.visible = false
 	var links := LocalLink.pair()
 	for l in links:
@@ -266,6 +305,10 @@ func begin_local() -> void:
 	links[0].open()
 	_turn = 0
 	_guard()
+
+
+func _pair_key() -> String:
+	return "%s|%s" % [people[0].title, people[1].title]
 
 
 ## Who goes first changes with every match.
@@ -281,26 +324,29 @@ func _guard() -> void:
 	var a := _first()
 	var who: int = [a, 1 - a, 1 - a, a, 0][_turn]
 	me = seats[who]
-	var you := PLAYER[who]
-	var they := PLAYER[1 - who]
+	var they := people[1 - who].title
 	if _turn < 2:
 		_go = _begin_build
-		hud.open_guard("%s hides" % you, "Only %s should look at the screen now. %s, look away.\n\nYou have %s for the whole yard. Hide in the barrel or in the haystack, and leave something in the other one to keep them busy." % [you, they, DuelWords.minutes(Duel.BUILD_MINUTES)],
-			"I am %s" % you)
+		hud.open_guard(people, who, _turn == 0, "You hide", "%s for the whole yard. Hide in the barrel or in the haystack, and leave something in the other one to keep %s busy." % [DuelWords.minutes(Duel.BUILD_MINUTES), they])
 	elif _turn < 4:
 		_go = _begin_search
-		hud.open_guard("%s searches" % you, "Only %s should look at the screen now. %s, look away.\n\n%s hides somewhere in the yard. You have %s, and you see it only from outside." % [you, they, they, DuelWords.minutes(Duel.SEARCH_MINUTES)],
-			"I am %s" % you)
+		hud.open_guard(people, who, false, "You search", "%s is somewhere in the yard. You have %s, and you see it only from outside." % [they, DuelWords.minutes(Duel.SEARCH_MINUTES)])
 	else:
 		_go = _begin_reveal
-		hud.open_guard("Both look", "Everybody has searched. Now everything is cut open, and you see what the other one did.", "Open the yards")
+		hud.open_guard(people, -1, false, "", "Sit down together. Everything is cut open now, and you see what the other one did.")
 	refresh()
+
+
+## The button on the card was pressed. Everything of the last player has been gone since the card came, so there may be sound.
+func _cover_opening() -> void:
+	audio.set_on(_sound)
+	audio.play("click", -4.0)
+	if hud.cover.counting() or local:
+		audio.cue("match_strike")
 
 
 func _card_done() -> void:
 	audio.set_on(_sound)
-	audio.play("click", -4.0)
-	hud.card.visible = false
 	hud.release_focus_now()
 	var next := _go
 	_go = Callable()
@@ -313,6 +359,8 @@ func _card_done() -> void:
 func _open_online(says: String = "") -> void:
 	phase = "online"
 	local = false
+	people = DuelWho.across("")
+	Settings.put("name", DuelGuard.name_of(hud.name_me.text))
 	var given := SocketLink.address()
 	hud.address.text = given if given else _typed
 	hud.open_online(given != "", "", says)
@@ -343,6 +391,7 @@ func connect_to(url: String, code: String) -> void:
 	_drop_seats()
 	line = SocketLink.new()
 	var s := DuelSeat.new()
+	s.my_name = DuelGuard.name_of(Settings.get_value("name"))
 	add_child(line)
 	add_child(s)
 	s.sit(line)
@@ -354,6 +403,8 @@ func connect_to(url: String, code: String) -> void:
 	s.revealed.connect(refresh)
 	s.again.connect(_new_round)
 	s.ended.connect(_ended)
+	s.signed.connect(_hear_noise)
+	_silent = false
 	hud.online_says.text = "Calling…"
 	if code == "":
 		line.start(tidy)
@@ -363,15 +414,40 @@ func connect_to(url: String, code: String) -> void:
 
 func _room_open(code: String) -> void:
 	if phase == "online" and not me.here:
-		hud.open_online(SocketLink.address() != "", code, "Waiting for the other player…")
+		audio.cue("page")
+		hud.open_online(SocketLink.address() != "", code, "")
+
+
+## Keeps the picture beside the words of the lobby true, and goes on once both have said hello.
+func _run_lobby(dt: float) -> void:
+	if not phase in ["online", "met"]:
+		return
+	var l := hud.lobby
+	var mine := DuelGuard.name_of(Settings.get_value("name"))
+	l.you = mine if mine else "You"
+	l.met = phase == "met"
+	l.them = people[1].title
+	l.here = line != null and line.state in [SocketLink.TOGETHER, SocketLink.AWAY]
+	l.waiting = line != null and line.state == SocketLink.ALONE
+	l.relay = ("silent" if _silent else "") if line == null else "calling" if line.state in [SocketLink.IDLE, SocketLink.DIALING] else "lost" if line.state == SocketLink.BROKEN else "there"
+	hud.copy.visible = not l.met
+	if phase == "met" and not hud.question.visible:
+		_met_for += dt
+		if _met_for > MET:
+			_new_round()
 
 
 func _seat_changed() -> void:
-	if phase == "online" and me and me.known:
-		_new_round()
+	if phase == "online" and me and me.known: # a moment to see who it is
+		people = DuelWho.across(me.their_name)
+		phase = "met"
+		_met_for = 0.0
+		audio.cue("duel_ready")
+		hud.online_says.text = "%s is here." % people[1].title
+		hud.copy.visible = false
 	elif phase == "built" and me.playing():
 		_to_search()
-	elif phase in ["build", "built", "search", "searched", "result"]:
+	elif phase in ["build", "built", "search", "searched", "home", "result"]:
 		refresh()
 
 
@@ -386,7 +462,8 @@ func _new_round() -> void:
 	phase = "card"
 	_go = _begin_build
 	_look_from_outside("haystack")
-	hud.open_news("You hide", "You both have the same yard, and %s to work in it. Hide in the barrel or in the haystack, and leave something in the other one to keep them busy." % DuelWords.minutes(Duel.BUILD_MINUTES), "Get to work")
+	hud.open_news(people, "Match %d" % me.round_ if me.round_ > 1 else "%s and you" % people[1].title if people[1].known else "", "You hide",
+		"You both have the same yard, and %s to work in it. Hide in the barrel or in the haystack, and leave something in the other one to keep them busy." % DuelWords.minutes(Duel.BUILD_MINUTES), "Get to work", [0] as Array[int])
 	refresh()
 
 
@@ -395,14 +472,16 @@ func _to_search() -> void:
 	phase = "card"
 	_go = _begin_search
 	_look_from_outside("haystack")
-	hud.open_news("Both are hidden", "Now find them. You have %s for the whole yard, and you see it only from outside. They are searching yours." % DuelWords.minutes(Duel.SEARCH_MINUTES), "Start searching")
+	hud.open_news(people, "Both are hidden", "Now find them", "You have %s for the whole yard, and you see it only from outside. %s is searching yours." % [DuelWords.minutes(Duel.SEARCH_MINUTES), people[1].title],
+		"Start searching", [0] as Array[int], "lantern")
 	refresh()
 
 
 ## The other player is gone. What is known already stays.
 func _ended(reason: String) -> void:
-	if phase == "online":
+	if phase in ["online", "met"]:
 		_drop_seats()
+		_silent = reason in ["unreachable", "silence"]
 		_open_online(WHY.get(reason, WHY.strange)[1])
 		audio.play("no")
 		return
@@ -417,7 +496,7 @@ func _ended(reason: String) -> void:
 	_go = _to_start
 	_look_from_outside("haystack")
 	var why: Array = WHY.get(reason, WHY.strange)
-	hud.open_news(why[0], why[1], "To the start")
+	hud.open_news(people, "", why[0].replace("They", people[1].title) if people[1].known else why[0], why[1].replace("The other player", people[1].title), "To the start", [1] as Array[int], "shape")
 	refresh()
 
 
@@ -470,7 +549,7 @@ func _begin_build() -> void:
 	yard = Duel.new_yard()
 	past.clear()
 	_approach = 0.0
-	hud.list_methods(Duel.SEARCH_MINUTES)
+	hud.cards.fold = bool(Settings.get_value("duel_taught"))
 	hud.show_panel("methods")
 	_enter_yard()
 	refresh()
@@ -485,6 +564,8 @@ func _enter_yard() -> void:
 	if not jobs.any(func(j: Dictionary) -> bool: return j.job == job):
 		job = jobs[0].job
 	hud.set_place(jobs, 1, view)
+	hud.cards.show_place(yard.here)
+	hud.show_panel("methods")
 	_show(true)
 
 
@@ -497,6 +578,7 @@ func _show(at_once: bool = false) -> void:
 func _change(next: YardState) -> void:
 	var elsewhere := next.here != yard.here
 	yard = next
+	_teach("")
 	_hover = null if elsewhere else _hover
 	if elsewhere:
 		_done = null
@@ -556,6 +638,8 @@ func _ask_ready() -> void:
 func _be_ready() -> void:
 	audio.play("click", -4.0)
 	var y := yard
+	if not local or _turn == 1: # both have seen the pictures
+		Settings.put("duel_taught", true)
 	if local:
 		me.be_ready(y)
 		_turn += 1
@@ -564,13 +648,132 @@ func _be_ready() -> void:
 	phase = "built"
 	_end_stroke()
 	_hover = null
-	hud.say_clue("You are hidden.")
+	_teach("")
+	hud.show_panel("tabs")
 	me.be_ready(y)
 	if phase == "built":
 		if me.playing():
 			_to_search()
 		else:
+			_sit_down()
 			refresh()
+
+
+# --- Waiting in the own hideout ----------------------------------------------------------------------------------
+# Nothing here may follow from what the other one does in our yard: the yard is shown as it was built, and the noises and the
+# words come by a clock of their own.
+
+const SIT: Dictionary[String, Array] = {
+	"barrel": ["You are hidden. Sit still.", "It smells of last year's wine, and of your socks.", "You count the staves. You lose count, and start again.", "Something drips. It is not you, you think.",
+		"Your left foot has gone to sleep. You envy it.", "You try to remember if you closed the henhouse."],
+	"haystack": ["You are hidden. Sit still.", "There is a stalk in your collar. There is always a stalk.", "Something small lives here too. You agree to share.", "Do not sneeze. Do not think about sneezing.",
+		"Hay is warm. Nobody ever says that hay is also loud.", "You try to remember if you closed the henhouse."]}
+
+
+func _sit_down() -> void:
+	_sitting = 0.0
+	_sat = -1
+	if not _calm():
+		_close_up(DuelStory.seats(yard), 3.4, 1.4)
+
+
+func _sit(dt: float) -> void:
+	_sitting += dt
+	var n := int(_sitting / 8.0)
+	if n == _sat:
+		return
+	_sat = n
+	var here := "barrel" if view is BarrelView else "haystack"
+	if here == yard.here:
+		hud.say_clue(SIT[here][n % SIT[here].size()])
+	else:
+		hud.say_clue("Nobody is in here. That was the idea." if yard.jobs.size() > 1 else "")
+	audio.cue(["hider_breath", "drip" if here == "barrel" else "owl", "hider_sigh", "cloth"][n % 4], -6.0)
+
+
+## Between the notebook and the own hideout, while the other one still searches.
+func _home_or_notes() -> void:
+	audio.play("click", -4.0)
+	hud.stage.clear() # a "Found" from our own search would look as if it was about us
+	_marks.clear()
+	if phase == "searched" and not local:
+		phase = "home"
+		yard = me.yard # as it was built, never as it is by now
+		hud.show_panel("tabs")
+		_open_place(yard.here)
+		_show_own(yard.here)
+		_sit_down()
+	elif phase == "home":
+		phase = "searched"
+		yard = null
+		hud.show_panel("notes")
+		_look_at(me.book.here if me.book.here else Duel.PLACES[0])
+		hud.show_log(me.book.history)
+		hud.say_clue("")
+	refresh()
+
+
+func _show_own(id: String) -> void:
+	var s := yard.places[id]
+	view.begin_night(s)
+	view.set_clock(_approach if phase == "built" else 1.0, -1.0, phase == "built") # the soldiers are on their way, or here
+	view.show_state(s, 0, false, true)
+	view.hider.visible = id == yard.here
+	view.seat_player(s, true)
+
+
+# --- Small noises ------------------------------------------------------------------------------------------------
+
+func _make_noise(what: String) -> void:
+	if local or me == null or not me.send_sign(what):
+		return
+	hud.stage.noise(people[0], what)
+	_sound_of(what)
+
+
+func _hear_noise(what: String) -> void:
+	hud.stage.noise(people[1], what)
+	_sound_of(what)
+
+
+func _sound_of(what: String) -> void:
+	match what:
+		"knock":
+			audio.play("knock")
+		"whistle":
+			audio.cue("whistle")
+		"laugh":
+			audio.cue("soldier_laugh")
+
+
+# --- What they bring ---------------------------------------------------------------------------------------------
+
+## Shows what a method reaches, from one side after another. Only the shape of it: what it would find is not for the hider.
+func _teach(what: String) -> void:
+	if what != "" and phase != "build":
+		return
+	_lesson = what
+	_lesson_for = 0.0
+	_lesson_at = -1
+	_lesson_book = null
+	_marks.clear()
+
+
+func _run_lesson(dt: float) -> void:
+	if _lesson == "" or yard == null:
+		return
+	if _lesson_book == null:
+		_lesson_book = Duel.begin_search(yard).book
+	_lesson_for += dt
+	var n := int(_lesson_for / 0.8)
+	if n == _lesson_at:
+		return
+	_lesson_at = n
+	var p := Duel.place(yard.here)
+	var aims := p.aims(_lesson).filter(func(at: Variant) -> bool: return p.aim_problem(_lesson_book.outsides[yard.here], _lesson, at) == "")
+	if aims.is_empty():
+		return
+	_marks.show_reach(_lesson, _lesson_book.outsides[yard.here], aims[(n * maxi(1, int(aims.size() * 0.38)) + 2) % aims.size()])
 
 
 # --- Searching ---------------------------------------------------------------------------------------------------
@@ -587,8 +790,18 @@ func _look_from_outside(id: String) -> void:
 	out.room = hud.free_room()
 	add_child(out)
 	out.open(id, rig, audio)
+	out.breath.connect(_hold_breath)
 	if me and me.book and phase in ["search", "searched"]:
 		out.show_book(me.book)
+
+
+## The crickets stop, a heart beats, the dark comes nearer. The same for every action, whatever the answer will be.
+func _hold_breath(on: bool) -> void:
+	hud.stage.calm = _calm()
+	hud.stage.hold(on)
+	audio.hush(1.0 if on else 0.0)
+	if on:
+		audio.play("heart", -5.0)
 
 
 func _begin_search() -> void:
@@ -624,14 +837,11 @@ func _on_tab(id: String) -> void:
 	match phase:
 		"build":
 			walk_to(id)
-		"built":
+		"built", "home":
 			audio.play("layer")
 			_open_place(id)
-			var s := yard.places[id]
-			view.begin_night(s)
-			view.show_state(s, 0, false, true)
-			view.hider.visible = id == yard.here
-			view.seat_player(s, true)
+			_show_own(id)
+			_sat = -1
 			refresh()
 		"search", "searched":
 			if not _busy and id != out.id:
@@ -680,7 +890,7 @@ func _answer(action: Dictionary, reply: Dictionary, seat: DuelSeat) -> void:
 	_busy = true
 	_film += 1
 	var film := _film
-	hud.say_clue("")
+	hud.say_clue("%s…" % DuelWords.action(action) if not action.method in ["walk", "give_up"] else "")
 	refresh()
 	if action.method == "walk":
 		var from: String = me.book.history[-2].action.place if me.book.history.size() > 1 else ""
@@ -700,10 +910,14 @@ func _answer(action: Dictionary, reply: Dictionary, seat: DuelSeat) -> void:
 	_busy = false
 	out.show_book(me.book)
 	hud.notebook.show_place(me.book, out.id, _guesses[seats.find(me)])
-	hud.show_log(me.book.history)
+	hud.notebook.freshen(reply.clues)
+	hud.show_log(me.book.history, true)
+	audio.play("chalk", 4.0)
 	if reply.cough != "":
 		audio.play("cough")
-	hud.say_clue(reply.text)
+	hud.say_clue(reply.text, DuelWords.sign_of(me.book.history[-1]), true)
+	if reply.found:
+		hud.stage.stamp("Found")
 	if me.done:
 		_searched()
 	refresh()
@@ -713,6 +927,7 @@ func _searched() -> void:
 	phase = "searched"
 	if me.book.found:
 		audio.play("found")
+		audio.cue("hider_gasp")
 	elif me.book.history[-1].action.method != "give_up":
 		hud.say_clue(me.book.history[-1].reply.text + " And that was all the time you had.")
 
@@ -725,7 +940,7 @@ func _on_main_button() -> void:
 		audio.play("click", -4.0)
 		_turn += 1
 		_guard()
-	elif phase == "searched" and not me.verdict.is_empty():
+	elif phase in ["searched", "home"] and not me.verdict.is_empty():
 		_begin_reveal()
 
 
@@ -743,74 +958,183 @@ func _begin_reveal() -> void:
 	_wipe()
 	hud.say_banner("")
 	if local:
-		for s in seats:
-			stories.append(DuelStory.new(_name(s), _name(seats[1 - seats.find(s)]), seats[1 - seats.find(s)].yard, s.book.history))
+		for i in 2:
+			stories.append(DuelStory.new(people[i], people[1 - i], seats[1 - i].yard, seats[i].book.history))
 		if _first() == 0: # the search that was done first is told first
 			stories.reverse()
 	else:
 		if me.verdict.yard and me.verdict.ok:
-			stories.append(DuelStory.new("You", "the other player", me.verdict.yard, me.book.history))
-		stories.append(DuelStory.new("The other player", "you", me.yard, me.search.book.history))
-		stories[-1].searcher = "The other player"
-	if local:
+			stories.append(DuelStory.new(people[0], people[1], me.verdict.yard, me.book.history))
+		stories.append(DuelStory.new(people[1], people[0], me.yard, me.search.book.history))
+	if stories.size() == 2:
 		var w := DuelStory.compare(stories[0], stories[1])
 		if w:
-			wins[PLAYER.find(stories[0 if w > 0 else 1].searcher)] += 1
-	elif stories.size() == 2:
-		var w := DuelStory.compare(stories[0], stories[1])
-		if w:
-			wins[0 if w > 0 else 1] += 1
+			wins[stories[0 if w > 0 else 1].searcher.index] += 1
+		else:
+			draws += 1
+		if local:
+			_boards[_pair_key()] = [wins[0], wins[1], draws]
 	_tell_story(0)
+
+
+## What a story is told in: first the bait, then the hideout, then every step of the searcher, and how it ended.
+func _make_beats(s: DuelStory) -> void:
+	_beats.clear()
+	if s.work_at[s.other] > 0:
+		_beats.append({"kind": "bait", "k": 0, "place": s.other, "number": "", "line": "%s, for show" % DuelWords.PLACE[s.other], "note": "", "hot": false})
+	_beats.append({"kind": "hide", "k": 0, "place": s.hideout(), "number": "", "line": "The hideout", "note": DuelWords.minutes(s.built_in()), "hot": false})
+	for k in s.history.size():
+		var h := s.history[k]
+		var close: bool = k == s.nearest and s.near[k] >= 0 and s.near[k] <= DuelStory.CLOSE
+		var kind := "slow" if h.reply.found or close else "walk" if h.action.method == "walk" else "act"
+		_beats.append({"kind": kind, "k": k, "place": s.place(k + 1), "number": str(k + 1), "line": DuelWords.action(h.action),
+			"note": "found" if h.reply.found else ("%d tile%s" % [s.near[k], "" if s.near[k] == 1 else "s"] if s.near[k] > 0 else "a stave") if close else "%d min" % s.price[k] if s.price[k] else "",
+			"hot": h.reply.found or close})
+	if not s.found or s.history.is_empty():
+		_beats.append({"kind": "end", "k": s.history.size(), "place": s.hideout(), "number": "", "line": "In plain sight" if s.found else "Never found", "note": "", "hot": false})
 
 
 func _tell_story(which: int) -> void:
 	phase = "reveal"
 	story = which
 	var s := stories[story]
+	hud.result.close()
+	hud.stage.calm = _calm()
+	_make_beats(s)
 	hud.show_panel("story")
-	hud.set_story(s.title(), s.lines())
+	hud.set_story(s.title(), _beats)
 	hud.to_result.text = "To the result" if story == stories.size() - 1 else "The other search"
+	audio.cue("card_open")
 	_set_hold(false)
 	_to_step(0)
 	refresh()
 
 
-func _to_step(k: int) -> void:
+func _to_step(i: int) -> void:
 	var s := stories[story]
-	step = clampi(k, 0, s.history.size())
+	step = clampi(i, 0, _beats.size() - 1)
+	var b := _beats[step]
 	_step_for = 0.0
-	_acted = step == 0
-	_draw_yard(s, maxi(0, step - 1), s.place(step))
-	hud.follow_story(step, s.found)
-	if step == 0:
-		_marks.clear()
-		hud.step_title.text = "This is where %s hid" % ("you" if s.owner == "you" else s.owner)
-		hud.step_text.text = "In %s, after %s of work." % [DuelWords.THE[s.yards[0].here], DuelWords.minutes(s.yards[0].minutes_total - s.yards[0].minutes_left)]
-	else:
-		var h := s.history[step - 1]
-		_marks.show_action(s.outsides[step - 1].get(h.action.place, {}), h.action, h.reply)
-		hud.step_title.text = DuelWords.action(h.action)
-		hud.step_text.text = "%s  %s left." % [h.reply.text, DuelWords.minutes(h.reply.minutes_left)]
-		if h.action.method in SOUND:
-			audio.play(SOUND[h.action.method], -4.0)
-	if not s.found and step == s.history.size():
-		hud.step_text.text += "  " + s.closest
+	_acted = false
+	_pulse = 0.0
+	_marks.clear()
+	hud.stage.clear()
+	hud.follow_story(step)
+	audio.hush(0.0)
+	var where: String = DuelWords.THE[b.place]
+	match b.kind:
+		"bait":
+			_draw_yard(s, 0, b.place)
+			_wide(9.0)
+			hud.step_title.text = "%s worked here" % s.owner.subject()
+			hud.step_text.text = "%s in %s, and nobody inside. It was bait." % [DuelWords.minutes(s.work_at[b.place]), where]
+			audio.cue("reveal_step")
+		"hide":
+			_draw_yard(s, 0, b.place)
+			if _calm():
+				_wide(9.0)
+			else:
+				_close_up(DuelStory.seats(s.yards[0]), 3.0, 9.0)
+				rig.snap()
+			hud.step_title.text = s.owner.say("was in %s" % where, "were in %s" % where)
+			hud.step_text.text = "After %s of work." % DuelWords.minutes(s.built_in())
+			audio.cue("hider_breath")
+		"end":
+			_draw_yard(s, b.k, b.place)
+			if not _calm():
+				_close_up(DuelStory.seats(s.yards[b.k]), 3.6, 2.0)
+			hud.step_title.text = "In plain sight" if s.found else "%s never found" % s.owner.say("was", "were")
+			hud.step_text.text = s.closest()
+			if s.bait_worked():
+				hud.step_text.text += " %s kept %s busy for %s." % [DuelWords.PLACE[s.other], s.searcher.object(), DuelWords.minutes(s.minutes_at[s.other])]
+			hud.stage.stamp("In plain sight" if s.found else "Never found", s.found)
+			audio.play("found" if s.found else "safe")
+		_:
+			var h := s.history[b.k]
+			_draw_yard(s, b.k, b.place)
+			_marks.show_step(s, b.k)
+			if b.kind == "slow" and not _calm():
+				var p := s.path(b.k)
+				var tiles := DuelStory.seats(s.yards[b.k])
+				if not p.is_empty():
+					tiles.append_array(p.went)
+				_close_up(tiles, 2.6, 2.6)
+			else:
+				_wide(2.6)
+			hud.step_title.text = DuelWords.action(h.action)
+			hud.step_text.text = "%s left. " % DuelWords.minutes(h.reply.minutes_left + s.price[b.k])
+			if h.action.method in SOUND:
+				audio.play(SOUND[h.action.method], -4.0)
+			if b.kind == "slow":
+				audio.hush(1.0)
 
 
 const SOUND: Dictionary[String, String] = {"knock": "knock", "rod": "rod", "stab": "stab", "dog": "sniff", "dig": "pitch", "cart": "pitch", "walk": "step",
 	"prise": "boards", "chop": "boards", "pour": "bail"}
 
 
+## What came of it, once the picture shows it.
+func _after_step(s: DuelStory, b: Dictionary) -> void:
+	var h := s.history[b.k]
+	_draw_yard(s, b.k + 1, b.place)
+	hud.step_text.text = "%s  %s left." % [h.reply.text, DuelWords.minutes(h.reply.minutes_left)]
+	if h.reply.found:
+		hud.stage.stamp("Found")
+		audio.play("found")
+		audio.cue("reveal_found")
+	elif b.kind == "slow":
+		var d := s.near[b.k]
+		_marks.show_gap(s.links[b.k], "a stave" if d == 0 else "1 tile" if d == 1 else "%d tiles" % d)
+		hud.step_title.text = "So close"
+		hud.step_text.text = "%s: %s from %s." % [DuelWords.action(h.action), DuelStory.distance(d).replace(" away", ""), s.owner.object()] if d > 0 \
+			else "%s, and %s right behind the stave." % [DuelWords.action(h.action), s.owner.object()]
+		audio.cue("near_miss")
+	elif b.place == s.other and not h.action.method in ["walk", "give_up"]:
+		var gone := 0
+		var first := true
+		for i in b.k + 1:
+			if s.history[i].action.place == s.other:
+				gone += s.price[i]
+				first = first and (i == b.k or s.history[i].action.method == "walk")
+		hud.step_text.text = "%s  Nobody is in there. %s gone on it so far." % [h.reply.text, DuelWords.minutes(gone)]
+		if first and s.work_at[s.other] > 0:
+			hud.stage.stamp("Bait", false)
+			audio.cue("coin")
+
+
 func _draw_yard(s: DuelStory, k: int, id: String) -> void:
 	var fresh: bool = view == null or view != _views.get(id)
 	_open_place(id)
 	var state := s.yards[k].places[id]
-	if fresh or step == 0:
+	if fresh or k == 0:
 		view.begin_night(state)
 		view.set_clock(1.0, -1.0, false)
 	view.show_state(state, 0, false, true)
 	view.hider.visible = s.yards[k].here == id
 	view.seat_player(state, true)
+
+
+func _wide(pace: float) -> void:
+	rig.standard(0)
+	rig.pace = pace
+	if pace > 8.0:
+		rig.snap()
+
+
+## Goes near these tiles, in the part of the window beside the panel.
+func _close_up(tiles: Array[Vector2i], margin: float, pace: float) -> void:
+	if tiles.is_empty():
+		return
+	var low := Vector3(INF, INF, 0)
+	var high := Vector3(-INF, -INF, 0)
+	for t in tiles:
+		low = low.min(Vector3(t.x, 6.0 - t.y, 0))
+		high = high.max(Vector3(t.x + 1.0, 7.0 - t.y, 0))
+	rig.frame(low, high, margin, rig.home_yaw * 0.6, rig.home_pitch * 0.7)
+	var win := get_viewport().get_visible_rect().size
+	if hud.panel.visible:
+		rig.to_focus.x -= rig.to_distance * tan(deg_to_rad(CameraRig.FOV_V / 2)) * win.x / win.y * (DuelHud.EDGE + hud.panel_width()) / win.x
+	rig.pace = pace
 
 
 func _set_hold(on: bool) -> void:
@@ -819,20 +1143,41 @@ func _set_hold(on: bool) -> void:
 
 
 func _pick_step(k: int) -> void:
-	if phase in ["reveal", "result"]:
+	if phase == "reveal":
 		_set_hold(true)
 		_to_step(k)
+
+
+## How far the searcher's way is drawn after t seconds of a step. The last bit of a slow one takes its time.
+static func way_in(t: float, slow: bool) -> float:
+	if not slow:
+		return smoothstep(0.0, 1.0, clampf((t - 0.25) / 0.6, 0.0, 1.0))
+	if t < 1.1:
+		return 0.5 * smoothstep(0.0, 1.0, clampf((t - 0.5) / 0.6, 0.0, 1.0))
+	return minf(1.0, 0.5 + 0.5 * (t - 1.1) / 2.3)
 
 
 func _run_story(dt: float) -> void:
 	_step_for += dt
 	var s := stories[story]
-	if not _acted and _step_for > STEP_ACT:
+	var b := _beats[step]
+	var slow: bool = b.kind == "slow"
+	if b.kind in ["act", "slow", "walk"]:
+		var part := way_in(_step_for, slow)
+		_marks.go_to(part)
+		if slow and part < 1.0:
+			view.hider.act(dt, 1.0, 0.0, 0.0, "", 0.0, 0.3)
+			_pulse -= dt
+			if _pulse <= 0.0:
+				_pulse = lerpf(0.8, 0.42, part)
+				audio.play("heart", lerpf(-6.0, 1.0, part))
+		if not _acted and part >= 1.0:
+			_acted = true
+			_after_step(s, b)
+	elif b.kind == "hide" and not _acted and _step_for > 1.5:
 		_acted = true
-		_draw_yard(s, step, s.place(step))
-		if s.found and step == s.history.size():
-			audio.play("found")
-	if not _hold and step < s.history.size() and _step_for > STEP_SECONDS * (1.3 if step == 0 else 1.0):
+		_wide(1.7)
+	if not _hold and step < _beats.size() - 1 and _step_for > STEP[b.kind]:
 		_to_step(step + 1)
 
 
@@ -847,31 +1192,47 @@ func _story_done() -> void:
 func _result() -> void:
 	phase = "result"
 	_set_hold(true)
-	_to_step(stories[story].history.size())
+	_marks.clear()
+	hud.stage.clear()
+	audio.hush(0.0)
+	hud.show_panel("")
+	_wide(2.0)
 	var title := ""
-	var lines := PackedStringArray()
-	for s in stories:
-		var who := s.searcher
-		lines.append("%s found %s with %s left." % [who, "you" if s.owner == "you" else s.owner, DuelWords.minutes(s.left)] if s.found
-			else "%s found nobody. %s" % [who, s.closest])
-	if stories.size() < 2 or (not local and not me.verdict.ok):
+	var note := ""
+	var counts: bool = stories.size() == 2 and (local or me.verdict.ok)
+	if not counts:
 		title = "No result"
-		lines = ["%s. This match does not count." % me.verdict.reason]
+		note = "%s. This match does not count." % me.verdict.reason
 	else:
 		var w := DuelStory.compare(stories[0], stories[1])
 		if w == 0:
 			title = "A draw"
+			note = "Both found, with as much time left." if stories[0].found else "Two good hideouts, or two bad searchers."
 		else:
-			var winner := stories[0 if w > 0 else 1].searcher
-			title = "You win" if winner == "You" else "%s wins" % winner
-		if wins[0] + wins[1] > 1:
-			title += ", %d to %d" % ([wins[0], wins[1]] if local or w >= 0 else [wins[1], wins[0]])
-	hud.result_title.text = title
-	hud.result_hint.text = "\n".join(lines)
+			var won := stories[0 if w > 0 else 1]
+			var lost := stories[1 if w > 0 else 0]
+			title = won.searcher.say("wins", "win")
+			note = "%s found %s, and %s found nobody." % [won.searcher.title, won.owner.object(), lost.searcher.object()] if not lost.found \
+				else "Both were found. %s had %s left, %s only %s." % [won.searcher.title, DuelWords.minutes(won.left), lost.searcher.object(), DuelWords.minutes(lost.left)]
+		if draws:
+			note += " %s so far." % ("One draw" if draws == 1 else "%d draws" % draws)
+	var r := hud.result
+	r.title = title
+	r.note = note
+	r.people = people
+	r.stories = stories.duplicate()
+	r.awards = DuelAwards.give(stories) if counts else ([] as Array[Dictionary])
+	r.wins = wins
+	r.draws = draws
+	r.open(_calm())
+	hud._lay_out() # the noises make room for the score
+	hud.result_title.text = "Another one?"
+	hud.result_hint.text = "%s hides first next time." % people[seats[0].round_ % 2].title if local else "The yard is as good as new."
 	hud.onward.text = "Another match"
 	hud.replay.text = "Watch again"
 	hud.fresh.text = "Leave"
 	audio.play("safe")
+	audio.cue("win" if title != "A draw" and title != "No result" else "lose")
 	refresh()
 	hud.onward.grab_focus(true)
 
@@ -898,7 +1259,10 @@ func refresh() -> void:
 	var building := phase == "build"
 	var hunting := phase in ["search", "searched"]
 	hud.dock_build.visible = building
-	hud.dock_hunt.visible = hunting
+	hud.dock_hunt.visible = hunting or phase == "home"
+	hud.method_row.modulate.a = 1.0 if hunting else 0.0
+	hud.home.visible = not local and phase in ["searched", "home"] and me != null and me.verdict.is_empty()
+	hud.home.text = "Back to the notebook" if phase == "home" else "Back to your hideout"
 	hud.dock_story.visible = phase == "reveal"
 	hud.dock_result.visible = phase == "result"
 	hud.dock_search.visible = false
@@ -907,13 +1271,18 @@ func refresh() -> void:
 	hud.evening.visible = false
 	hud.air_info.visible = building
 	hud.clock.visible = building or hunting
-	if not phase in ["build", "built", "search", "searched"]:
+	if not phase in ["build", "built", "search", "searched", "home"]:
 		hud.night_title.text = ""
 		hud.night_brief.text = ""
 	elif hunting:
 		_refresh_search()
 	else:
 		_refresh_build()
+	if phase == "home":
+		hud.give_up.visible = false
+		hud.walk.visible = not me.verdict.is_empty()
+		hud.walk.disabled = false
+		hud.walk.text = "Open the yards"
 	if phase == "result":
 		hud.onward.disabled = not local and (me.want_again or line.state == SocketLink.OVER)
 	_tell()
@@ -934,8 +1303,8 @@ func _refresh_build() -> void:
 		hud.air_number.visible = not air.vented
 		hud.air_number.text = str(int(air.minutes + 0.001)) if not air.vented else ""
 		hud.air_text.text = view.vented_words if air.vented else "minutes of air\nThey search for %d" % roundi(Duel.SEARCH_MINUTES)
-	hud.night_title.text = "%s hides" % _name(me) if local else "You hide"
-	hud.night_brief.text = "You hide where you are when you say so." if phase == "build" else "Look around in your yard while you wait."
+	hud.night_title.text = _who(me).say("hides", "hide")
+	hud.night_brief.text = "You hide where you are when you say so." if phase == "build" else "This is your yard as you built it."
 	hud.undo.disabled = past.is_empty()
 	hud.restart.text = "Start over"
 	hud.restart.disabled = yard.jobs.is_empty()
@@ -958,7 +1327,7 @@ func _refresh_search() -> void:
 	var book := me.book
 	_heat(book.minutes_left, book.minutes_total)
 	hud.minutes_label.text = "minutes left\nto search"
-	hud.night_title.text = "%s searches" % _name(me) if local else "You search"
+	hud.night_title.text = _who(me).say("searches", "search")
 	hud.night_brief.text = "Click in the notebook for your own marks."
 	for i in hud.tabs.size():
 		var id := Duel.PLACES[i]
@@ -991,35 +1360,36 @@ func _refresh_search() -> void:
 
 ## The line about the other player, on two computers.
 func _tell() -> void:
-	if local or me == null or phase in ["start", "online"]:
+	if local or me == null or phase in ["start", "online", "met"]:
 		return
+	var they := people[1].title
 	var text := ""
 	match line.state:
 		SocketLink.BROKEN, SocketLink.DIALING:
 			text = "The connection is lost. Trying to get it back."
 		SocketLink.AWAY, SocketLink.ALONE:
-			text = "The other player lost the connection. Their place is kept for a while."
+			text = "%s lost the connection. Their place is kept for a while." % they
 		SocketLink.OVER:
 			if phase in ["reveal", "result"]:
-				text = "The other player has left."
+				text = "%s has left." % they
 	var leave := text != ""
 	if text == "":
 		if me.waiting > 2.5 and not me.pending.is_empty():
 			text = "No answer yet."
 			leave = true
 		elif phase == "build" and me.they_ready:
-			text = "The other player is hidden, and waits."
+			text = "%s is hidden, and waits." % they
 			leave = false
 		elif phase == "built":
-			text = "The other player is still building."
+			text = "%s is still building." % they
 			leave = true
-		elif phase == "searched" and me.verdict.is_empty():
-			text = "The other player is still searching."
+		elif phase in ["searched", "home"] and me.verdict.is_empty():
+			text = "%s is still searching." % they
 			leave = true
 		elif phase == "result" and me.want_again:
-			text = "Waiting for the other player."
+			text = "Waiting for %s." % people[1].object()
 		elif phase == "result" and me.they_want_again:
-			text = "The other player wants another match."
+			text = "%s wants another match." % they
 	if text != hud.banner_text.text or hud.banner.visible != (text != ""):
 		hud.say_banner(text, leave and phase != "result")
 
@@ -1208,7 +1578,7 @@ func _input(e: InputEvent) -> void:
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.question.visible:
 			hud._answered(false)
-		elif phase in ["start", "online"]:
+		elif phase in ["start", "online", "met"]:
 			_back()
 		else:
 			set_paused(not hud.pause.visible)
@@ -1225,6 +1595,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if k.keycode == KEY_V:
 		reset_view()
+	elif k.keycode == KEY_N and hud.note_tab.is_visible_in_tree() and not k.echo:
+		hud.fold_notes(not hud.notes_folded)
 	elif k.keycode == KEY_SPACE and phase == "reveal" and not k.echo:
 		_set_hold(not _hold)
 		get_viewport().set_input_as_handled()
@@ -1268,7 +1640,7 @@ func reset_view() -> void:
 
 func _set_sound(on: bool) -> void:
 	_sound = on
-	if phase != "card" or hud.pause.visible == false or not local:
+	if phase != "card" or not hud.cover.visible or not local:
 		audio.set_on(on)
 	for b: SwitchButton in [hud.sound, hud.pause_sound]:
 		b.set_pressed_no_signal(on)
@@ -1286,11 +1658,12 @@ func set_paused(on: bool) -> void:
 	if on == hud.pause.visible:
 		return
 	hud.open_pause(on)
+	hud.cover.held = on
 	_end_stroke()
 	_drag = 0
 	if not on:
-		if hud.card.visible:
-			hud.card_go.grab_focus(true)
+		if hud.cover.visible:
+			hud.cover.go.grab_focus(true)
 		else:
 			hud.release_focus_now()
 
@@ -1311,20 +1684,31 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
 	if not local:
 		_tell() # the connection changes by itself
+		_run_lobby(dt)
+		var may: bool = me != null and me.known and not me.their_signs.is_empty() and not phase in ["start", "online", "met"]
+		hud.signs.visible = may and not hud.covered()
+		if may:
+			hud.signs.refresh(me.here, me.signs_left)
+	else:
+		hud.signs.visible = false
 	audio.follow("duel_" + phase, "duel")
 	match phase:
 		"build":
 			_approach += (1.0 - yard.minutes_left / yard.minutes_total - _approach) * (1.0 - exp(-dt / 0.16))
 			view.idle(dt)
 			_point_build()
-		"built":
+			_run_lesson(dt)
+		"built", "home":
 			view.idle(dt)
+			_sit(dt)
 			view.hover(job, null, false)
 			hud.show_tip("", true, Rect2())
 		"search", "searched":
 			_point_search()
-		"reveal", "result":
+		"reveal":
 			view.idle(dt)
 			if not hud.covered():
 				_run_story(dt)
+		"result":
+			view.idle(dt)
 	_light_tile()

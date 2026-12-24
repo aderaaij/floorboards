@@ -12,6 +12,8 @@ const DEFAULTS := {
 	"pressure": false,
 	"calm": false, ## Less camera movement, no shaking and no flashes.
 	"hints": true, ## Offer help after a night has gone wrong a few times.
+	"name_1": "", "name_2": "", "name": "", ## The duel: two players at this computer, and the one here when there are two computers.
+	"duel_taught": false, ## The searcher's methods were explained once.
 }
 
 

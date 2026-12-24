@@ -8,13 +8,15 @@ signal marked
 
 enum { NOTHING, HIDER, WOOD }
 
-const PAPER := Color("26323f")
-const LINE := Color("3a4957")
-const OWN := GameTheme.LANTERN
-const CHALK_RED := Color("e8566a")
-const OCHRE := Color("e3b26a")
-const PALE := Color("a8dcf2")
-const STRAW := Color("efdc9c")
+const PAPER := Color("d3dce0")
+const LINE := DuelPaper.LINE
+const OWN := Color("20507e") ## Blue pencil, for what the player only thinks.
+const CHALK_RED := Color("a3283f")
+const OCHRE := Color("7c4d17")
+const PALE := Color("1f6a8f")
+const STRAW := Color("806419")
+const INK := DuelPaper.INK
+const GONE := Color("8fa0a9")
 
 var book: SearchBook
 var place := ""
@@ -28,6 +30,7 @@ var under: Variant = null ## The tile under the mouse.
 var room := Vector2(420, 300) ## The most it may take.
 
 var _step := 24.0
+var _fresh_since: Dictionary[Vector2i, float] = {} ## New clues, 0 to 1.
 var _from := Vector2.ZERO
 var _size := Vector2i(9, 12)
 
@@ -42,6 +45,23 @@ func show_place(book_: SearchBook, place_: String, guesses_: Dictionary) -> void
 	place = place_
 	guesses = guesses_
 	fit()
+
+
+## What was learned just now jumps up from the page.
+func freshen(clues: Array) -> void:
+	_fresh_since.clear()
+	for c: Dictionary in clues:
+		_fresh_since[Vector2i(c.at[0], c.at[1])] = 0.0
+	set_process(true)
+
+
+func _process(dt: float) -> void:
+	for t: Vector2i in _fresh_since:
+		_fresh_since[t] = minf(1.0, _fresh_since[t] + dt / 1.1)
+	if not _fresh_since.values().any(func(v: float) -> bool: return v < 1.0):
+		_fresh_since.clear()
+		set_process(false)
+	queue_redraw()
 
 
 func fit() -> void:
@@ -165,10 +185,14 @@ func _draw() -> void:
 		_stack(o)
 	for t in lit:
 		if has_tile(t):
-			draw_rect(rect_of(t).grow(-0.5), Color(GameTheme.MOON, 0.17))
+			draw_rect(rect_of(t).grow(-0.5), Color(INK, 0.2))
 	var known: Dictionary = book.known[place]
 	for t: Vector2i in known:
-		draw_sign(self, rect_of(t).get_center(), known[t], _step)
+		var pop := _fresh_since.get(t, 1.0) as float
+		draw_sign(self, rect_of(t).get_center(), known[t], _step * (1.0 + 1.1 * (1.0 - pop) * (1.0 - pop)))
+	for t: Vector2i in _fresh_since: # a ring around what is new
+		if known.has(t) and _fresh_since[t] < 1.0:
+			DuelPaper.ring(self, rect_of(t).get_center(), _step * 0.72, Color(DuelPaper.RED, 1.0 - _fresh_since[t]), 2.0, minf(1.0, _fresh_since[t] * 2.5))
 	var mine: Dictionary = guesses.get(place, {})
 	for t: Vector2i in mine:
 		_guess(t, mine[t], known.has(t))
@@ -176,12 +200,12 @@ func _draw() -> void:
 		var at: Array = book.history[-1].reply.film.at
 		draw_sign(self, rect_of(Vector2i(at[0], at[1])).get_center(), "you", _step)
 	if under != null:
-		draw_rect(rect_of(under).grow(0.5), GameTheme.MOON, false, 2.0)
+		draw_rect(rect_of(under).grow(0.5), INK, false, 2.0)
 
 
 func _barrel(o: Dictionary) -> void:
 	for t: Array in o.open:
-		draw_rect(rect_of(Vector2i(t[0], t[1])).grow(-1), Color(PALE, 0.13))
+		draw_rect(rect_of(Vector2i(t[0], t[1])).grow(-1), Color(PALE, 0.2))
 	for t: Array in o.surface:
 		var r := rect_of(Vector2i(t[0], t[1])).grow(-1)
 		var tall: float = r.size.y * t[2] / DuelBarrel.STEPS
@@ -194,33 +218,33 @@ func _barrel(o: Dictionary) -> void:
 	var top := _from.y + 1.0
 	for x in _size.x:
 		if not BarrelPlace.HATCH.has(x):
-			draw_line(Vector2(_from.x + x * _step, top), Vector2(_from.x + (x + 1) * _step, top), GameTheme.MOON_DIM, 3.0)
+			draw_line(Vector2(_from.x + x * _step, top), Vector2(_from.x + (x + 1) * _step, top), INK, 3.0)
 
 
 func _stack(o: Dictionary) -> void:
 	for h: Array in o.hay:
 		if h[2]:
-			draw_rect(rect_of(Vector2i(h[0], h[1])).grow(-1), Color(STRAW, 0.16 if h[2] == 1 else 0.42))
+			draw_rect(rect_of(Vector2i(h[0], h[1])).grow(-1), Color(STRAW, 0.2 if h[2] == 1 else 0.55))
 	for y in range(1, _size.y - 1):
 		for x in _size.x:
 			var t := Vector2i(x, y)
 			if has_tile(t) and _seen(t) == "gone":
-				draw_rect(rect_of(t), GameTheme.NIGHT)
+				draw_rect(rect_of(t), GONE)
 	for t: Array in o.boards:
 		draw_sign(self, rect_of(Vector2i(t[0], t[1])).get_center(), "wood", _step)
 	for t: Array in o.holes: # a tick where he stabbed before
 		var r := rect_of(Vector2i(t[0], t[1]))
 		var c := r.get_center()
 		var way := Vector2.DOWN if t[1] == 0 else Vector2.RIGHT if t[0] == 0 else Vector2.LEFT
-		draw_line(c - way * _step * 0.2, c + way * _step * 0.25, GameTheme.MOON_DIM, 2.0, true)
-		draw_line(c + way * _step * 0.25, c + (way.orthogonal() - way) * _step * 0.18, GameTheme.MOON_DIM, 2.0, true)
-		draw_line(c + way * _step * 0.25, c + (-way.orthogonal() - way) * _step * 0.18, GameTheme.MOON_DIM, 2.0, true)
+		draw_line(c - way * _step * 0.2, c + way * _step * 0.25, INK, 2.0, true)
+		draw_line(c + way * _step * 0.25, c + (way.orthogonal() - way) * _step * 0.18, INK, 2.0, true)
+		draw_line(c + way * _step * 0.25, c + (-way.orthogonal() - way) * _step * 0.18, INK, 2.0, true)
 	for k in 2: # the hay that lies at the foot
 		for i: int in o.heap[k]:
 			var foot := rect_of(Vector2i(0 if k == 0 else _size.x - 1, _size.y - 2))
 			draw_circle(Vector2(foot.position.x + _step * (0.2 + 0.2 * i), foot.end.y - 3 - (i % 2) * 4), 3.4, STRAW, true, -1, true)
 	var ground := _from.y + (_size.y - 1) * _step
-	draw_line(Vector2(_from.x, ground + 1), Vector2(_from.x + _size.x * _step, ground + 1), GameTheme.MOON_FAINT, 2.0)
+	draw_line(Vector2(_from.x, ground + 1), Vector2(_from.x + _size.x * _step, ground + 1), DuelPaper.FAINT, 2.0)
 
 
 func _guess(t: Vector2i, what: int, small: bool) -> void:
@@ -254,7 +278,7 @@ static func draw_sign(on: CanvasItem, mid: Vector2, what: String, step: float) -
 		"dry", "hollow":
 			on.draw_arc(mid, 0.23 * step, 0, TAU, 20, PALE, maxf(1.6, step * 0.08), true)
 		"clear": # the rod went by
-			on.draw_line(mid - Vector2(0, 0.42) * step, mid + Vector2(0, 0.42) * step, Color(GameTheme.MOON, 0.75), maxf(1.4, step * 0.06), true)
+			on.draw_line(mid - Vector2(0, 0.42) * step, mid + Vector2(0, 0.42) * step, Color(INK, 0.6), maxf(1.4, step * 0.06), true)
 		"loose":
 			for i in 3:
 				var w := Vector2.from_angle(0.5 + i * PI / 3.0) * 0.24 * step
@@ -270,7 +294,7 @@ static func draw_sign(on: CanvasItem, mid: Vector2, what: String, step: float) -
 				p.append(mid + Vector2((i / 12.0 - 0.5) * 0.62, sin(i / 12.0 * TAU * 1.5) * 0.11) * step)
 			on.draw_polyline(p, STRAW, maxf(1.6, step * 0.08), true)
 		"hay":
-			on.draw_circle(mid, maxf(1.6, 0.075 * step), GameTheme.MOON, true, -1, true)
+			on.draw_circle(mid, maxf(1.6, 0.075 * step), INK, true, -1, true)
 		"you":
 			on.draw_circle(mid, 0.4 * step, GameTheme.LANTERN, true, -1, true)
 			for x: float in [-0.12, 0.12]:

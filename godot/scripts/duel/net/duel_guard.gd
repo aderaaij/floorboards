@@ -8,6 +8,7 @@ const MAX_BYTES := 30000 ## Of one message.
 const MAX_DEEP := 8 ## Brackets inside brackets.
 const MAX_ACTIONS := 400
 const MAX_TEXT := 240 ## Of words that are shown.
+const MAX_NAME := 14 ## Letters in the name of a player.
 
 
 ## Text to a Dictionary, or null. Whole numbers come back as int, since JSON knows only one kind.
@@ -83,3 +84,27 @@ static func plain(v: Variant, longest: int = MAX_TEXT) -> String:
 			c = " "
 		out += c
 	return out.strip_edges()
+
+
+## A name, typed here or sent by the other side, fit for a sentence: letters, digits, one space at a time and ' - . and
+## nothing else. No signs that turn the text around, no stacked accents, no pictures. "" when nothing is left.
+static func name_of(v: Variant) -> String:
+	if not v is String:
+		return ""
+	var out := ""
+	for c: String in (v as String).left(80):
+		var u := c.unicode_at(0)
+		var letter := u >= 0xc0 and u <= 0xffdc and u != 0xd7 and u != 0xf7 # Latin with accents, and every other script
+		for no: Array in NOT_IN_NAMES:
+			letter = letter and (u < no[0] or u > no[1])
+		if letter or (u >= 48 and u <= 57) or (u >= 65 and u <= 90) or (u >= 97 and u <= 122) or c in "'-.":
+			out += c
+		elif u <= 32 and out != "" and not out.ends_with(" "):
+			out += " "
+	return out.left(MAX_NAME).strip_edges()
+
+
+## Marks that stack on a letter, signs, arrows, boxes, pictures, halves of pairs, private letters, and what steers the text.
+const NOT_IN_NAMES: Array[Array] = [[0x2b0, 0x36f], [0x483, 0x489], [0x591, 0x5c7], [0x600, 0x61f], [0x64b, 0x65f], [0x6d4, 0x6ed], [0x70f, 0x70f],
+	[0x115f, 0x1160], [0x180b, 0x180f], [0x1ab0, 0x1aff], [0x1dc0, 0x1dff], [0x2000, 0x2bff], [0x2e00, 0x3004], [0x3008, 0x3030], [0x3164, 0x3164],
+	[0xa66f, 0xa67f], [0xd800, 0xf8ff], [0xfb1e, 0xfb1e], [0xfd3e, 0xfd3f], [0xfe00, 0xfe6f], [0xfeff, 0xff0f], [0xffa0, 0xffa0]]
