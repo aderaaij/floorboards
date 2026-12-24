@@ -1202,7 +1202,7 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
-	if Keys.fullscreen(k):
+	if KeyPlaces.fullscreen(k):
 		_set_fullscreen(not Graphics.fullscreen())
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
@@ -1214,7 +1214,7 @@ func _input(e: InputEvent) -> void:
 			set_paused(not hud.pause.visible)
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
-	elif Keys.undo(k) and not hud.covered():
+	elif KeyPlaces.undo(k) and not hud.covered():
 		undo()
 		get_viewport().set_input_as_handled()
 
@@ -1223,7 +1223,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
-	var code := Keys.of(k)
+	var code := KeyPlaces.of(k)
 	if code == KEY_V:
 		reset_view()
 	elif k.keycode == KEY_SPACE and phase == "reveal" and not k.echo:
@@ -1312,6 +1312,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
 	if not local:
 		_tell() # the connection changes by itself
+	audio.follow("duel_" + phase, "duel")
 	match phase:
 		"build":
 			_approach += (1.0 - yard.minutes_left / yard.minutes_total - _approach) * (1.0 - exp(-dt / 0.16))

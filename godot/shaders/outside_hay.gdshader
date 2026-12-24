@@ -31,6 +31,10 @@ void fragment() {
 	c = mix(c, crust_c * (0.8 + 0.4 * p.b), skin * 0.86);
 	float broad = sin(world.x * 1.3 + world.y * 0.7) * sin(world.y * 1.9 - world.x * 0.4);
 	c *= light * (1.0 + 0.09 * broad);
+	// thatched in courses, one hanging over the next: pale above, where the rain washes it, and dark and damp at the foot
+	float course = fract((world.y + sin(world.x * 0.8) * 0.18 + (l.b - 0.5) * 0.5) * 0.62);
+	c *= mix(1.0, mix(0.74, 1.10, smoothstep(0.0, 0.35, course)), skin);
+	c *= mix(0.62, 1.10, smoothstep(0.0, 6.0, world.y - middle.y + (p.b - 0.5) * 1.5));
 	// it darkens a little where somebody dug into it
 	c *= mix(0.5, 1.0, smoothstep(0.5, 0.95, a.r));
 	ALBEDO = c;

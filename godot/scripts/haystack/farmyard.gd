@@ -30,6 +30,7 @@ func _ready() -> void:
 	_fences()
 	_stubble()
 	_make_rider()
+	add_child(YardLife.new())
 
 
 ## Flat round the stack, then slowly up to the hills.
@@ -50,7 +51,7 @@ func _land() -> void:
 	var xs := PackedFloat32Array()
 	for i in 73:
 		xs.append(-150.0 + i * 3.6)
-	var zs := PackedFloat32Array()
+	var zs := PackedFloat32Array([44.0, 32.0]) # as far as the widest view looks down
 	for j in 9:
 		zs.append(20.0 - j * 3.6)
 	for j in range(1, 41):
@@ -145,7 +146,7 @@ func _barn() -> void:
 			low = GROUND + 4.6
 		BarrelBody.beam(wood, Vector3(x, low, front - 0.12), Vector3(x + wide - 0.02, eaves + 0.3, front + 0.02 * MeshKit.rnd(i, 4)), 1, 0.0, MeshKit.rnd(i, 14) * 0.8)
 	for side: float in [-1.0, 1.0]: # the two leaves of the door, one a little open
-		var hinge := Transform3D(Basis(Vector3.UP, 0.0 if side < 0.0 else -0.42), Vector3(BARN.x + side * 2.2, GROUND, front + 0.06))
+		var hinge := Transform3D(Basis(Vector3.UP, 0.0 if side < 0.0 else -1.0), Vector3(BARN.x + side * 2.2, GROUND, front + 0.06))
 		for i in 5:
 			var x := (i * 0.435 if side < 0.0 else -(i + 1) * 0.435)
 			BarrelBody.beam(wood, Vector3(x, 0.12, -0.05), Vector3(x + 0.42, 4.5, 0.06), 1, 0.0, 0.35 + 0.4 * MeshKit.rnd(i, int(side) + 6), hinge)

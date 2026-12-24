@@ -3,7 +3,8 @@ extends Node3D
 ## Everything that does not follow from the tiles alone: the yard, the well above ground, the hills and the road,
 ## where the lantern on its way here is the clock.
 
-const EYE := Vector3(20, 3.6, 47) ## Where the hills are composed from: the standard view.
+const EYE := Vector3(20, 2.2, 47) ## Where the hills are composed from: the standard view.
+const TURNED_EYE := Vector3(34.2, 2.2, 45) ## The same while building, where the block is seen from the side.
 const ROAD: Array[Vector2] = [Vector2(38.6, 2.75), Vector2(33.5, 2.95), Vector2(29.5, 3.3), Vector2(33, 3.75), Vector2(30, 4.15),
 	Vector2(21, 4.05), Vector2(13.5, 4.2), Vector2(10.5, 4.6), Vector2(14.5, 5.05), Vector2(9, 5.45), Vector2(3, 5.75), Vector2(-3, 6.5)]
 const DEEP := 150.0
@@ -11,6 +12,10 @@ const ROWS := 44
 const COLS := 80
 const WEST := -130.0
 const EAST := 170.0
+const FOOT := -2.42 ## How far below the eye the near edge of the meadow lies, in degrees,
+const CREST := 0.95 ## and how far above it the furthest field.
+const HOUSE_WAY := 0.36 ## The farm stands where the road has come this far.
+const BACK_LAYER := 2 ## What stands in the open is also lit from behind, by the moon in the picture.
 
 var matte: Shader = preload("res://shaders/matte.gdshader")
 var road_points := PackedVector3Array()
@@ -24,9 +29,27 @@ var _well_top: MeshInstance3D
 var _heap: MeshInstance3D
 var _heap_size := -1
 var _posts: Array[Node3D] = []
-var _rider: Node3D
-var _rider_light: OmniLight3D
-var _rider_glow: Sprite3D
+var _party: RoadParty
+var life: Wildlife
+var buried: Buried
+var _way := 0.0
+var calm := false ## The search is over and he has gone: the night breathes out.
+var _hush := false
+var _windy: Array[ShaderMaterial] = []
+var _blown_mats: Dictionary[ShaderMaterial, float] = {}
+var _mist: Array[MeshInstance3D] = []
+var _mist_mats: Array[ShaderMaterial] = []
+var _ridge_mats: Array[StandardMaterial3D] = []
+var _rain: MultiMeshInstance3D
+var _leaves: MultiMeshInstance3D
+var _grass_on: MultiMeshInstance3D
+var _fringe: MultiMeshInstance3D
+var _tufts: Array[MultiMeshInstance3D] = []
+var _window: MeshInstance3D
+var _window_glow: Sprite3D
+var _window_light := 1.0
+var _house := Vector3.ZERO
+var _weather := Weather.new()
 var _preview: MeshInstance3D
 var _rope: MeshInstance3D
 var _bushes: Array[MeshInstance3D] = []
@@ -36,12 +59,54 @@ func _ready() -> void:
 	_land()
 	_road()
 	_ridges()
+	_farm()
 	_trees()
 	_grass()
 	_well()
 	_fences()
 	_heap = _add(null, Color.WHITE, 1)
+	_banks()
 	_make_rider()
+	life = Wildlife.new()
+	add_child(life)
+	life.build(self)
+	buried = Buried.new()
+	add_child(buried)
+	buried.build(self)
+	_rain = _carried(620, Vector2(0.012, 0.55), Color(0.62, 0.74, 0.86, 0.26), Vector3(2.2, -17.0, 0.0), 0.0)
+	_leaves = _carried(70, Vector2(0.10, 0.06), Color(0.34, 0.33, 0.30, 0.9), Vector3(9.0, -0.7, 0.0), 5.0)
+	set_weather(_weather)
+	Graphics.bus.changed.connect(_quality)
+	_quality()
+
+
+## The weather of the night: only the look of things.
+func set_weather(w: Weather) -> void:
+	_weather = w
+	for m in _windy:
+		m.set_shader_parameter("wind", w.wind)
+		m.set_shader_parameter("cloud_cover", w.clouds)
+	for m in _blown_mats:
+		m.set_shader_parameter("sway", _blown_mats[m] * (0.35 + w.wind))
+	for m in _mist_mats:
+		m.set_shader_parameter("wind", w.wind)
+		m.set_shader_parameter("amount", w.mist)
+		m.set_shader_parameter("colour", w.haze.lerp(w.tint, 0.22))
+	for r in _ridge_mats.size():
+		_ridge_mats[r].albedo_color = w.haze.lerp(w.sky_low, 0.25 + r * 0.28)
+	_rain.visible = w.rain > 0.0
+	_leaves.visible = w.leaves > 0.0
+	life.set_weather(w)
+
+
+## Fewer blades and banks of mist on a slow computer.
+func _quality() -> void:
+	var part: float = [0.45, 0.75, 1.0][Graphics.level]
+	for g in _tufts:
+		g.multimesh.visible_instance_count = int(g.multimesh.instance_count * part)
+	_rain.multimesh.visible_instance_count = int(_rain.multimesh.instance_count * part)
+	for i in _mist.size():
+		_mist[i].visible = Graphics.level > 0 or i % 2 == 0
 
 
 func cut_materials() -> Array[ShaderMaterial]:
@@ -65,6 +130,7 @@ func _add(mesh: Mesh, tint: Color, mask: int, parent: Node = self) -> MeshInstan
 	var i := MeshInstance3D.new()
 	i.mesh = mesh
 	i.material_override = _material(tint, mask)
+	i.layers = 1 | BACK_LAYER
 	parent.add_child(i)
 	return i
 
@@ -73,15 +139,15 @@ func _add(mesh: Mesh, tint: Color, mask: int, parent: Node = self) -> MeshInstan
 
 ## The way up the picture, in degrees, for a height on the browser version's sheet.
 static func _rise(y: float) -> float:
-	return 0.55 - (y - 2.75) * 1.13
+	return 0.62 - (y - 2.75) * 0.80
 
 
 static func _depth_for(rise: float) -> float:
-	return DEEP * pow(clampf((rise + 3.96) / 4.76, 0.0, 1.0), 1.0 / 0.6)
+	return DEEP * pow(clampf((rise - FOOT) / (CREST - FOOT), 0.0, 1.0), 1.0 / 0.6)
 
 
 static func _height(x: float, d: float) -> float:
-	var rise := lerpf(-3.96, 0.8, pow(d / DEEP, 0.6))
+	var rise := lerpf(FOOT, CREST, pow(d / DEEP, 0.6))
 	var y := EYE.y + (52.0 + d) * tan(deg_to_rad(rise))
 	var soft := smoothstep(1.0, 30.0, d)
 	return y + soft * (sin(x * 0.055 + d * 0.03) * 0.9 + sin(x * 0.13 - d * 0.05 + 2.0) * 0.45) * (0.35 + d / DEEP)
@@ -108,12 +174,14 @@ func _land() -> void:
 			kit.tri(a, c, d, Vector3.UP, Color(0, MeshKit.rnd(i, j, 2), 0))
 	for i in COLS: # the face of the cliff
 		var x0 := WEST + i * step
-		kit.quad(Vector3(x0, 0, -5), Vector3(x0 + step, 0, -5), Vector3(x0 + step, -60, -5), Vector3(x0, -60, -5), Vector3.BACK, Color(0, 0.5, 0))
+		kit.quad(Vector3(x0, 0, -5.4), Vector3(x0 + step, 0, -5.4), Vector3(x0 + step, -60, -5.4), Vector3(x0, -60, -5.4), Vector3.BACK, Color(0, 0.5, 0))
 	var m := MeshInstance3D.new()
 	m.mesh = kit.mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/land.gdshader")
 	m.material_override = mat
+	m.layers = 1 | BACK_LAYER
+	_windy.append(mat)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
@@ -161,7 +229,7 @@ func _road() -> void:
 		var a := road_points[i - 1]
 		var b := road_points[i]
 		kit.quad(_lay(a - s0), _lay(a + s0), _lay(b + s1), _lay(b - s1), Vector3.UP, Color(1, 1, 1))
-	var road := _add(kit.mesh(), Color("5f7482"), 0)
+	var road := _add(kit.mesh(), Color("8b9499"), 0)
 	road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -175,7 +243,8 @@ func _lay(p: Vector3) -> Vector3:
 
 func _road_point(q: Vector2) -> void:
 	var d := _depth_for(_rise(q.y))
-	var x := 20.0 + (q.x - 20.0) * 0.9 * (52.0 + d) / 47.0
+	# the far end is pulled to the left, so that the light can be seen from the start in the turned view of the building
+	var x := 20.0 + (q.x - 20.0) * 0.9 * (52.0 + d) / 47.0 - d * 0.36
 	road_points.append(Vector3(x, ground(x, -5.0 - d) + 0.05, -5.0 - d))
 
 
@@ -186,27 +255,122 @@ func road_at(way: float) -> Vector3:
 	return road_points[i - 1].lerp(road_points[i], clampf((want - _road_len[i - 1]) / maxf(_road_len[i] - _road_len[i - 1], 0.00001), 0.0, 1.0))
 
 
+## Three lines of hills, each paler than the one before it, with the mist lying at their feet. The nearest carries a wood.
 func _ridges() -> void:
 	for r in 3:
 		var far := 175.0 + r * 45.0
 		var kit := MeshKit.new()
 		var last := Vector3.ZERO
-		for i in 90:
-			var x := -260.0 + i * 6.4
-			var rise := 0.75 + r * 0.42 + sin(x * 0.021 + r * 2.4) * 0.38 + sin(x * 0.05 + r) * 0.16 + (MeshKit.rnd(i, r) - 0.5) * 0.05
+		var fine := 5 if r == 0 else 1
+		for i in 90 * fine:
+			var x := -260.0 + i * 6.4 / fine
+			var rise := 0.62 + r * 0.30 + sin(x * 0.021 + r * 2.4) * 0.30 + sin(x * 0.05 + r) * 0.12
+			if r == 0: # the tops of the trees
+				rise += (0.04 + 0.16 * MeshKit.rnd(i, 7)) * (1.0 if i % 2 else 0.25) * smoothstep(-0.3, 0.3, sin(x * 0.034 + 1.0))
+			else:
+				rise += (MeshKit.rnd(i, r) - 0.5) * 0.05
 			var p := Vector3(x, EYE.y + (52.0 + far) * tan(deg_to_rad(rise)), -5.0 - far)
 			if i:
-				kit.quad(last, p, p + Vector3(0, -60, 8), last + Vector3(0, -60, 8), Vector3.BACK, Color(1, 1, 1))
+				kit.quad(last, p, p + Vector3(0, -7, 1), last + Vector3(0, -7, 1), Vector3.BACK, Color.WHITE)
+				kit.quad(last + Vector3(0, -7, 1), p + Vector3(0, -7, 1), p + Vector3(0, -60, 8), last + Vector3(0, -60, 8), Vector3.BACK, Color(1.5, 1.5, 1.5))
 			last = p
+		for i in kit.verts.size(): # dark along the top, paler where the mist begins
+			kit.colors[i] = Color(0.62, 0.64, 0.70) if (i % 12) in [0, 1, 2, 3, 4, 5] and kit.verts[i].z < -5.0 - far + 0.5 else Color(1.0, 1.0, 1.0)
 		var m := MeshInstance3D.new()
 		m.mesh = kit.mesh()
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.disable_fog = true
-		mat.albedo_color = [Color("18242f"), Color("1c2a37"), Color("20303f")][r]
+		mat.vertex_color_use_as_albedo = true
 		m.material_override = mat
+		_ridge_mats.append(mat)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
+
+
+## Banks of mist between the hills, one behind the other.
+func _banks() -> void:
+	for at: Array in [[-17.0, 2.4, 0.55], [-36.0, 3.8, 0.8], [-62.0, 5.0, 1.0], [-95.0, 6.5, 1.0], [-138.0, 8.5, 1.0], [-172.0, 12.0, 1.0]]:
+		var z: float = at[0]
+		var high: float = at[1]
+		var quad := QuadMesh.new()
+		quad.size = Vector2(330.0, high)
+		var m := MeshInstance3D.new()
+		m.mesh = quad
+		m.position = Vector3(20.0, ground(20.0, z) + high * 0.36, z)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/mist.gdshader")
+		m.material_override = mat
+		m.transparency = 1.0 - float(at[2])
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_mist.append(m)
+		_mist_mats.append(mat)
+
+
+## Rain or leaves: a box full of them above the yard, moved by the shader alone.
+func _carried(count: int, size: Vector2, colour: Color, speed: Vector3, tumble: float) -> MultiMeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = count
+	for i in count:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(MeshKit.rnd(i, 101), MeshKit.rnd(i, 102), MeshKit.rnd(i, 103), MeshKit.rnd(i, 104)))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/drops.gdshader")
+	mat.set_shader_parameter("colour", colour)
+	mat.set_shader_parameter("speed", speed)
+	mat.set_shader_parameter("tumble", tumble)
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	inst.material_override = mat
+	inst.custom_aabb = AABB(Vector3(-10, 0, -24), Vector3(60, 9, 24))
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+	return inst
+
+
+## A farm beside the road. Somebody there is still up, until the lantern comes near.
+func _farm() -> void:
+	var on := road_at(HOUSE_WAY)
+	var z := on.z - 6.0
+	var x := on.x + 3.0
+	_house = Vector3(x, ground(x, z) - 0.1, z)
+	var kit := MeshKit.new()
+	var wall := Color("6f757c")
+	var roof := Color("3f4350")
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(0, 1.1, 0)), Vector3(5.2, 2.2, 3.2), wall)
+	for side: float in [-1.0, 1.0]:
+		kit.quad(Vector3(-2.85, 2.0, side * 1.95), Vector3(2.85, 2.0, side * 1.95), Vector3(2.7, 4.0, 0), Vector3(-2.7, 4.0, 0), Vector3(0, 1, side), roof)
+		kit.tri(Vector3(side * 2.6, 2.2, -1.6), Vector3(side * 2.6, 2.2, 1.6), Vector3(side * 2.6, 3.95, 0), Vector3(side, 0, 0), wall * 0.9)
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(1.5, 4.0, 0)), Vector3(0.6, 1.3, 0.6), wall * 0.8)
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(-0.4, 0.8, 1.62)), Vector3(0.8, 1.6, 0.1), Color("353a44"))
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(-4.6, 0.8, 0.3)), Vector3(3.2, 1.6, 2.6), wall * 0.75) # the shed
+	kit.quad(Vector3(-6.4, 1.5, 1.9), Vector3(-2.7, 1.5, 1.9), Vector3(-2.7, 2.5, -1.2), Vector3(-6.4, 2.5, -1.2), Vector3(0, 1, 0.4), roof * 0.9)
+	var m := _add(kit.mesh(), Color.WHITE, 0)
+	m.position = _house
+	m.scale = Vector3.ONE * 0.78
+	m.rotation.y = 0.28
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pane := QuadMesh.new()
+	pane.size = Vector2(0.85, 0.85)
+	_window = MeshInstance3D.new()
+	_window.mesh = pane
+	var lit := StandardMaterial3D.new()
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.disable_fog = true
+	_window.material_override = lit
+	_window.position = Vector3(1.35, 1.25, 1.66)
+	_window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.add_child(_window)
+	_window_glow = glow_sprite(5.0)
+	(_window_glow.material_override as StandardMaterial3D).no_depth_test = false
+	_window_glow.position = Vector3(1.35, 1.25, 1.9)
+	m.add_child(_window_glow)
 
 
 static func model(path: String) -> Mesh:
@@ -217,7 +381,7 @@ static func model(path: String) -> Mesh:
 	return mesh
 
 
-func _scatter(mesh: Mesh, places: Array[Transform3D], tint: Color, texture: String, shadow: bool) -> void:
+func _scatter(mesh: Mesh, places: Array[Transform3D], tint: Color, texture: String, shadow: bool) -> ShaderMaterial:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -230,8 +394,17 @@ func _scatter(mesh: Mesh, places: Array[Transform3D], tint: Color, texture: Stri
 	mat.set_shader_parameter("palette", load("res://assets/models/" + texture))
 	mat.set_shader_parameter("recolour", 1.0)
 	inst.material_override = mat
+	inst.layers = 1 | BACK_LAYER
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(inst)
+	return mat
+
+
+## Lets it move in the wind. by: how far its top goes.
+func _blown(mat: ShaderMaterial, mesh: Mesh, by: float) -> void:
+	mat.set_shader_parameter("sway", by)
+	mat.set_shader_parameter("tall", mesh.get_aabb().end.y)
+	_blown_mats[mat] = by
 
 
 func _trees() -> void:
@@ -258,14 +431,20 @@ func _trees() -> void:
 				if absf(gap.x) < 2.5 + d * 0.02 and gap.y < 2.0 and gap.y > -9.0 - d * 0.3:
 					free = false
 					break
-			if not free:
+			for r in range(0, int(road_points.size() * 0.36), 4): # and in the turned view, over the first part of the way
+				var q := road_points[r] - TURNED_EYE
+				var own := p - TURNED_EYE
+				if own.z > q.z and absf(own.x / -own.z - q.x / -q.z) < 1.6 / -own.z + 0.004 and MeshKit.rnd(i, k, 8) > 0.12:
+					free = false
+					break
+			if not free or (absf(p.x - _house.x) < 9.0 and p.z > _house.z - 5.0 and p.z < _house.z + 22.0):
 				continue
 			p.y = ground(p.x, p.z) - 0.1
 			var tall := (2.2 + MeshKit.rnd(i, k, 3) * 1.8) * (1.0 + d * 0.004)
 			var t := Transform3D(Basis(Vector3.UP, MeshKit.rnd(i, k, 4) * TAU).scaled(Vector3.ONE * tall / size), p)
 			(near if d < 45.0 else far).append(t)
-		_scatter(mesh, near, Color("26393e"), "halloweenbits_texture.png", true)
-		_scatter(mesh, far, Color("1f3039"), "halloweenbits_texture.png", false)
+		_blown(_scatter(mesh, near, Color("2b433f"), "halloweenbits_texture.png", true), mesh, 0.14)
+		_blown(_scatter(mesh, far, Color("263c40"), "halloweenbits_texture.png", false), mesh, 0.12)
 	var bare := model("tree_dead_large")
 	_scatter(bare, [Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 5.4 / bare.get_aabb().size.y), Vector3(7.2, ground(7.2, -10.5), -10.5)),
 		Transform3D(Basis(Vector3.UP, 2.9).scaled(Vector3.ONE * 4.0 / bare.get_aabb().size.y), Vector3(43.5, ground(43.5, -9.0), -9.0))],
@@ -334,10 +513,37 @@ func _grass() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/grass.gdshader")
 	inst.material_override = mat
+	inst.layers = 1 | BACK_LAYER
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Graphics.thin(inst)
 	add_child(inst)
 	_cut_materials.append(mat)
+	_windy.append(mat)
+	_tufts.append(inst)
+	# the turf that hangs over the edge of the cut, wherever that is now
+	var edge := MultiMesh.new()
+	edge.transform_format = MultiMesh.TRANSFORM_3D
+	edge.use_custom_data = true
+	edge.mesh = kit.mesh()
+	edge.instance_count = 900
+	for i in edge.instance_count:
+		var x := MeshKit.rnd(i, 57) * 40.0
+		var tall := 0.55 + MeshKit.rnd(i, 58) * 0.7
+		var over := 0.3 + MeshKit.rnd(i, 59) * (1.9 if i % 3 == 0 else 0.7) # some stand, some droop
+		if absf(x - 20.5) < 1.2:
+			tall = 0.001
+		edge.set_instance_transform(i, Transform3D((Basis(Vector3.RIGHT, over) * Basis(Vector3.UP, i)).scaled(Vector3.ONE * tall), Vector3(x, -0.02 - 0.05 * MeshKit.rnd(i, 60), -0.05 * MeshKit.rnd(i, 61))))
+		edge.set_instance_custom_data(i, Color(MeshKit.rnd(i, 62) * 0.8, 0, 0))
+	_fringe = MultiMeshInstance3D.new()
+	_fringe.multimesh = edge
+	var own := ShaderMaterial.new()
+	own.shader = mat.shader
+	_fringe.material_override = own
+	_fringe.layers = 1 | BACK_LAYER
+	_fringe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_fringe)
+	_windy.append(own)
+	_tufts.append(_fringe)
 
 
 # --- The yard ---------------------------------------------------------------------------------------------------
@@ -433,10 +639,20 @@ func set_heap(tiles: int) -> void:
 	_heap.mesh = kit.mesh()
 
 
+func _process(dt: float) -> void:
+	# somebody at the farm blows the candle out in time, and does not light it again while they are about
+	var up := _way < HOUSE_WAY - 0.16 and not _hush
+	_window_light = move_toward(_window_light, 1.0 if up else 0.0, dt * (3.0 if not up else 0.5))
+	var f := _window_light * (0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.005))
+	(_window.material_override as StandardMaterial3D).albedo_color = Color(0.10, 0.12, 0.16).lerp(Color(1.05, 0.93, 0.74), f)
+	_window_glow.modulate = Color(1.0, 0.95, 0.85, 0.34 * f)
+
+
 ## z is the front of what is left of the block. The turf in front of it is gone, and so is the front of the ring.
 func set_cut(z: float) -> void:
 	for m in _cut_materials:
 		m.set_shader_parameter("cut_z", z + 0.02)
+	_fringe.position.z = z
 	_curb_front.visible = z > -1.95
 	for b in _bushes:
 		var gone := b.position.z > z
@@ -484,17 +700,8 @@ static func glow_sprite(size: float) -> Sprite3D:
 
 
 func _make_rider() -> void:
-	_rider = Node3D.new()
-	add_child(_rider)
-	_rider_glow = glow_sprite(1.0)
-	_rider_glow.position.y = 0.6
-	_rider.add_child(_rider_glow)
-	_rider_light = OmniLight3D.new()
-	_rider_light.light_color = Color("ffb858")
-	_rider_light.omni_range = 16.0
-	_rider_light.light_energy = 2.2
-	_rider_light.position.y = 2.0
-	_rider.add_child(_rider_light)
+	_party = RoadParty.new()
+	add_child(_party)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.8
 	ring.outer_radius = 1.0
@@ -508,6 +715,11 @@ func _make_rider() -> void:
 	_preview.material_override = mat
 	_preview.rotation.x = PI / 2
 	add_child(_preview)
+
+
+## How many people come down the road.
+func set_people(count: int) -> void:
+	_party.set_people(count)
 
 
 ## A post for every four minutes, about one dug tile.
@@ -532,17 +744,20 @@ func set_night(minutes: float) -> void:
 
 ## way: 0 at the far end of the road, 1 in the yard. ghost: where the next job would put him, or -1.
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
-	_rider.visible = on_road
+	_way = 0.0 if calm and not on_road else way
+	_hush = not on_road and not calm
+	_party.visible = on_road
+	var left := calm and not on_road
+	life.set_patrol(0.0 if left else way, not on_road and not calm)
 	var at := road_at(way)
-	_rider.position = at
 	# with the eye close to the block, the road can lie behind the earth
+	var seen := 1.0
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var ray := at + Vector3(0, 0.6, 0) - cam.global_position
 		var hit := cam.global_position + ray * ((-3.0 - cam.global_position.z) / ray.z)
-		_rider_glow.modulate.a = smoothstep(-0.4, 0.3, hit.y)
-	var far := at.distance_to(EYE)
-	_rider_glow.pixel_size = far * 0.075 * (1.0 + way * 0.3) / 256.0
+		seen = smoothstep(-0.4, 0.3, hit.y)
+	_party.put(at, road_at(way + 0.004) if way < 0.99 else at * 2.0 - road_at(way - 0.004), at.distance_to(EYE), way, seen)
 	for p in _posts:
 		p.visible = not on_road or float(p.get_meta("way")) > way
 	_preview.visible = on_road and ghost >= 0.0

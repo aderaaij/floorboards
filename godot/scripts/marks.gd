@@ -9,6 +9,11 @@ const TUNNEL: Array[int] = [Sim.Tile.OPEN, Sim.Tile.BOARDS, Sim.Tile.CLAY]
 
 var _hover: MeshInstance3D
 var _hover_mat: ShaderMaterial
+var _hover_to := Vector3.ZERO
+var _hover_size := Vector3.ONE
+var _refused := 1.0 ## Seconds since a tile said no.
+var _stamps: Array[MeshInstance3D] = [] ## Frames that widen and fade where a job was done.
+var _next_stamp := 0
 var _in_front: MeshInstance3D
 var _behind: MeshInstance3D
 var _pipes: MeshInstance3D
@@ -87,19 +92,65 @@ static func _frame_mesh(half: float, r: float) -> ArrayMesh:
 # --- The tile under the mouse ------------------------------------------------------------------------------------
 
 func hover(at: Variant, ok: bool) -> void:
+	var fresh := not _hover.visible
 	_hover.visible = at != null
 	if at == null:
 		return
-	_hover.position = MeshKit.at(at)
-	_hover.scale = Vector3.ONE
+	_aim(MeshKit.at(at), Vector3.ONE, fresh)
 	_hover_mat.set_shader_parameter("colour", MOON if ok else Color(0.62, 0.7, 0.76, 0.5))
 
 
 ## The same frame round a block of tiles, lower left first.
 func hover_block(low: Vector3i, wide: int, tall: int, ok: bool) -> void:
+	var fresh := not _hover.visible
 	hover(low, ok)
-	_hover.scale = Vector3(wide, tall, 1)
-	_hover.position += Vector3(wide - 1, tall - 1, 0) * 0.5
+	_aim(MeshKit.at(low) + Vector3(wide - 1, tall - 1, 0) * 0.5, Vector3(wide, tall, 1), fresh)
+
+
+## The frame slides from tile to tile, but does not come from nowhere.
+func _aim(to: Vector3, size: Vector3, at_once: bool) -> void:
+	_hover_to = to
+	_hover_size = size
+	if at_once or _hover.position.distance_to(to) > 4.0:
+		_hover.position = to
+		_hover.scale = size
+
+
+## The frame shakes its head.
+func refuse() -> void:
+	_refused = 0.0
+
+
+## Leaves a frame behind where something was just done.
+func stamp(at: Vector3i) -> void:
+	if _stamps.size() < 8:
+		_stamps.append(_mesh(_hover.mesh, _mark(MOON, 5)))
+		_next_stamp = _stamps.size() - 1
+	else:
+		_next_stamp = (_next_stamp + 1) % _stamps.size()
+	var m := _stamps[_next_stamp]
+	m.position = MeshKit.at(at)
+	m.scale = Vector3.ONE
+	m.set_meta("since", 0.0)
+	m.visible = true
+
+
+func _move_frames(dt: float) -> void:
+	if _hover.visible:
+		var k := 1.0 - exp(-dt * 34.0)
+		_hover.position = _hover.position.lerp(_hover_to, k)
+		_hover.scale = _hover.scale.lerp(_hover_size, k)
+		if _refused < 0.34:
+			_refused += dt
+			_hover.position.x = _hover_to.x + sin(_refused * 46.0) * 0.09 * maxf(0.0, 1.0 - _refused / 0.34)
+	for m in _stamps:
+		if not m.visible:
+			continue
+		var t: float = m.get_meta("since") + dt / 0.32
+		m.set_meta("since", t)
+		m.visible = t < 1.0
+		m.scale = Vector3.ONE * (1.0 + 0.22 * (1.0 - pow(1.0 - minf(t, 1.0), 2.0)))
+		(m.material_override as ShaderMaterial).set_shader_parameter("colour", Color(MOON, 0.6 * (1.0 - minf(t, 1.0))))
 
 
 # --- Other layers ------------------------------------------------------------------------------------------------
@@ -176,7 +227,7 @@ func _tag(s: GameState, p: Vector3i) -> void:
 		var deeper := way > 0
 		var at := MeshKit.at(p) + (Vector3(0.33, 0.24, 0.5) if deeper else Vector3(-0.33, 0.34, 0.52))
 		var label := Label3D.new()
-		label.text = Keys.label(KEY_E if deeper else KEY_Q)
+		label.text = KeyPlaces.label(KEY_E if deeper else KEY_Q)
 		label.font = _tag_font
 		label.font_size = 64
 		label.pixel_size = 0.0055
@@ -309,6 +360,7 @@ func _along(d: float) -> Vector3:
 
 
 func _process(dt: float) -> void:
+	_move_frames(dt)
 	if _since < 0.0:
 		return
 	_since += dt

@@ -178,8 +178,6 @@ static func treat(n: Node) -> void:
 		if _old and mat is BaseMaterial3D and (mat as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD:
 			# Drawn straight after something in the light of a lantern with a shadow, a glow comes out as a full square there.
 			mat.render_priority = 20
-		elif mat is ShaderMaterial and (mat as ShaderMaterial).shader and (mat as ShaderMaterial).shader.resource_path.ends_with("/smoke.gdshader"):
-			(mat as ShaderMaterial).set_shader_parameter("steps", [24, 36, 56][level])
 	if n is MultiMeshInstance3D and n.has_meta("thin"):
 		var mm := (n as MultiMeshInstance3D).multimesh
 		mm.visible_instance_count = -1 if level == HIGH else roundi(mm.instance_count * share())

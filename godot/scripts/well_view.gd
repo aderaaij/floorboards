@@ -39,13 +39,17 @@ func _ready() -> void:
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
-	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.2, Rect2(0, -15, 40, 17), 19.0)
+	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0)
 	audio.night("yard")
+	scenery.life.startled.connect(func(who: String) -> void: audio.cue(who))
+	scenery.buried.found.connect(func(key: String) -> void: audio.cue("coin" if key in ["coin", "spoon", "key", "horseshoe"] else "cloth"))
 
 
 func begin_night(s: GameState) -> void:
 	super(s)
 	scenery.set_night(s.minutes_total)
+	scenery.set_people(2 if s.night >= 5 and s.visit == 0 else 1)
+	world.set_weather(Weather.of_night(s.night))
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
@@ -176,6 +180,8 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 		elif job == Place.Job.BOARDS or was == Sim.Tile.BOARDS:
 			colour = Works.WOOD
 		world.dust.burst(at, colour)
+		scenery.life.noise()
+	_hands_on(job, at)
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
 
 
@@ -219,7 +225,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	var part := playhead - i
 	var a := frames[i]
 	var b := frames[mini(i + 1, frames.size() - 1)]
-	if _was < _pot_from and i >= _pot_from:
+	if _was < _pot_from and i >= _pot_from and phase == "search":
 		audio.play("pot", 0.0, true)
 	_was = i
 	if (a.bushes as Array).size() != _standing:
@@ -242,8 +248,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			gaze = (me - at) * Vector3(1, 0, 1)
 			gaze = gaze.normalized() * 0.8 + Vector3(0, 0, 0.35) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
 	soldier.set_pot(_pot_from >= 0 and i >= _pot_from, Vector3(state.well.x + 0.5, _pot_floor(), -state.well.y - 0.2))
-	# bent over the grass he still walks, and at a bush he is down on one knee as beside the pot
-	soldier.act(dt, at, {"yard": "walk", "cut": "smoke"}.get(a.pose, a.pose), gaze, over, 1.0 if not fast else 2.5)
+	_direct(a, i, phase)
+	soldier.act(dt, at, a.pose, gaze, over, 1.0 if not fast else 2.5)
 	world.show_frame(a, b, i, part)
 
 	var near := maxf(0.0, 1.0 - (a.soldier as Vector3).distance_to(Vector3(state.player)) / 16.0)
@@ -251,6 +257,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	var gone: bool = result.found and a.pose == "found"
 	if phase == "survived":
 		near = 0.0
+	scenery.calm = phase == "survived"
 	var breath := 1.0 - float(a.air) if a.air >= 0.0 else 0.0
 	_look = clampf((at.x - me.x) * 0.22, -1.1, 1.1) if absf(at.x - me.x) > 0.4 else 0.3
 	hider.act(dt, near, breath * breath, _look, mood_of(result.kind) if gone else "", me_lit, 0.3)
@@ -276,15 +283,20 @@ func guide(head: float, fast: bool) -> void:
 		rig.pace = 0.8 if not fast else 1.8
 		rig.frame(Vector3(minf(me.x - 1.0, 13.0), minf(me.y, -4.6), well.z), Vector3(36.0, 2.6, well.z), 0.8, 0.0, 0.2)
 		return
-	if down:
-		high.y = 0.6
+	var low_down := 0.15
+	if down: # the picture narrows to the two of them as he comes down
+		high.y = minf(0.6, _spot(a).y + 2.4)
+	elif a.pose == "look": # from below, with the lantern over the rim
+		low_down = 0.07
+		if _pot_from >= 0 and head > _pot_from: # he waits, and so do you
+			high.y = lerpf(2.6, -1.0, smoothstep(_pot_from + 30.0, _pot_from + 85.0, head))
 	if result.kind == "pipe":
 		high.x = maxf(high.x, result.at.x + 1.0)
 		low.x = minf(low.x, result.at.x - 1.5)
 	var margin := 2.6 if a.pose == "walk" else 1.9
 	margin *= 1.0 - 0.3 * clampf(head / result.frames.size(), 0.0, 1.0)
 	rig.pace = 0.65 if not fast else 1.6
-	rig.frame(low, high, margin, aside, 0.15)
+	rig.frame(low, high, margin, aside, low_down)
 
 
 func frame_result() -> void:

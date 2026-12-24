@@ -40,6 +40,14 @@ static func get_value(key: String) -> Variant:
 	return _values.get(key, DEFAULTS[key])
 
 
+## All of them, for whoever writes the whole file.
+static func all() -> Dictionary:
+	var out := {}
+	for k: String in DEFAULTS:
+		out[k] = get_value(k)
+	return out
+
+
 static func put(key: String, value: Variant) -> void:
 	assert(DEFAULTS.has(key))
 	if get_value(key) == value:

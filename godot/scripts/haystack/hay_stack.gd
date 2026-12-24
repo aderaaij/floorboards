@@ -6,7 +6,8 @@ extends Node3D
 const HOLLOW := 2.0 ## How far the hollows go back.
 const DEEP := 5.4 ## How far the stack does.
 const SLICES: Array[float] = [0.0, -0.7, -1.4, -2.0]
-const REST: Array[float] = [-2.0, -2.8, -3.6, -4.2, -4.7, -5.05, -5.28, -5.4]
+const REST: Array[float] = [-2.03, -2.5, -3.0, -3.6, -4.2, -4.7, -5.05, -5.28, -5.4]
+const RAYS := 60 ## Points of the round outline.
 const EASE := 5.0 ## How fast hay comes and goes.
 const HAY := Color("c9b783")
 
@@ -19,6 +20,10 @@ var straw: ShaderMaterial
 var planks: ShaderMaterial
 
 var _walls: MeshInstance3D
+var _dome: MeshInstance3D
+var _thatch: MultiMesh
+var _ropes: MeshInstance3D
+var _dome_of := PackedByteArray() ## The outside it was made for.
 var _boards: MeshInstance3D
 var _tiles: ImageTexture
 var _grid := PackedByteArray()
@@ -59,6 +64,10 @@ func build(w: int, h: int, untouched: PackedByteArray) -> void:
 		m.set_shader_parameter("middle", middle)
 	_faces()
 	_walls = _mesh(material)
+	_dome = _mesh(material)
+	_ropes = _mesh(HayProps.matte())
+	_dome_of = PackedByteArray()
+	_lay_thatch()
 	_boards = _mesh(planks)
 	_plant()
 
@@ -121,6 +130,9 @@ func show_hay(grid: PackedByteArray, loose: PackedByteArray, marks: PackedByteAr
 		_grid = grid
 		outside = find_outside(grid, _was_out, width)
 		_draw_walls()
+		if outside != _dome_of:
+			_dome_of = outside.duplicate()
+			_draw_dome()
 		_draw_boards()
 	var w := width + 2
 	_to.resize(_now.size())
@@ -172,20 +184,18 @@ func _draw_walls() -> void:
 	var kit := MeshKit.new()
 	for y in range(-1, floor_row):
 		for x in range(-1, width):
-			_cell(kit, x, y, false)
-			_cell(kit, x, y, true)
+			_cell(kit, x, y)
 	_walls.mesh = kit.mesh()
 
 
 const CORNERS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
 
 
-## rest: the part behind the hollows, which knows nothing of them.
-func _cell(kit: MeshKit, x: int, y: int, rest: bool) -> void:
+func _cell(kit: MeshKit, x: int, y: int) -> void:
 	var full := PackedByteArray()
 	var n := 0
 	for c in CORNERS:
-		var on := not _is_out(x + c.x, y + c.y) if rest else _at(x + c.x, y + c.y) != HaystackState.Tile.OPEN
+		var on := _at(x + c.x, y + c.y) != HaystackState.Tile.OPEN
 		full.append(1 if on else 0)
 		n += 1 if on else 0
 	if n == 0 or n == 4:
@@ -199,7 +209,7 @@ func _cell(kit: MeshKit, x: int, y: int, rest: bool) -> void:
 		var b := mid + (Vector2(0.5, 0) if up else Vector2(0, 0.5))
 		var out := Vector2(0, -1.0 if full[0] else 1.0) if up else Vector2(1.0 if full[0] else -1.0, 0)
 		var open := Vector2i(x, y) + (CORNERS[3 if full[0] else 0] if up else CORNERS[1 if full[0] else 0])
-		_strip(kit, PackedVector2Array([a, a.lerp(b, 0.33), a.lerp(b, 0.67), b]), PackedVector2Array([out, out, out, out]), rest, _is_out(open.x, open.y))
+		_strip(kit, PackedVector2Array([a, a.lerp(b, 0.33), a.lerp(b, 0.67), b]), PackedVector2Array([out, out, out, out]), _is_out(open.x, open.y))
 		return
 	for i in 4:
 		var alone := full[i] != full[(i + 1) % 4] and full[i] != full[(i + 3) % 4]
@@ -215,12 +225,12 @@ func _cell(kit: MeshKit, x: int, y: int, rest: bool) -> void:
 			line.append(mid + Vector2(toward.x * (0.5 - u), toward.y * (0.5 - v)))
 			outs.append((Vector2(toward.x, toward.y) * Vector2(1.0 - v, 1.0 - u)).normalized() * (-1.0 if full[i] else 1.0))
 		var open := Vector2i(x, y) + (c if not full[i] else CORNERS[(i + 2) % 4])
-		_strip(kit, line, outs, rest, _is_out(open.x, open.y))
+		_strip(kit, line, outs, _is_out(open.x, open.y))
 
 
-func _strip(kit: MeshKit, line: PackedVector2Array, outs: PackedVector2Array, rest: bool, open_air: bool) -> void:
-	var colour := Color(0.5 if open_air or rest else 0.25, 0, 0)
-	var zs := REST if rest else SLICES
+func _strip(kit: MeshKit, line: PackedVector2Array, outs: PackedVector2Array, open_air: bool) -> void:
+	var colour := Color(0.5 if open_air else 0.25, 0, 0)
+	var zs := SLICES
 	var foot := Vector2(width * 0.5, ground())
 	for j in zs.size() - 1:
 		for k in line.size() - 1:
@@ -241,6 +251,127 @@ func _strip(kit: MeshKit, line: PackedVector2Array, outs: PackedVector2Array, re
 				kit.normals.append(n[t])
 				kit.uvs.append(uv[t])
 				kit.colors.append(colour)
+
+
+# --- The back ----------------------------------------------------------------------------------------------------
+
+## The outline of the whole stack without its steps, seen from its middle on the ground: how far it goes at every angle, from
+## the right over the top to the left. It is never smaller than the stack that the rules know.
+func _outline() -> Vector3:
+	var low := width
+	var high := 0
+	for x in width:
+		if floor_row > 0 and not _is_out(x, floor_row - 1):
+			low = mini(low, x)
+			high = maxi(high, x + 1)
+	return Vector3((low + high) * 0.5, ground(), 1.0 if high > low else 0.0)
+
+
+func _rays(foot: Vector2) -> PackedFloat32Array:
+	var far := PackedFloat32Array()
+	for k in RAYS + 1:
+		var a := PI * k / RAYS
+		var way := Vector2(cos(a), sin(a))
+		var r := 0.3
+		var t := 0.3
+		while t < 14.0:
+			var p := foot + way * t + Vector2(0, 0.02)
+			if not _is_out(floori(p.x), floori(7.0 - p.y)):
+				r = t
+			t += 0.12
+		far.append(r)
+	var soft := PackedFloat32Array()
+	for k in RAYS + 1:
+		var sum := 0.0
+		var all := 0.0
+		for d in range(-6, 7):
+			var w := exp(-d * d / 14.0)
+			sum += far[clampi(k + d, 0, RAYS)] * w
+			all += w
+		soft.append(maxf(far[k] + 0.04, sum / all + 0.20))
+	for i in 2: # and no corners where the two meet
+		var was := soft.duplicate()
+		for k in range(1, RAYS):
+			soft[k] = maxf((was[k - 1] + was[k] * 2.0 + was[k + 1]) * 0.25, far[k] + 0.02)
+	return soft
+
+
+## Behind the slice that the tiles are cut from the stack is round, as a stack is: hay is laid on so that rain runs off.
+func _draw_dome() -> void:
+	var kit := MeshKit.new()
+	var ropes := MeshKit.new()
+	var o := _outline()
+	var foot := Vector2(o.x, o.y)
+	if o.z < 0.5:
+		_dome.mesh = null
+		_ropes.mesh = null
+		_thatch.visible_instance_count = 0
+		return
+	var rays := _rays(foot)
+	var at := func(k: int, z: float, more: float) -> Vector3:
+		var a := PI * k / RAYS
+		var lump := (sin(k * 0.9 + z * 2.1) + sin(k * 0.37 - z * 3.0)) * 0.05 * smoothstep(-2.0, -2.6, z)
+		var p := foot + Vector2(cos(a), sin(a)) * ((rays[k] + lump) * shrink(z) + more)
+		return Vector3(p.x, p.y, z)
+	var normal := func(k: int, z: float) -> Vector3:
+		var p: Vector3 = at.call(maxi(k - 1, 0), z, 0.0)
+		var q: Vector3 = at.call(mini(k + 1, RAYS), z, 0.0)
+		var along := (q - p).normalized()
+		return Vector3(along.y, -along.x, -0.9 * (1.0 - shrink(z))).normalized()
+	var far := Vector2(-9, 40) # no tile has anything to say about it
+	for k in RAYS:
+		for j in REST.size() - 1:
+			for c: Array in [[k, REST[j]], [k + 1, REST[j]], [k + 1, REST[j + 1]], [k, REST[j]], [k + 1, REST[j + 1]], [k, REST[j + 1]]]:
+				kit.verts.append(at.call(c[0], c[1], 0.0))
+				kit.normals.append(normal.call(c[0], c[1]))
+				kit.uvs.append(far)
+				kit.colors.append(Color(0.5, 0, 0))
+		# the rim that shows round the slice: it curves over to the front
+		for c: Array in [[k, 0.0], [k + 1, 0.0], [k + 1, 1.0], [k, 0.0], [k + 1, 1.0], [k, 1.0]]:
+			var p: Vector3 = at.call(c[0], REST[0], 0.0)
+			var n: Vector3 = normal.call(c[0], REST[0])
+			var inner := Vector3(foot.x, foot.y, REST[0]).lerp(p, 0.72)
+			kit.verts.append(p if c[1] == 0.0 else inner)
+			kit.normals.append((n + Vector3.BACK * (0.5 if c[1] == 0.0 else 3.0)).normalized())
+			kit.uvs.append(far)
+			kit.colors.append(Color(0.5, 0, 0))
+	_dome.mesh = kit.mesh()
+	for r in 3: # held down with ropes, and the ropes with stones
+		var z := -2.35 - r * 0.85
+		for k in range(6, RAYS - 6):
+			ropes.bar(at.call(k, z, 0.07), at.call(k + 1, z, 0.07), 0.035, 0.035, 5, Color("77705f"))
+		for k: int in [6, RAYS - 6]:
+			var p: Vector3 = at.call(k, z, 0.12)
+			ropes.box(Transform3D(Basis(Vector3.UP, r * 1.3 + k), p - Vector3(0, 0.22, 0)), Vector3(0.36, 0.44, 0.34), Color("66727d"), 0.07, r + k)
+	_ropes.mesh = ropes.mesh()
+	_thatch.visible_instance_count = -1
+	for i in _thatch.instance_count:
+		var u := MeshKit.rnd(i, 91)
+		var k := clampi(int(u * RAYS), 0, RAYS - 1)
+		var z := -2.0 - pow(MeshKit.rnd(i, 92), 1.6) * 2.9
+		var p: Vector3 = (at.call(k, z, -0.05) as Vector3).lerp(at.call(k + 1, z, -0.05), fmod(u * RAYS, 1.0))
+		var n: Vector3 = normal.call(k, z)
+		var down := Vector3(signf(p.x - foot.x) * (1.0 - absf(n.x)), -0.25 - absf(n.x), 0) # combed away from the ridge
+		var way := down + n * (0.16 + 0.3 * MeshKit.rnd(i, 93)) + Vector3(0, 0, MeshKit.rnd(i, 94) - 0.4) * 0.5
+		if p.y > foot.y + rays[k] * 0.93 and MeshKit.rnd(i, 95) < 0.3 and absf(p.x - foot.x) < 1.2: # the tuft on the ridge
+			way = Vector3(MeshKit.rnd(i, 96) - 0.5, 1.2, 0)
+		_thatch.set_instance_transform(i, Transform3D(_point(way).scaled(Vector3.ONE * (0.7 + 0.5 * MeshKit.rnd(i, 97))), p))
+
+
+func _lay_thatch() -> void:
+	_thatch = MultiMesh.new()
+	_thatch.transform_format = MultiMesh.TRANSFORM_3D
+	_thatch.use_custom_data = true
+	_thatch.mesh = _stalks(5, 0.52, 0.016, 0.3, -0.15, 3)
+	_thatch.instance_count = [900, 1700, 2600][clampi(Graphics.level, 0, 2)]
+	for i in _thatch.instance_count:
+		_thatch.set_instance_custom_data(i, Color(MeshKit.rnd(i, 61), 5, 0, 0))
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = _thatch
+	inst.material_override = straw
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.custom_aabb = AABB(Vector3(-2, ground() - 1, -DEEP - 1), Vector3(width + 4, 12, DEEP + 3))
+	add_child(inst)
 
 
 func _draw_boards() -> void:
@@ -303,14 +434,14 @@ func _plant() -> void:
 		for side in [1, 2, 3]:
 			var n: Vector3 = [Vector3.UP, Vector3.LEFT, Vector3.RIGHT][side - 1]
 			var along := Vector3.RIGHT if side == 1 else Vector3.UP
-			for k in 26:
-				var z := -pow(MeshKit.rnd(i, k, side + 10), 0.9) * (DEEP - 0.4)
+			for k in 15:
+				var z := -pow(MeshKit.rnd(i, k, side + 10), 0.9) * (HOLLOW + 0.2)
 				var at := mid + n * 0.47 + along * _r(i, k, side + 14) + Vector3(0, 0, z)
 				var fall := signf(tile.x + 0.5 - width * 0.5) # it is combed down, away from the ridge
 				var down := Vector3(fall, -0.85 * smoothstep(0.0, 4.0, absf(tile.x + 0.5 - width * 0.5)), 0) if side == 1 else Vector3(n.x * 0.1, -1, 0)
 				sets[2].append([at, _point(down + n * 0.2 + Vector3(0, 0, _r(i, k, side + 18) * 0.5)), 2 + 8 * side, tile])
 			for k in 14:
-				var z := 0.02 - MeshKit.rnd(i, k, side + 22) * (HOLLOW + 1.4)
+				var z := 0.02 - MeshKit.rnd(i, k, side + 22) * (HOLLOW + 0.3)
 				var at := mid + n * 0.42 + along * _r(i, k, side + 26) * 0.95 + Vector3(0, 0, z)
 				var way := n * 0.75 + along * _r(i, k, side + 30) * 1.7 + Vector3(0, 0, _r(i, k, side + 34) * 1.5)
 				sets[3].append([at, _point(way), 3 + 8 * side, tile])

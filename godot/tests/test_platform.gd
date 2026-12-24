@@ -52,7 +52,7 @@ func _key(printed: Key, place: Key) -> Key:
 	var k := InputEventKey.new()
 	k.keycode = printed
 	k.physical_keycode = place
-	return Keys.of(k)
+	return KeyPlaces.of(k)
 
 
 func _keys() -> void:

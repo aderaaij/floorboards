@@ -6,8 +6,6 @@ signal job_picked(job: int)
 signal job_hovered(job: int) ## A job that needs no tile, or -1.
 signal check_hovered(check: Dictionary) ## Empty when none is.
 signal places_wanted
-signal place_picked(id: String)
-signal duel_wanted ## Two players.
 signal undo_pressed
 signal restart_pressed
 signal come_pressed
@@ -27,8 +25,10 @@ signal start_over
 signal fresh_wanted
 signal evening_wanted ## The whole night again, from the gap or after it.
 signal quit_wanted
+signal title_wanted
 
 const DOCK := 104.0
+const LAYERS_RIGHT := -364.0 ## Where the layers end, from the right edge, unless the buttons need more.
 
 var tools: Array[JobButton] = []
 var minutes: Label
@@ -59,6 +59,8 @@ var fast: Button
 var result_title: Label
 var result_hint: Label
 var replay: Button
+var _room_search: Control
+var _room_result: Control
 var onward: Button
 var tip: PanelContainer
 var tip_text: Label
@@ -80,12 +82,23 @@ var pause_evening: Button
 var checks: CheckList
 var places: Control
 var help: VBoxContainer
+var settings: SettingsPanel ## Made when it is first asked for.
+var front: FrontScreen ## The title and the choice of a place, when this game has them.
+var card_paper: PaperSheet
+var card_who: WhoComes
+var card_night: Label
+var card_list: VBoxContainer
 
 var _jobs_row: BoxContainer
-var _places_row: BoxContainer
-var _under_places: Control ## What the chooser was opened from.
 
 var _air_left := 1.0
+var _card_column: Control
+var _card_box: Control
+var _card_in := 1.0
+var _chrome: Array[Control] = [] ## What belongs to playing, and steps back for a card.
+var _chrome_in := 1.0
+var _minutes_shown := -1.0
+var _minutes_to := 0.0
 var _note_left := 0.0
 var _tip_ok: StyleBoxFlat
 var _tip_no: StyleBoxFlat
@@ -156,6 +169,7 @@ func _scrim(preset: LayoutPreset, tall: float, from: Color, to: Color, end: floa
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(r)
+	_chrome.append(r)
 	r.set_anchors_and_offsets_preset(preset)
 	if preset == PRESET_TOP_WIDE:
 		r.offset_bottom = tall
@@ -165,8 +179,8 @@ func _scrim(preset: LayoutPreset, tall: float, from: Color, to: Color, end: floa
 
 func _scrims() -> void:
 	var earth := Color("14151c")
-	_scrim(PRESET_TOP_WIDE, 130, Color(0.05, 0.08, 0.13, 0.72), Color(0.05, 0.08, 0.13, 0.0))
-	_scrim(PRESET_BOTTOM_WIDE, DOCK + 70, Color(earth, 0.0), Color(earth, 1.0), 0.5)
+	_scrim(PRESET_TOP_WIDE, 150, Color(0.05, 0.08, 0.13, 0.86), Color(0.05, 0.08, 0.13, 0.0))
+	_scrim(PRESET_BOTTOM_WIDE, DOCK + 56, Color(earth, 0.0), Color(earth, 0.97), 0.42)
 
 
 # --- Top ---------------------------------------------------------------------------------------------------------
@@ -192,6 +206,7 @@ func _top() -> void:
 	margin.add_theme_constant_override("margin_top", 6)
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	_chrome.append(margin)
 	var row := _stack(margin, HBoxContainer.new(), 28)
 	var c := _number_block(row, 172)
 	clock = c[0]
@@ -222,7 +237,7 @@ func _top() -> void:
 	var reset := _key_button(switches, "V", "Reset view", func() -> void: view_reset.emit())
 	reset.tooltip_text = "Back to the standard view"
 	reset.size_flags_vertical = SIZE_SHRINK_CENTER
-	var menu := _button(switches, "Menu", "PlainButton", func() -> void: pause_wanted.emit(), "Escape")
+	var menu := _key_button(switches, "Esc", "Menu", func() -> void: pause_wanted.emit())
 	menu.size_flags_vertical = SIZE_SHRINK_CENTER
 
 
@@ -263,11 +278,11 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 		c.queue_free()
 	var lines: Array[Array] = [["1 to %d" % jobs.size(), "choose a job"]]
 	if depth > 1:
-		lines.append(["%s  %s" % [Keys.label(KEY_Q), Keys.label(KEY_E)], "one layer nearer, one further in"])
-	lines.append_array([["Right-drag", "turn the view, or swipe with two fingers"] if depth == 1 else ["Right-drag", "turn the block, or swipe with two fingers"], ["Scroll, pinch", "zoom"]])
+		lines.append(["%s  %s" % [KeyPlaces.label(KEY_Q), KeyPlaces.label(KEY_E)], "one layer nearer, one further in"])
+	lines.append_array([["Right-drag", "turn the view, or with two fingers"] if depth == 1 else ["Right-drag", "turn the block, or with two fingers"], ["Scroll, pinch", "zoom"]])
 	if depth > 1:
 		lines.append(["Alt + scroll", "change layer"])
-	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Cmd or Ctrl + Z", "undo"]])
+	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo"], ["Escape", "menu"]])
 	for line in lines:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
@@ -287,7 +302,8 @@ func _make_checks() -> void:
 	checks = CheckList.new()
 	checks.pointed.connect(func(c: Dictionary) -> void: check_hovered.emit(c))
 	add_child(checks)
-	checks.position = Vector2(14, 98)
+	checks.position = Vector2(20, 106)
+	_chrome.append(checks)
 
 
 # --- Layers ------------------------------------------------------------------------------------------------------
@@ -295,10 +311,11 @@ func _make_checks() -> void:
 func _layer_box() -> void:
 	var row := _stack(self, HBoxContainer.new(), 16)
 	layers = row
+	_chrome.append(row)
 	row.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
 	row.grow_horizontal = GROW_DIRECTION_BEGIN
-	row.offset_right = -412
-	row.offset_left = -412
+	row.offset_right = LAYERS_RIGHT
+	row.offset_left = LAYERS_RIGHT
 	row.offset_top = -DOCK + 2
 	row.offset_bottom = -6
 	picker = LayerPicker.new()
@@ -309,10 +326,12 @@ func _layer_box() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 122
 	layer_name = _label(box, "", "Sign", 20)
-	go_in = _key_button(box, Keys.label(KEY_E), "Further in", func() -> void: layer_stepped.emit(1))
+	go_in = _key_button(box, KeyPlaces.label(KEY_E), "Further in", func() -> void: layer_stepped.emit(1))
 	go_in.tooltip_text = "Work one layer further from you"
-	go_out = _key_button(box, Keys.label(KEY_Q), "Nearer", func() -> void: layer_stepped.emit(-1))
+	go_out = _key_button(box, KeyPlaces.label(KEY_Q), "Nearer", func() -> void: layer_stepped.emit(-1))
 	go_out.tooltip_text = "Work one layer closer to you"
+	row.resized.connect(_seat_layers)
+	row.visibility_changed.connect(_seat_layers)
 
 
 func _key_button(parent: Node, key: String, text: String, done: Callable) -> Button:
@@ -331,6 +350,7 @@ func _section(gap: int) -> BoxContainer:
 	m.add_theme_constant_override("margin_right", 24)
 	m.add_theme_constant_override("margin_bottom", 8)
 	add_child(m)
+	_chrome.append(m)
 	m.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	m.offset_top = -DOCK
 	return _stack(m, HBoxContainer.new(), gap)
@@ -343,7 +363,7 @@ func _dock() -> void:
 	_jobs_row.size_flags_vertical = SIZE_SHRINK_CENTER
 	var side := _stack(dock_build, VBoxContainer.new(), 2)
 	side.size_flags_vertical = SIZE_SHRINK_CENTER
-	undo = _button(side, "Undo", "PlainButton", func() -> void: undo_pressed.emit(), "Cmd or Ctrl + Z")
+	undo = _button(side, "Undo", "PlainButton", func() -> void: undo_pressed.emit(), Keys.undo())
 	undo.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	restart = _button(side, "Restart night", "PlainButton", func() -> void: restart_pressed.emit())
 	restart.size_flags_horizontal = SIZE_SHRINK_BEGIN
@@ -364,12 +384,16 @@ func _dock() -> void:
 	air_box.add_child(air_bar)
 	fast = _button(dock_search, "Fast-forward", "PlainButton", func() -> void: fast_toggled.emit())
 
+	_room_search = _room(dock_search, 1)
+
 	dock_result = _section(26)
 	var words := _stack(dock_result, VBoxContainer.new(), 0)
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	words.size_flags_vertical = SIZE_SHRINK_CENTER
 	result_title = _label(words, "", "Sign", 35)
 	result_hint = _label(words, "", "Quiet", 16)
+	result_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_room_result = _room(dock_result, 1)
 	var other := _stack(dock_result, VBoxContainer.new(), 2)
 	other.size_flags_vertical = SIZE_SHRINK_CENTER
 	fresh = _button(other, "", "PlainButton", func() -> void: fresh_wanted.emit())
@@ -378,6 +402,30 @@ func _dock() -> void:
 	for b: Button in [fresh, evening, replay]:
 		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	onward = _button(dock_result, "", "MainButton", func() -> void: onward_pressed.emit())
+	for dock: Container in [dock_search, dock_result]:
+		dock.sort_children.connect(_seat_layers)
+		dock.visibility_changed.connect(_seat_layers)
+
+
+## Keeps the place of the layers free between the words on the left and the buttons on the right.
+func _room(dock: Container, at: int) -> Control:
+	var c := Control.new()
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	dock.add_child(c)
+	dock.move_child(c, at)
+	return c
+
+
+## The layers stand left of the buttons of this moment, which are wider after a search than before it.
+func _seat_layers() -> void:
+	var right := LAYERS_RIGHT
+	for room: Control in [_room_search, _room_result]:
+		room.custom_minimum_size.x = layers.size.x if layers.visible else 0.0
+		if room.is_visible_in_tree():
+			var next: Control = room.get_parent().get_child(room.get_index() + 1)
+			right = minf(right, next.global_position.x - size.x - 26.0)
+	layers.offset_right = right
+	layers.offset_left = right - layers.get_combined_minimum_size().x
 
 
 func _draw_air() -> void:
@@ -429,107 +477,130 @@ func _sheet(dark: float) -> Control:
 	return back
 
 
+## An order on a sheet of paper, with the place it is about in view beside it.
 func _make_card() -> void:
-	card = _sheet(0.8)
-	var box := _stack(card, VBoxContainer.new(), 18)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.anchor_left = 0.21
-	box.offset_right = -24
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	card_title = _label(box, "", "Sign", 132)
-	card_title.add_theme_constant_override("line_spacing", -44)
+	card = _sheet(0.16)
+	_card_column = Control.new()
+	_card_column.mouse_filter = MOUSE_FILTER_IGNORE
+	card.add_child(_card_column)
+	_card_column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	_card_box = column
+	column.mouse_filter = MOUSE_FILTER_IGNORE
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	_card_column.add_child(column)
+	column.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	column.anchor_left = 0.055
+	column.anchor_right = 0.055
+	card_paper = PaperSheet.new()
+	column.add_child(card_paper)
+	var box := _stack(card_paper, VBoxContainer.new(), 10)
+	var top := _stack(box, HBoxContainer.new(), 10)
+	card_who = WhoComes.new()
+	card_who.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(card_who)
+	card_night = _ink(top, "", "Sign", 19, PaperSheet.FAINT)
+	card_title = _ink(box, "", "Sign", 72)
+	card_title.add_theme_constant_override("line_spacing", -22)
 	card_title.autowrap_mode = TextServer.AUTOWRAP_WORD
-	card_title.custom_minimum_size.x = 620
-	card_title.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	card_text = _label(box, "", "", 20)
-	card_text.add_theme_constant_override("line_spacing", 6)
+	card_title.custom_minimum_size.x = 430
+	card_text = _ink(box, "", "", 18)
+	card_text.add_theme_constant_override("line_spacing", 4)
 	card_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	card_text.custom_minimum_size.x = 470
-	card_text.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	box.add_child(_gap(2))
-	card_go = _button(box, "", "MainButton", func() -> void: card_done.emit())
+	card_text.custom_minimum_size.x = 430
+	card_list = _stack(box, VBoxContainer.new(), 3) as VBoxContainer
+	box.add_child(_gap(4))
+	card_go = _button(box, "", "InkButton", func() -> void: card_done.emit())
 	card_go.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	card_other = _button(box, "", "PlainButton", func() -> void: pass)
 	card_other.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		card_other.add_theme_color_override(c, PaperSheet.INK)
 
 
+## On the left, or on the right.
+func lay_card(right: bool) -> void:
+	_card_box.anchor_left = 0.945 if right else 0.055
+	_card_box.anchor_right = _card_box.anchor_left
+	_card_box.grow_horizontal = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_END
+	_card_box.offset_left = 0.0
+	_card_box.offset_right = 0.0
+
+
+func _ink(parent: Node, text: String, kind: String, size_: int, colour: Color = PaperSheet.INK) -> Label:
+	var l := _label(parent, text, kind, size_)
+	l.add_theme_color_override("font_color", colour)
+	return l
+
+
+func _write_order(order: Dictionary) -> void:
+	for c in card_list.get_children():
+		card_list.remove_child(c)
+		c.queue_free()
+	var list: Array = order.get("checks", [])
+	card_who.get_parent().visible = not order.is_empty()
+	card_list.visible = not list.is_empty()
+	if order.is_empty():
+		return
+	card_who.show_checks(list, order.men)
+	card_night.text = "Night %d of %d" % [order.night, order.nights]
+	for i in list.size():
+		var row := _stack(card_list, HBoxContainer.new(), 12)
+		var n := _ink(row, str(i + 1), "Sign", 19)
+		n.custom_minimum_size.x = 14
+		n.size_flags_vertical = SIZE_SHRINK_BEGIN
+		var l := _ink(row, list[i].text, "", 16)
+		l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = SIZE_EXPAND_FILL
+
+
+## Boards on the left, with the game still in view beside them.
 func _make_pause() -> void:
-	pause = _sheet(0.88)
-	var row := _stack(pause, HBoxContainer.new(), 110)
+	pause = _sheet(0.5)
+	var board := PlankBoard.new()
+	pause.add_child(board)
+	board.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	board.offset_right = 850
+	var row := _stack(board, HBoxContainer.new(), 34)
 	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	row.anchor_left = 0.21
-	var box := _stack(row, VBoxContainer.new(), 14)
+	row.offset_left = 60
+	row.offset_right = -56
+	var box := _stack(row, VBoxContainer.new(), 5)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := _label(box, "Paused", "Sign", 104)
-	title.add_theme_constant_override("line_spacing", -20)
-	pause_go = _button(box, "Go on", "MainButton", func() -> void: resumed.emit(), "Escape")
-	pause_go.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	box.add_child(_gap(4))
-	pause_full = SwitchButton.new("Fullscreen", "F11, or Cmd + Ctrl + F")
-	pause_full.pressed.connect(func() -> void: fullscreen_toggled.emit())
-	pause_sound = SwitchButton.new("Sound")
-	pause_sound.toggled.connect(func(on: bool) -> void: sound_toggled.emit(on))
-	for s: Control in [pause_full, pause_sound]:
-		s.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		box.add_child(s)
-	box.add_child(_gap(4))
-	pause_evening = _button(box, "Start this night from the evening", "PlainButton", func() -> void: evening_wanted.emit())
-	pause_evening.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	pause_fresh = _button(box, "", "PlainButton", func() -> void: fresh_wanted.emit())
-	pause_fresh.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	for b: Array in [["Hide somewhere else", places_wanted], ["Start over from the first night", start_over], ["Quit", quit_wanted]]:
-		var sig: Signal = b[1]
-		_button(box, b[0], "PlainButton", func() -> void: sig.emit()).size_flags_horizontal = SIZE_SHRINK_BEGIN
-	help = _stack(row, VBoxContainer.new(), 9)
+	box.custom_minimum_size.x = 290
+	_label(box, "Paused", "Sign", 76)
+	pause_go = _word(box, "Go on", 38, func() -> void: resumed.emit())
+	pause_go.tooltip_text = "Escape"
+	pause_evening = _word(box, "This night from the evening", 25, func() -> void: evening_wanted.emit())
+	pause_fresh = _word(box, "", 25, func() -> void: fresh_wanted.emit())
+	_word(box, "Settings", 27, open_settings)
+	_word(box, "Hide somewhere else", 27, func() -> void: places_wanted.emit())
+	_word(box, "Start over from the first night", 25, func() -> void: start_over.emit())
+	_word(box, "To the title", 27, func() -> void: title_wanted.emit())
+	_word(box, "Quit", 27, func() -> void: quit_wanted.emit())
+	help = _stack(row, VBoxContainer.new(), 7) as VBoxContainer
 	help.alignment = BoxContainer.ALIGNMENT_CENTER
 
 
-## Where to hide: one picture for each place, and the night it is at.
+func _word(parent: Node, text: String, size_: int, done: Callable) -> WordButton:
+	var b := WordButton.new(text, size_)
+	b.pressed.connect(done)
+	parent.add_child(b)
+	return b
+
+
+## Where to hide is asked by the front screen. A game without one has only this, which stays hidden.
 func _make_places() -> void:
-	places = _sheet(0.95)
-	var box := _stack(places, VBoxContainer.new(), 26)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := _label(box, "Where to hide?", "Sign", 104)
-	title.add_theme_constant_override("line_spacing", -20)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_places_row = _stack(box, HBoxContainer.new(), 34)
-	_places_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var two := _button(box, "Two players", "MainButton", func() -> void: duel_wanted.emit(), "One hides, the other searches")
-	two.size_flags_horizontal = SIZE_SHRINK_CENTER
-	var back := _button(box, "Back", "PlainButton", func() -> void: close_places(true), "Escape")
-	back.size_flags_horizontal = SIZE_SHRINK_CENTER
-
-
-## list: for each place {id, title, nights, night, done, begun, here}.
-func open_places(list: Array[Dictionary]) -> void:
-	_under_places = pause if pause.visible else card if card.visible else null
-	if _under_places:
-		_under_places.visible = false
-	for c in _places_row.get_children():
-		_places_row.remove_child(c)
-		c.queue_free()
-	for p in list:
-		var b := PlaceButton.new(p)
-		b.pressed.connect(func() -> void: place_picked.emit(p.id))
-		_places_row.add_child(b)
-		if p.here:
-			b.grab_focus.call_deferred(true)
-	places.visible = true
-
-
-## back: to the screen it was opened from. Otherwise a place was chosen, and only a card may still be waiting.
-func close_places(back: bool) -> void:
+	places = Control.new()
 	places.visible = false
-	if _under_places and (back or _under_places == card):
-		_under_places.visible = true
-		(pause_go if _under_places == pause else card_go).grab_focus(true)
-	_under_places = null
+	places.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(places)
 
 
 ## True while a sheet lies over the game.
 func covered() -> bool:
-	return pause.visible or card.visible or places.visible
+	return pause.visible or card.visible or places.visible or (front != null and front.visible)
 
 
 # --- Showing things ----------------------------------------------------------------------------------------------
@@ -566,7 +637,9 @@ func set_air_left(part: float) -> void:
 	air_bar.queue_redraw()
 
 
-func open_card(title: String, text: String, go: String, other: String = "") -> void:
+## order: what a patrol was told to do, for the card of a night: {night, nights, men, checks}. Empty for any other card.
+func open_card(title: String, text: String, go: String, other: String = "", order: Dictionary = {}) -> void:
+	_write_order(order)
 	card_title.text = title
 	card_text.text = text
 	card_go.text = go
@@ -574,6 +647,8 @@ func open_card(title: String, text: String, go: String, other: String = "") -> v
 	card_other.visible = other != ""
 	card.visible = true
 	card_go.grab_focus(true)
+	card_paper.queue_redraw()
+	_card_in = 1.0 if Settings.get_value("calm") else 0.0
 
 
 ## Hands the keyboard back to the block of earth.
@@ -592,3 +667,52 @@ func open_pause(on: bool) -> void:
 func _process(dt: float) -> void:
 	_note_left = maxf(0.0, _note_left - dt)
 	note.modulate.a = move_toward(note.modulate.a, 1.0 if _note_left > 0.0 else 0.0, dt * 6.0)
+	_step_back(dt)
+	_count(dt)
+	if card.visible and _card_in < 1.0: # the sheet is laid down
+		_card_in = minf(1.0, _card_in + dt * 4.0)
+		var k := pow(1.0 - _card_in, 3.0)
+		_card_column.position.y = 46.0 * k
+		_card_column.modulate.a = 1.0 - k
+
+
+## The controls make room while a card or a menu is open, for the eye and for the keyboard.
+func _step_back(dt: float) -> void:
+	var to := 0.0 if card.visible or pause.visible else 1.0
+	note.visible = to > 0.0
+	_chrome_in = to if to == 0.0 else move_toward(_chrome_in, to, dt * 5.0)
+	var asleep := FOCUS_BEHAVIOR_DISABLED if covered() else FOCUS_BEHAVIOR_INHERITED
+	for c in _chrome:
+		c.modulate.a = _chrome_in
+		if c.focus_behavior_recursive != asleep:
+			c.focus_behavior_recursive = asleep
+
+
+## The number counts down to where it is, so that a price is seen being paid.
+func show_minutes(n: int) -> void:
+	_minutes_to = n
+	if _minutes_shown < 0.0 or card.visible or not clock.is_visible_in_tree():
+		_minutes_shown = n
+		minutes.text = str(n)
+
+
+func _count(dt: float) -> void:
+	if _minutes_shown == _minutes_to or _minutes_shown < 0.0:
+		return
+	_minutes_shown = move_toward(_minutes_shown, _minutes_to, dt * maxf(9.0, absf(_minutes_to - _minutes_shown) * 4.0))
+	minutes.text = str(roundi(_minutes_shown))
+
+
+## The settings, over whatever is there. When they close the keyboard goes back to where it was.
+func open_settings() -> void:
+	if settings == null:
+		settings = SettingsPanel.new()
+		add_child(settings)
+		settings.closed.connect(func() -> void:
+			pause.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED
+			pause.modulate.a = 1.0
+			if pause.visible:
+				pause_go.grab_focus(true))
+	pause.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED
+	pause.modulate.a = 0.0 # one set of boards at a time
+	settings.open()

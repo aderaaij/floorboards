@@ -4,6 +4,7 @@ extends Node3D
 
 const BRASS := Color("c9a968")
 const OUT := Vector3(11.0, -3.78, 0.14) ## The mouth of the spout.
+const KEY := Vector3(10.7, -3.02, 0.14) ## Where a hand turns it.
 
 var _stream: MeshInstance3D
 var _stream_mat: ShaderMaterial
@@ -105,7 +106,7 @@ func bring(amount: int) -> void:
 	# a block to stand it on, so the wine does not fall far
 	var block := MeshKit.new()
 	var tall := 1.45 if not _big else 0.45
-	block.box(Transform3D(Basis.IDENTITY, Vector3(0, -tall * 0.5, 0)), Vector3(size + 0.55, tall, size + 0.5), Color("6b7885"), 0.07, 4)
+	block.box(Transform3D(Basis.IDENTITY, Vector3(0, -tall * 0.5, 0)), Vector3(size + 0.55, tall, size + 0.5), Color("46505b"), 0.07, 4)
 	_add(block, 0, _vessel)
 	_vessel.position = Vector3(OUT.x, Cellar.GROUND + tall, OUT.z)
 	var disc := MeshKit.new()
@@ -143,6 +144,11 @@ func run(flow: float, filled: float) -> void:
 
 
 ## Open or shut, turned by hand.
+## Its key is on the move.
+func opening() -> bool:
+	return absf(_handle.rotation.x - _turned * PI / 2) > 0.1
+
+
 func turn(open: bool) -> void:
 	_turned = 1.0 if open else 0.0
 

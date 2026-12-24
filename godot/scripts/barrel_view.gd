@@ -89,6 +89,7 @@ func _ready() -> void:
 	_threat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_threat)
 	_lit_on = [body.inner, wood, rubber, wine.material()]
+	cellar.falls_on(body.outer)
 
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
@@ -130,6 +131,8 @@ func _light() -> void:
 func _set_dim(d: float) -> void:
 	_moon.light_energy = lerpf(0.92, 0.32, d)
 	_env.ambient_light_energy = lerpf(0.4, 0.2, d)
+	if wine:
+		wine.material().set_shader_parameter("room", lerpf(1.0, 0.82, d))
 	for m in _lit_on:
 		if m.shader == body.inner.shader:
 			m.set_shader_parameter("room_light", Vector3(0.42, 0.55, 0.74) * lerpf(1.0, 0.42, d))
@@ -196,6 +199,8 @@ func begin_night(s: GameState) -> void:
 		if c.kind == "pour":
 			amount = c.amount
 	tap.bring(amount)
+	cellar.company([1, 1, 3, 4][clampi(s.night, 1, 4) - 1] if s.visit == 0 else 2)
+	cellar.spill(0.0)
 	_drawn = null
 
 
@@ -231,6 +236,7 @@ static func _hose_ends(b: BarrelState) -> Array:
 
 
 func seat_player(s: GameState, at_once: bool) -> void:
+	hider.afloat = (s as BarrelState).at_hatch()
 	hider.place_at(_seat(s as BarrelState), at_once)
 
 
@@ -298,6 +304,7 @@ func job_hint(job: int) -> String:
 func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void:
 	var b := before as BarrelState
 	var i := b.idx(at)
+	_hands_on(job, at)
 	match job:
 		Place.Job.WALL:
 			audio.play("wall")
@@ -383,6 +390,7 @@ func end_search() -> void:
 	_drawn = null
 	soldier.visible = false
 	soldier.shine(0.0)
+	cellar.show_visitor(CellarLife.NOBODY, CellarLife.NOBODY)
 	_rod.visible = false
 	tap.turn(false)
 	tap.run(0.0, 0.0)
@@ -452,6 +460,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		m.set_shader_parameter("lit_mix", part)
 
 	var at := _spot(a).lerp(_spot(b), part)
+	if a.pose in ["lean", "found"] and _doing == "lean" and (state as BarrelState).at_hatch():
+		at.x += 1.3 # his lantern hangs beside the player, not in their lap
 	var step := (at - _was_at) * Vector3(1, 0, 1)
 	_was_at = at
 	match _doing:
@@ -465,14 +475,21 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			if step.length() > 0.004:
 				_gaze = step.normalized()
 	soldier.set_down = Vector3(6.75 - at.x, 0.21, -1.0 - at.z) / SIZE # on the lid, beside the hatch
-	soldier.act(dt, at, _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
+	_direct(a, i, phase)
+	if _rod.visible:
+		soldier.grip(_rod.position, Vector3.UP, 0.3, -0.25 * soldier.push)
+	elif _doing == "pour" and tap.opening():
+		soldier.hold(BarrelTap.KEY)
+	soldier.act(dt, at, "found" if a.pose == "found" and not _rod.visible else _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
+	cellar.show_visitor(soldier.lantern.global_position, at)
 	_push_rod(a, b, part, phase)
 	_run_tap(a, i, phase)
 	if a.pose == "found" and not _knocked:
 		_knocked = true
 		if result.kind in ["rod", "wall"]:
 			audio.play("knock")
-			_dust.burst(result.at, Works.WOOD if result.kind == "wall" else HiderFigure.COAT)
+			if result.kind == "wall":
+				_dust.burst(result.at, Works.WOOD)
 
 	var mine := me()
 	var near := maxf(0.0, 1.0 - at.distance_to(mine) / 17.0)
@@ -501,13 +518,29 @@ func _push_rod(a: Dictionary, b: Dictionary, part: float, phase: String) -> void
 		depth = lerpf(depth, b.rod.depth, part)
 	var x: float = a.rod.column + 0.5
 	var y := BarrelBody.TOP - depth
+	var z := HATCH_Z
+	if result.kind == "rod" and int(a.rod.column) == result.at.x: # down beside the head, and onto the shoulder
+		var side := 1.0 if x > hider.position.x + 0.05 else -1.0
+		var on := shoulder(side)
+		x = hider.position.x + side * maxf(absf(on.x - hider.position.x), past_head(0.1))
+		var last := _last_depth() # 0 when they sit right under the hatch
+		y = lerpf(BarrelBody.TOP, on.y, 1.0 if last < 0.1 else depth / last)
+		z = on.z
 	var surface := wine.surface(x)
 	if (_tip > surface) != (y > surface) and _tip < 50.0 and phase == "search":
 		audio.play("rod", 0.0 if y < surface else -8.0)
 		wine.disturb(x, 1.8)
 	_tip = y
-	_rod.position = Vector3(x, y, HATCH_Z)
+	_rod.position = Vector3(x, y, z)
 	soldier.push = 0.5 - 0.5 * cos(depth * 2.7)
+
+
+## How deep the rod is when the search ends.
+func _last_depth() -> float:
+	for k in range(result.frames.size() - 1, -1, -1):
+		if not (result.frames[k].rod as Dictionary).is_empty():
+			return result.frames[k].rod.depth
+	return 0.0
 
 
 func _run_tap(a: Dictionary, i: int, phase: String) -> void:
@@ -518,9 +551,12 @@ func _run_tap(a: Dictionary, i: int, phase: String) -> void:
 	tap.turn(_doing == "pour")
 	tap.run(a.pour, pours / float(BarrelSearch.POUR))
 	audio.pour(a.pour if phase == "search" else 0.0)
+	wine.stir(7.6, a.pour * 0.8, a.pour > 0.0)
+	cellar.spill(pours / float(BarrelSearch.POUR))
 
 
 func _process(dt: float) -> void:
+	body.inner.set_shader_parameter("wine_now", wine.surface(4.5))
 	var to := 1.0 if result else 0.0
 	if absf(_dim - to) > 0.001:
 		_dim = lerpf(_dim, to, 1.0 - exp(-dt * 1.8))
@@ -538,7 +574,7 @@ func guide(head: float, fast: bool) -> void:
 			var y := BarrelBody.TOP - float(a.rod.get("depth", 0.0))
 			rig.frame(Vector3(minf(mine.x - 1.2, 3.0), minf(mine.y - 1.0, y - 0.6), -0.5), Vector3(maxf(mine.x + 1.2, 6.0), 9.6, -0.5), 1.1, 0.16, 0.1)
 		"lean":
-			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.24)
+			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.05) # from below: a lantern, and then a face
 		"pour":
 			rig.frame(Vector3(minf(mine.x - 1.2, 1.0), Cellar.GROUND, -0.5), Vector3(13.0, maxf(mine.y + 1.2, wine.surface(4.5) + 1.0), -0.5), 0.9, 0.34, 0.12)
 		_:

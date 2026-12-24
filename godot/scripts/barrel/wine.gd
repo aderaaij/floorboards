@@ -25,6 +25,8 @@ var _guide_mat: ShaderMaterial
 var _state: BarrelState
 var _moving := true
 var _unrest := 0.0
+var _fizz := 0.0
+var _fizz_to := 0.0 ## Kept up while the tap runs.
 
 
 func _ready() -> void:
@@ -156,12 +158,24 @@ func disturb(x: float, how: float) -> void:
 			if d < 0.8:
 				p.v[i] -= how * (1.0 - d / 0.8)
 	_unrest = minf(1.0, _unrest + absf(how) * 0.4)
+	stir(x, absf(how) * 0.55)
 	_moving = true
+
+
+## Bubbles rise from around x.
+func stir(x: float, how: float, keep := false) -> void:
+	if how > 0.01 and (how > _fizz or keep):
+		_mat.set_shader_parameter("fizz_x", x)
+	_fizz = maxf(_fizz, minf(1.0, how))
+	_fizz_to = minf(1.0, how) if keep else 0.0
 
 
 func _process(dt: float) -> void:
 	_unrest = maxf(0.0, _unrest - dt * 0.35)
 	_mat.set_shader_parameter("unrest", _unrest)
+	if _fizz > 0.0:
+		_fizz = maxf(_fizz_to, _fizz - dt * 0.3)
+		_mat.set_shader_parameter("fizz", smoothstep(0.0, 0.7, _fizz))
 	if not _moving:
 		return
 	_moving = false
