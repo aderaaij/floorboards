@@ -9,6 +9,9 @@ const NEAR_LIGHT := "His light stopped one step away from you."
 const HOSE_IN_DARK := "The end of your hose stood just outside his light."
 const LEAD := 16.0 ## Frames in which the camera closes in before the moment.
 const TAIL := 9.0
+const BESIDE := 1.5 ## So many tiles from his path is still a bush that he passes.
+const KNOWN_SPEED := 2.5 ## How fast that goes by which he did last time in just the same way.
+const SENSED := ["lit", "smoke", "air", "wine", "hay", "loose", "holes", "scent", "minute"] ## In a frame, what is not his doing.
 const WAIT := [0.04, 0.08, 0.12, 0.14, 0.12] ## How a pause is spread over the frames before a moment. The rest of it is a full stop.
 
 var starts: Array[int] = [] ## For each check the frame it begins with, or -1 when he never got to it.
@@ -17,11 +20,14 @@ var caught := -1 ## The first frame in which he has found something.
 ## {frame, line, near: 0 is a hair, at: where the threat came to rest, slow: worth stopping for}
 var misses: Array[Dictionary] = []
 
+var all: Array[Dictionary] = [] ## Every near miss there was. Of these the nearest few are shown, as misses.
+
 var _frames: Array[Dictionary]
 var _result: SearchResult
 var _state: GameState
 var _checks: Array = []
 var _slow := PackedFloat32Array() ## For each frame, the part of its normal speed.
+var _known := PackedByteArray() ## 1 for each frame that the player saw last time. Empty the first time.
 var _stops: Dictionary[int, float] = {} ## Frames where everything holds its breath, and for how many seconds.
 
 
@@ -132,21 +138,31 @@ func _read_well() -> void:
 	if light >= 0:
 		if _frames[light].pose == "look": # give him time to hold the lantern up
 			for k in 6:
-				if light + 1 < _frames.size() and _frames[light + 1].pose == "look" and light + 1 != caught:
+				if light + 1 < _frames.size() and _frames[light + 1].pose == "look" and _frames[light + 1].lit == _frames[light].lit and light + 1 != caught:
 					light += 1
 		_miss(light, 0.25, NEAR_LIGHT, MeshKit.at(edge))
 	if peak >= SmokeField.COUGH * 0.6 and caught < 0:
-		_miss(smoke, 1.0 - peak / SmokeField.COUGH, "A little thicker and you would have coughed.", MeshKit.at(_state.player) + Vector3(0, 0.2, 0))
-	for i in _frames.size():
+		_miss(smoke, 1.0 - peak / SmokeField.COUGH, "A little thicker and you would have coughed." if peak >= SmokeField.COUGH * 0.9
+			else "The smoke reached you. You kept the cough in.", MeshKit.at(_state.player) + Vector3(0, 0.2, 0))
+	for i in range(1, _frames.size()):
 		var f := _frames[i]
 		if i == caught:
 			break
 		var p: Vector3 = f.soldier
+		var was: Vector3 = _frames[i - 1].soldier
 		if not f.pose in ["walk", "yard"] or p.y > Sim.SURFACE - 0.9 or (leaves >= 0 and i >= leaves):
 			continue
 		for b: Vector2i in f.bushes:
-			if absf(p.x - b.x) < 0.5 and _state.tile(Vector3i(b.x, Sim.SURFACE, b.y)) == Sim.Tile.PIPE:
-				_miss(i, 0.3, "Your pipe is in the bush he just passed.", Vector3(b.x + 0.5, 0.4, -b.y - 0.5))
+			if _state.tile(Vector3i(b.x, Sim.SURFACE, b.y)) != Sim.Tile.PIPE:
+				continue
+			if minf(was.x, p.x) > b.x or maxf(was.x, p.x) <= b.x: # not in this frame
+				continue
+			var aside := absf(p.z - b.y)
+			var at := Vector3(b.x + 0.5, 0.4, -b.y - 0.5)
+			if aside <= BESIDE:
+				_miss(i, 0.3, "Your pipe is in the bush he just passed.", at)
+			elif (f.lit as PackedInt32Array).has(_state.idx(Vector3i(b.x, Sim.SURFACE - 1, b.y))):
+				_miss(i, 0.35, "His light went over the bush with your pipe in it.", at)
 
 
 func _read_barrel() -> void:
@@ -166,9 +182,35 @@ func _read_barrel() -> void:
 			continue
 		if f.pose == "lean" and (i + 1 >= _frames.size() or _frames[i + 1].pose != "lean"):
 			_read_look(b, i - 6)
-		if f.pose == "pour" and _result.closest.begins_with("The tap had") and _frames[mini(i + 1, _frames.size() - 1)].pose != "pour":
-			_miss(i - 1, 0.35, "The tap had almost nothing left to give.", BarrelView.AT_TAP + Vector3(-1.0, 1.0, 0))
+		if f.pose == "pour" and i + 1 < _frames.size() and i + 1 != caught and _frames[i + 1].pose != "pour":
+			var left := _left_for_tap(b, f.wine)
+			if left < 1.0:
+				_miss(i, 0.3, "The tap had almost nothing left to give.", BarrelView.AT_TAP + Vector3(-1.0, 1.0, 0))
+			elif left < 3.0:
+				_miss(i, 0.45, "There was not much wine left behind the tap.", BarrelView.AT_TAP + Vector3(-1.0, 1.0, 0))
 		i += 1
+
+
+## Tiles of wine that could still have come out of the tap.
+func _left_for_tap(b: BarrelState, wine: PackedFloat32Array) -> float:
+	var then := b.copy() as BarrelState
+	then.wine = wine
+	var checks: Array[Dictionary] = []
+	checks.assign(_checks)
+	var source := BarrelSearch.new(then, checks)._tap_source()
+	if source.is_empty():
+		return 0.0
+	var flow := BarrelWine.new(then)
+	return flow.supply(flow.node(then.idx(source[-1]))) / float(BarrelState.UNIT)
+
+
+## Is this wall what keeps the wine off the player's head, or does it stand somewhere else?
+func _is_roof(b: BarrelState, wine: PackedFloat32Array, at: Vector3i) -> bool:
+	var then := b.copy() as BarrelState
+	then.wine = wine
+	while then.inside(at) and then.tile(at) == BarrelState.Tile.WALL:
+		at.y += 1
+	return then.inside(at) and (BarrelSenses.space_at(then, then.idx(then.player)).tiles as Array).has(then.idx(at))
 
 
 func _read_rod(b: BarrelState, x: int, frame: int) -> void:
@@ -176,7 +218,7 @@ func _read_rod(b: BarrelState, x: int, frame: int) -> void:
 	var tip := Vector3(x + 0.5, BarrelBody.TOP - stop, -0.9)
 	var under := Vector3i(x, stop, 0)
 	if b.inside(under) and b.tile(under) == BarrelState.Tile.WALL:
-		_miss(frame, 0.1, "One more push and it would have knocked on your roof.", tip)
+		_miss(frame, 0.1, "One more push and it would have knocked on your %s." % ("roof" if _is_roof(b, _frames[frame].wine, under) else "wall"), tip)
 		return
 	for side: int in [-1, 1]:
 		for y in mini(stop, b.height):
@@ -217,7 +259,7 @@ func _read_look(b: BarrelState, frame: int) -> void:
 				_miss(frame, cover, HOSE_IN_DARK, MeshKit.at(end))
 			else:
 				_miss(frame, cover, "Only a little wine covered your hose.", MeshKit.at(b.pos(i)))
-		elif b.inside(under) and b.tile(under) == BarrelState.Tile.WALL:
+		elif cover <= 0.35 and b.inside(under) and b.tile(under) == BarrelState.Tile.WALL:
 			least = cover
 			_miss(frame, cover, "The wine only just covered your wall.", MeshKit.at(under))
 
@@ -244,10 +286,28 @@ func _read_haystack() -> void:
 			"dog":
 				_read_dog(s, n)
 			"cart":
-				if _result.closest.begins_with("When the cart left"):
-					for k in range(starts[n], _frames.size()):
-						if _frames[k].caption == "The cart is full.":
-							_miss(k - 2, 0.3, "There is not much hay left beside you.", MeshKit.at(s.player))
+				for k in range(starts[n], _frames.size()):
+					if _frames[k].caption == "The cart is full." and k + 1 != caught:
+						var hay := _hay_beside(s, _frames[k].hay, _checks[n].side)
+						if hay == 1 or hay == 2:
+							_miss(k, 0.1 + 0.1 * hay, "%s of hay left on that side of you." % ("One tile" if hay == 1 else "Two tiles"), MeshKit.at(s.player))
+
+
+## The least hay between the player and the open air on one side. 99 when a board is part of it.
+static func _hay_beside(s: HaystackState, grid: PackedByteArray, side: String) -> int:
+	var least := 99
+	for p in s.seat:
+		var hay := 0
+		var x := 0 if side == "left" else s.width - 1
+		while x != p.x:
+			match int(grid[s.idx(Vector3i(x, p.y, 0))]):
+				HaystackState.Tile.HAY:
+					hay += 1
+				HaystackState.Tile.BOARD:
+					hay += 99
+			x += signi(p.x - x)
+		least = mini(least, hay)
+	return least
 
 
 func _read_fork(s: HaystackState, frame: int) -> void:
@@ -259,9 +319,14 @@ func _read_fork(s: HaystackState, frame: int) -> void:
 	var dir: Vector3i = f.fork.dir
 	var t := HaystackSenses.thrust(then, from, dir, int(_checks[f.check].reach))
 	var tip := HayMarks.mouth(from, dir) + HayMarks.way(dir) * float(f.fork.depth) + Vector3(0, 0, -0.3)
-	if t.near == 1:
+	# the rules count packed hay, which is what stops a fork. A hand is a tile, whatever is in it
+	var next := from + dir * int(t.length)
+	var after := next + dir
+	if s.seat.has(next):
 		_miss(frame, 0.05, "One hand further and he would have touched you.", tip)
-	elif t.near == 2:
+	elif then.inside(next) and then.tile(next) == HaystackState.Tile.BOARD:
+		_miss(frame, 0.12, "One hand further and he would have struck your board.", tip)
+	elif s.seat.has(after):
 		_miss(frame, 0.2, "Two hands further and he would have touched you.", tip)
 	elif t.near < 0:
 		for k in int(t.length):
@@ -285,9 +350,19 @@ func _read_dog(s: HaystackState, n: int) -> void:
 			continue
 		var side := "left" if f.facing > 0 else "right"
 		var spare: float = smell[side] - smell.strength
-		if spare > 0.0 and spare <= 2.0:
+		if spare > 0.0 and spare <= 2.0 and _scent_near(s, smell, side):
 			_miss(mini(i + 3, _frames.size() - 1), 0.1 + spare * 0.2, "Your scent ran out just short of the dog's nose.", MeshKit.at(Vector3i((f.dog as Vector3).round())))
-			
+
+
+## The scent that he still minds comes within two tiles of the dog.
+static func _scent_near(s: HaystackState, smell: Dictionary, side: String) -> bool:
+	var nose := HaystackSenses.nose(s, side)
+	for i in (smell.cost as PackedFloat32Array).size():
+		var p := s.pos(i)
+		if smell.cost[i] <= smell.strength and absi(p.x - nose.x) + absi(p.y - nose.y) <= 2:
+			return true
+	return false
+
 
 func _read_air() -> void:
 	if leaves > 0 and (_result.closest.begins_with("You were on your last") or _result.closest.begins_with("You had about")):
@@ -296,6 +371,7 @@ func _read_air() -> void:
 
 ## The nearest few, and never two on top of each other.
 func _choose() -> void:
+	all = misses.duplicate()
 	misses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.near < b.near)
 	var out: Array[Dictionary] = []
 	for m in misses:
@@ -313,11 +389,14 @@ func _time(tempo: Callable) -> void:
 	_slow.resize(_frames.size())
 	_slow.fill(1.0)
 	var length := PackedFloat32Array()
-	var all := 0.0
+	var whole := 0.0
 	for i in _frames.size():
 		length.append(0.1 / maxf(0.05, tempo.call(float(i))))
-		all += length[i]
-	var spare := all * MOST - ARRIVING
+		whole += length[i]
+	var spare := whole * MOST - ARRIVING
+	if not (_state is BarrelState or _state is HaystackState): # what the well already takes over ten frames a second
+		var plain := _frames.size() * 0.1
+		spare = plain * MOST - ARRIVING - (whole - plain)
 	if caught >= 0:
 		spare = _pause(caught, minf(1.2, spare * 0.7), spare, length)
 	for m in misses:
@@ -355,6 +434,82 @@ func stop_for(frame: int) -> float:
 ## The part of normal speed at which the film runs here.
 func pace(playhead: float) -> float:
 	return _slow[clampi(int(playhead), 0, _slow.size() - 1)]
+
+
+## His doings cut into short scenes, each with something to know it by, whenever it comes: {from, to, act}.
+func scenes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var doing: Array = []
+	var from := 0
+	for i in _frames.size() + 1:
+		var last := i == _frames.size()
+		if last or i > 0 and (_target(_frames[i]) != _target(_frames[i - 1]) or i == caught):
+			out.append({"from": from, "to": i, "act": hash(doing)})
+			doing = []
+			from = i
+		if not last:
+			var f := _frames[i].duplicate()
+			for key: String in SENSED:
+				f.erase(key)
+			doing.append(f)
+	return out
+
+
+## What he is at: a check, and within it the one stab or push.
+static func _target(f: Dictionary) -> Array:
+	var fork: Dictionary = f.get("fork", {})
+	var rod: Dictionary = f.get("rod", {})
+	return [f.check, f.pose if f.has("roams") else "", fork.get("from"), fork.get("dir"), rod.get("column")]
+
+
+## What there is to remember of this search for the next try. A near miss belongs to its scene.
+func memory() -> Dictionary[int, PackedStringArray]:
+	var out: Dictionary[int, PackedStringArray] = {}
+	for s in scenes():
+		if caught >= 0 and s.to >= caught:
+			break
+		out[s.act] = _lines_in(s)
+	return out
+
+
+func _lines_in(scene: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for m in misses:
+		if m.frame >= scene.from and m.frame < scene.to:
+			out.append(m.line)
+	return out
+
+
+## Lets go by quickly what he did last time in the same way, and missed. Whatever is new keeps its time, and so does the
+## way to a near miss that is new, and to being found.
+func recall(last: Dictionary[int, PackedStringArray]) -> void:
+	_known.resize(_frames.size())
+	for s in scenes():
+		if not last.has(s.act):
+			continue
+		var fresh := false
+		for line in _lines_in(s):
+			fresh = fresh or not last[s.act].has(line)
+		if not fresh:
+			for i in range(s.from, s.to):
+				_known[i] = 1
+	var lead: Dictionary[int, int] = {}
+	for i in range(1, _frames.size()): # a moment to arrive at what is new, and a longer one at what comes near
+		if _known[i - 1] == 1 and _known[i] == 0:
+			lead[i] = 4
+	for m in misses:
+		if _known[m.frame] == 0:
+			lead[m.frame] = 10
+	if caught >= 0:
+		lead[caught] = 10
+	for at in lead:
+		for i in range(maxi(0, at - lead[at]), at):
+			_known[i] = 0
+
+
+func is_known(playhead: float) -> bool:
+	var i := int(playhead)
+	return i < _known.size() and _known[i] == 1
 
 
 ## The player has seen enough of this moment.

@@ -60,12 +60,13 @@ func _init(hud: Hud) -> void:
 		button.pressed.connect(func() -> void: wanted.emit(what))
 		_bar.add_child(button)
 	_bar.visible = false
-	for n: Array in [[hud.night_title.get_parent(), 0.0], [hud.pressure.get_parent(), 0.0], [hud.layers, 0.0], [hud.fast, 0.4], [hud.checks, 0.5]]:
-		_quiet.append({"node": n[0], "least": n[1]})
+	for n: Array in [[hud.night_title.get_parent(), 0.0], [hud.pressure.get_parent(), 0.0], [hud.layers, 0.0], [hud.fast, 1.0], [hud.checks, 0.55]]:
+		_quiet.append({"node": n[0], "least": n[1], "now": 1.0})
 	hud.caption.self_modulate.a = 0.0 # said here instead
 
 
 func _ready() -> void:
+	process_priority = 1 # after the hud, which has its own say in what is seen
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_hud.add_sibling.call_deferred(_front)
 	_front.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -106,7 +107,16 @@ func quiet() -> void:
 
 ## Tells the player once that they need not wait.
 func offer_to_hurry(yes: bool) -> void:
+	if yes:
+		_hint.text = "Press space or click to hurry"
 	_hint.set_meta("on", yes)
+
+
+## Tells why the film runs faster now.
+func same_again(yes: bool) -> void:
+	if yes:
+		_hint.text = "The same as last time"
+	_hint.set_meta("known", yes)
 
 
 func _input(e: InputEvent) -> void:
@@ -123,7 +133,12 @@ func _process(dt: float) -> void:
 	for q in _quiet:
 		var n: CanvasItem = q.node
 		if is_instance_valid(n):
-			n.modulate.a = move_toward(n.modulate.a, lerpf(1.0, lerpf(q.least, 1.0, calm), _in), dt * 4.0)
+			var to := lerpf(1.0, lerpf(q.least, 1.0, calm), _in)
+			if n in _hud._chrome: # the hud sets these anew in every frame, for a card
+				q.now = move_toward(q.now, to, dt * 4.0)
+				n.modulate.a = q.now * _hud._chrome_in
+			else:
+				n.modulate.a = move_toward(n.modulate.a, to, dt * 4.0)
 	if _in > 0.0 or get_meta("drawn", 0.0) > 0.0:
 		set_meta("drawn", _in)
 		queue_redraw()
@@ -137,7 +152,7 @@ func _process(dt: float) -> void:
 	_line.reset_size()
 	var low := size.y - BOTTOM - 26.0
 	_line.position = Vector2((size.x - _line.size.x) * 0.5, low - _line.size.y).round()
-	_hint.modulate.a = move_toward(_hint.modulate.a, 0.8 if on and _hint.get_meta("on", false) else 0.0, dt * 2.0)
+	_hint.modulate.a = move_toward(_hint.modulate.a, 0.8 if on and (_hint.get_meta("on", false) or _hint.get_meta("known", false)) else 0.0, dt * 2.0)
 	_hint.reset_size()
 	_hint.position = Vector2((size.x - _hint.size.x) * 0.5, size.y - BOTTOM * 0.5 - _hint.size.y * 0.5).round()
 	_bar.visible = on and replaying

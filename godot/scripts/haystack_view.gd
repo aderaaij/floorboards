@@ -868,6 +868,7 @@ func _use_fork(a: Dictionary, b: Dictionary, i: int, part: float, phase: String,
 		stabbing = place.night_info(state.night, state.visit).checks[a.check].kind == "stab"
 	_fork.visible = stabbing or doing == "fork"
 	_step.visible = false
+	soldier.on_rung = false
 	_ladder.visible = _ladder.mesh != null and stabbing
 	if doing == "fork":
 		return # see _load_cart
@@ -924,6 +925,7 @@ func _use_fork(a: Dictionary, b: Dictionary, i: int, part: float, phase: String,
 	_gaze = _gaze.normalized() if _gaze.length() > 0.1 else Vector3.LEFT
 	if doing == "stab" and _spots[k].y > Farmyard.GROUND + 0.1:
 		_step.visible = true
+		soldier.on_rung = true
 		# under his feet, and against the hay above them
 		var head := Vector3(m.x - along.x * 0.15, _spots[k].y + 1.5, 0.3)
 		var rung := Vector3(_spots[k].x + along.x * 0.2, _spots[k].y, 0.3)
@@ -1153,7 +1155,7 @@ func show_giveaway() -> void:
 	r.found = true
 	r.kind = "smoke" if result.kind == "scent" else result.kind # the same beads as for smoke
 	r.at = result.at
-	if not result.kind in ["fork", "thunk"] and result.path.size() > 2: # a fork shows its own way in
+	if not result.kind in ["fork", "thunk", "cart"] and result.path.size() > 2: # a fork shows its own way in, and at the cart he stands right there
 		r.path = result.path
 	marks.show_giveaway(r)
 	match result.kind:

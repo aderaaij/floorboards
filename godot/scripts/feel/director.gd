@@ -17,6 +17,8 @@ var _tags: PriceTags
 var _chips: Chips
 var _ghost: JobGhost
 var _cracks: Cracks
+var _seen_night := "" ## Which patrol was watched last, and what he did there.
+var _seen: Dictionary[int, PackedStringArray] = {}
 var _frozen := 0.0
 var _near := 0.0
 var _close := 0.0 ## How much of the picture is a close look.
@@ -154,6 +156,12 @@ func arrive(again: bool) -> void:
 
 func begin(place: Place, state: GameState, result: SearchResult, again: bool) -> void:
 	film = Film.new(place, state, result, _view.tempo)
+	var night := "%s %d %d" % [place.id(), state.night, state.visit]
+	if not again:
+		if night == _seen_night:
+			film.recall(_seen)
+		_seen_night = night
+		_seen = film.memory()
 	cinema.on = true
 	cinema.replaying = again
 	cinema.held = false
@@ -252,7 +260,11 @@ func direct(playhead: float, near: float, fast: bool) -> void:
 ## The end of what gave the player away that is worth a close look.
 func _why_at() -> Vector3:
 	var at := MeshKit.at(_view.result.at)
-	return at if at.distance_to(_view.me()) < 9.0 else _view.me()
+	var me := _view.me()
+	var face := _view.soldier.global_position + Vector3(0, 1.75 * _view.soldier.scale.y, 0)
+	if _view is BarrelView and at.distance_to(me) < 1.6 and absf(face.x - me.x) < 2.6 and face.y > me.y and face.y - me.y < 5.0:
+		return face # he is right above, and has a head as well
+	return at if at.distance_to(me) < 9.0 else me
 
 
 func watch(dt: float, playhead: float, near: float, frame: Dictionary, over: bool) -> void:
