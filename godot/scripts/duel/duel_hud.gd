@@ -242,7 +242,7 @@ func panel_width() -> float:
 	if story.visible:
 		return 330.0
 	if tabs_row.visible and (cards.visible or notes_folded):
-		return 272.0 if cards.fold or notes_folded else 312.0
+		return 304.0 if cards.fold or notes_folded else 312.0
 	return _page(_window().x)
 
 

@@ -85,7 +85,7 @@ func _measure() -> void:
 		var h := history[k]
 		var d := 99
 		var link := []
-		if h.action.place == yards[k].here:
+		if h.action.place == yards[k].here and h.action.method != "dog": # what it smells is not where it was
 			for c: Dictionary in h.reply.clues:
 				for s in seats(yards[k]):
 					var t := Vector2i(c.at[0], c.at[1])

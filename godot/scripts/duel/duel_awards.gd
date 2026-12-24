@@ -12,10 +12,12 @@ static func give(stories: Array[DuelStory]) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for s in stories:
 		all.append_array(_of(s))
-	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.weight > b.weight if a.weight != b.weight else a.id + str(a.seat) < b.id + str(b.seat))
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.weight > b.weight if a.weight != b.weight else a.id + a.key < b.id + b.key)
 	var out: Array[Dictionary] = []
 	var had := {}
 	for a in all:
+		if all.any(func(b: Dictionary) -> bool: return b.id == a.id and b.key == a.key and b.who != a.who):
+			continue # both did exactly the same, so it is nobody's
 		if out.size() < MOST and not had.has(a.id) and int(had.get(a.who.index, 0)) < EACH:
 			had[a.id] = 1
 			had[a.who.index] = int(had.get(a.who.index, 0)) + 1
@@ -28,9 +30,10 @@ static func _of(s: DuelStory) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var hider := s.owner
 	var seeker := s.searcher
-	# The seat is the hider's in the story, so that both computers sort alike.
+	# The two computers have the stories in another order, so what decides between equals comes from the match itself.
+	var key := Duel.encode_jobs(s.yards[0]) + JSON.stringify(s.history.map(func(h: Dictionary) -> Dictionary: return h.action))
 	var add := func(id: String, title: String, who: DuelWho, weight: float, proof: String) -> void:
-		out.append({"id": id, "title": title, "who": who, "weight": weight, "proof": proof, "seat": s.history.size()})
+		out.append({"id": id, "title": title, "who": who, "weight": weight, "proof": proof, "key": key})
 	var tries := s.history.filter(func(h: Dictionary) -> bool: return not h.action.method in ["walk", "give_up"])
 	var at: String = DuelWords.THE[s.hideout()]
 	var empty: String = DuelWords.THE[s.other]
