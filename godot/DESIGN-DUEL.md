@@ -138,5 +138,22 @@ A test must prove that two yards that look the same from outside and answer the 
 
 ## Contract: talking, res://scripts/duel/net/
     class_name DuelLink: signals message(d: Dictionary), joined, left(reason); send(d). LocalLink for one computer, SocketLink (WebSocket through a relay) for two.
-    Messages: hello {version, yard}, ready {commitment, outsides}, act {n, action}, reply {n, reply}, reveal {salt, jobs}, again, bye.
+    Messages: hello {version, yard, name?, signs?}, sign {what}, ready {commitment, outsides}, act {n, action}, reply {n, reply}, reveal {salt, jobs}, again, bye.
     The relay only passes messages between two players in a room with a short code. It keeps nothing and knows no rules.
+**Names and noises came after the first version, and VERSION is still 1**, because the rules did not change. Copies of the first version skip fields in the hello that they
+do not know, and hang up on messages that they do not know. So the name and the list of noises are optional fields of the hello, and a sign goes only to a copy that listed it.
+Old and new copies can play each other; the old one is "the other player" and hears nothing. tests/duel_seat_v1.gd is the old seat, kept to prove it.
+- A name is 14 letters, cleaned on arrival by DuelGuard.name_of (letters, digits, space, ' - .), shown as plain text, and fixed at the first hello. "You" cannot be taken as a name.
+- sign: "knock", "whistle" or "laugh", with exactly those three fields. Three at once, one more every 4 seconds, 40 a match. The sender keeps to it, and the listener drops what is over it.
+  An unknown one, or one before the hello, ends the match like every strange message. They are sent by a player's click only, never by the game, so they say nothing about the match.
+
+## What the players see around the rules
+- **Changing hands on one computer**: everything of the last player is removed and the sound is off before the card is drawn. The card shows who may look, and who may not. After the button it counts to
+  three, and only then is the next yard made. The menu stops the count.
+- **What they bring**: the methods as pictures, folded away after the first match. Pointing at one shows the shape of its reach from one side after another, over all the places it could be used. It does not say what it would find.
+- **An answer**: the act, a breath of half a second that is the same whatever the answer is, then the picture, the words and a new line in the notebook.
+- **Waiting on two computers**: a player can go back to their own hideout. It shows the yard as it was built. Nothing on that screen, in its sounds or in its times follows from what the other one does
+  there: DuelSeat.asked is not connected to anything.
+- **The reveal** (DuelStory, RevealMarks) is worked out from the yard and the history. The nearest miss within three tiles, and the find, are told slowly. "Setting: calm" leaves out the close-ups.
+- **Awards** (DuelAwards) are worked out from the same two records, with their proof. At most three, at most two for one player. Both computers give the same ones. No awards when the check fails.
+- **The score** counts matches between the same two names on one computer until the game is closed, and matches in one room on two.
