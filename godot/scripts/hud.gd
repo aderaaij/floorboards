@@ -26,6 +26,7 @@ signal fresh_wanted
 signal evening_wanted ## The whole night again, from the gap or after it.
 signal quit_wanted
 signal title_wanted
+signal journal_wanted
 
 const DOCK := 104.0
 const LAYERS_RIGHT := -364.0 ## Where the layers end, from the right edge, unless the buttons need more.
@@ -88,6 +89,7 @@ var card_paper: PaperSheet
 var card_who: WhoComes
 var card_night: Label
 var card_list: VBoxContainer
+var journal: Control ## The notebook, over everything. Made by Coach.
 
 var _jobs_row: BoxContainer
 
@@ -575,6 +577,7 @@ func _make_pause() -> void:
 	pause_evening = _word(box, "This night from the evening", 25, func() -> void: evening_wanted.emit())
 	pause_fresh = _word(box, "", 25, func() -> void: fresh_wanted.emit())
 	_word(box, "Settings", 27, open_settings)
+	_word(box, "Read the journal", 27, func() -> void: journal_wanted.emit())
 	_word(box, "Hide somewhere else", 27, func() -> void: places_wanted.emit())
 	_word(box, "Start over from the first night", 25, func() -> void: start_over.emit())
 	_word(box, "To the title", 27, func() -> void: title_wanted.emit())
@@ -600,7 +603,7 @@ func _make_places() -> void:
 
 ## True while a sheet lies over the game.
 func covered() -> bool:
-	return pause.visible or card.visible or places.visible or (front != null and front.visible)
+	return pause.visible or card.visible or places.visible or (front != null and front.visible) or (journal != null and journal.visible)
 
 
 # --- Showing things ----------------------------------------------------------------------------------------------

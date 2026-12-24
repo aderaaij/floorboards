@@ -56,6 +56,38 @@ static func save_settings(settings: Dictionary) -> void:
 	f.save(path)
 
 
+## Writes one section that is not about the places: the medals, the journal, what was taught. The rest of the file is left as
+## it is. A file from version 1 is left for save() to convert.
+static func save_part(section: String, values: Dictionary) -> void:
+	if off:
+		return
+	var f := ConfigFile.new()
+	if f.load(path) == OK and int(f.get_value("game", "version", VERSION)) != VERSION:
+		return
+	f.set_value("game", "version", VERSION)
+	if f.has_section(section):
+		f.erase_section(section)
+	for k: String in values:
+		f.set_value(section, k, values[k])
+	f.save(path)
+
+
+## {section: {key: value}} for the sections that are there.
+static func read_parts(sections: Array[String]) -> Dictionary:
+	var out := {}
+	if off:
+		return out
+	var f := ConfigFile.new()
+	if f.load(path) != OK:
+		return out
+	for s in sections:
+		if f.has_section(s):
+			out[s] = {}
+			for k in f.get_section_keys(s):
+				out[s][k] = f.get_value(s, k)
+	return out
+
+
 ## {places: {id: {now, start, evening, phase}}, place, settings}. start is where the building time now running began, and
 ## evening where the night did: the same thing until the first patrol has gone. What cannot be used is left out.
 static func read() -> Dictionary:
@@ -105,6 +137,21 @@ static func parts(s: GameState) -> Array[String]:
 		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not (p.name as String).begins_with("_"):
 			out.append(p.name)
 	return out
+
+
+## A state as plain values, to keep one that is not among a place's three; and back. Null when it does not fit.
+static func pack(s: GameState) -> Dictionary:
+	var out := {}
+	for k in parts(s):
+		out[k] = s.get(k)
+	return out
+
+
+static func unpack(place: Place, values: Dictionary) -> GameState:
+	var f := ConfigFile.new()
+	for k: String in values:
+		f.set_value("state", k, values[k])
+	return _take(f, "state", place.id())
 
 
 static func same(a: GameState, b: GameState) -> bool:

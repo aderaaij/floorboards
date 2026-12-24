@@ -26,6 +26,7 @@ var rig: CameraRig
 var hud: Hud
 var audio: GameAudio
 var feel: Director
+var coach: Coach ## Lessons, hints, medals and the journal.
 
 var _outcome := "" ## How this search ended, kept while it is shown again.
 var _many := false ## Several tiles of one stroke at once: draw them all together.
@@ -81,6 +82,8 @@ func _ready() -> void:
 	add_child(feel)
 	_connect()
 	_connect_film()
+	coach = Coach.new()
+	coach.open(self)
 	_fit_pixels()
 
 	var saved := Progress.read()
@@ -332,6 +335,7 @@ func choose(j: int) -> void:
 	else:
 		job = j
 		audio.play("click", -8.0)
+		coach.chose(j)
 	refresh()
 
 
@@ -359,6 +363,7 @@ func _perform(j: int, at: Vector3i, n: int = 0) -> void:
 	if n < 3: # a long stroke is not a hundred spades
 		view.worked(j, at, was, state)
 	feel.did(j, at, was, state, n)
+	coach.worked(j, at, was)
 	if state.minutes_left <= 0.0 and not pressure:
 		hud.say("No minutes left. You can still move, undo, or let him come.")
 	if not _many:
@@ -416,6 +421,7 @@ func _begin_night(s: GameState) -> void:
 	view.end_search()
 	view.begin_night(s)
 	audio.hush(0.0)
+	coach.began()
 
 
 func _brief() -> void:
@@ -425,6 +431,7 @@ func _brief() -> void:
 		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else 1, "checks": n.checks})
 	_seat_card.call_deferred()
 	audio.cue("card_open")
+	coach.brief()
 	refresh()
 
 
@@ -672,6 +679,7 @@ func _finish() -> void:
 		view.frame_result()
 	hud.onward.grab_focus(true)
 	_save()
+	coach.finished()
 
 
 func onward() -> void:
@@ -977,7 +985,9 @@ func _input(e: InputEvent) -> void:
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
-		if not front.visible:
+		if hud.journal.visible:
+			coach.screen.close()
+		elif not front.visible:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
 	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
