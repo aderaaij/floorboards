@@ -121,7 +121,7 @@ func _dock() -> void:
 	give_up = _button(dock_hunt, "Give up", "PlainButton", func() -> void: give_up_pressed.emit())
 	home = _button(dock_hunt, "Back to your hideout", "PlainButton", func() -> void: home_wanted.emit())
 	home.visible = false
-	walk = _button(dock_hunt, "", "MainButton", func() -> void: walk_wanted.emit())
+	walk = _hold_button(dock_hunt, "", func() -> void: walk_wanted.emit())
 	dock_story = _section(24)
 	var words := _stack(dock_story, VBoxContainer.new(), 0)
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -482,12 +482,9 @@ func _make_pause() -> void:
 		sheet.visibility_changed.connect(_fence)
 
 
-## While boards are up, Tab stays on them, and nobody counts down behind them.
+## While boards are up nobody counts down behind them. TopLayer keeps Tab on them.
 func _fence() -> void:
 	var up := pause.visible or question.visible or (settings != null and settings.visible)
-	for c: Control in [cover, panel, signs, banner]:
-		if c:
-			c.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED if up else FOCUS_BEHAVIOR_INHERITED
 	if cover:
 		cover.held = up
 		if not up and cover.is_visible_in_tree():
@@ -517,7 +514,8 @@ func _boards(sheet: Control, box: BoxContainer, gap: int) -> BoxContainer:
 func _list_keys() -> void:
 	_empty(help)
 	for line: Array in [["1 to 9", "choose a job, or what to search with"], ["Right-drag", "turn the view, or swipe with two fingers"], ["Scroll, pinch", "zoom"],
-			["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo, while building"],
+			["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Tab", "to the buttons, and arrows back"],
+			["Hold %s" % KeyPlaces.label(HoldButton.KEY), "the lit button"], [Keys.undo(), "undo, while building"],
 			["Click a note", "your own marks: hider, wood, nothing"], ["N", "the notebook away, and back"], ["Space", "hold the replay"]]:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
