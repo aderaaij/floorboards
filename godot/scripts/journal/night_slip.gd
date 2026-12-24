@@ -1,11 +1,15 @@
 class_name NightSlip
-extends Paper
+extends PaperSheet
 ## What lies on the table after a night survived: the buttons he lost, and the page the hider writes.
 
 const WIDE := 372.0
 
 var goals: Goals
 var writing: Writing
+
+
+func _init() -> void:
+	super(Vector4(22, 20, 22, 18), TORN)
 
 
 func _ready() -> void:
@@ -33,7 +37,7 @@ func _process(_dt: float) -> void:
 
 
 func show_night(best: Dictionary, par: Dictionary, fresh: Dictionary, left: int, text: String, write_it: bool) -> void:
-	goals.fill(best, par, true, fresh, left)
+	goals.fill(best, par, fresh, left)
 	writing.text = text
 	visible = true
 	reset_size()

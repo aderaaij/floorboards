@@ -112,6 +112,40 @@ static func lay(text: String, tall: float, wide: float, line_gap: float = 1.75) 
 	return {"strokes": strokes, "size": Vector2(most, pen.y + tall * 0.45)}
 
 
+## Writes one line on something, from its baseline. shown: how many letters are there already. A letter the hand never learned
+## is printed. Returns where the pen is.
+static func write(on: CanvasItem, text: String, at: Vector2, tall: float, ink: Color, shown: int = 9999, seed_: int = 0, turn: float = 0.0) -> Vector2:
+	var k := tall / EM
+	var base := Transform2D(turn, at)
+	var x := 0.0
+	for i in mini(text.length(), shown):
+		var letter := text[i]
+		var lift := (MeshKit.rnd(i, seed_, 5) - 0.5) * 0.6 * k + sin(i * 0.55 + seed_) * 0.3 * k
+		if LETTERS.has(letter):
+			var lean := SLANT + (MeshKit.rnd(i, seed_, 3) - 0.5) * 0.07
+			for s: PackedVector2Array in _smooth(letter):
+				var line := PackedVector2Array()
+				for p in s:
+					line.append(base * Vector2(x + (p.x + p.y * lean) * k, lift - p.y * k))
+				on.draw_polyline(line, ink, maxf(1.2, tall * 0.105), true)
+		elif letter != " ":
+			on.draw_set_transform_matrix(base * Transform2D(Vector2(1, 0), Vector2(-SLANT, 1), Vector2(x, lift)))
+			on.draw_char(GameTheme.TEXT_STRONG, Vector2.ZERO, letter, int(tall * 1.2), ink)
+			on.draw_set_transform(Vector2.ZERO)
+		x += width(letter) * k
+	return base * Vector2(x, 0)
+
+
+## How far a letter moves the pen, in the measure of LETTERS.
+static func width(letter: String) -> float:
+	if letter == " ":
+		return SPACE
+	if LETTERS.has(letter):
+		_smooth(letter)
+		return _wide[letter] + APART
+	return GameTheme.TEXT_STRONG.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 0.012 * EM
+
+
 static func word_width(word: String) -> float:
 	var w := 0.0
 	for letter in word:

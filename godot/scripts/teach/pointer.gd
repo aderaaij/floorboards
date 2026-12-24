@@ -89,5 +89,5 @@ func _draw() -> void:
 	at.y = clampf(at.y, 74.0, size.y - box.y - 10.0)
 	at = at.round()
 	draw_colored_polygon([at + Vector2(3, 5), at + Vector2(box.x + 3, 4), at + box + Vector2(3, 5), at + Vector2(3, box.y + 5)], Color(0, 0, 0, 0.3 * _show))
-	draw_colored_polygon([at + Vector2(0, 1.5), at + Vector2(box.x - 1, 0), at + box, at + Vector2(1.5, box.y - 1)], Color(Paper.SHEET, _show))
-	draw_multiline_string(font, at + Vector2(12, 7 + font.get_ascent(16)), _said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16, -1, Color(Paper.INK, _show))
+	draw_colored_polygon([at + Vector2(0, 1.5), at + Vector2(box.x - 1, 0), at + box, at + Vector2(1.5, box.y - 1)], Color(PaperSheet.FACE, _show))
+	draw_multiline_string(font, at + Vector2(12, 7 + font.get_ascent(16)), _said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16, -1, Color(PaperSheet.INK, _show))

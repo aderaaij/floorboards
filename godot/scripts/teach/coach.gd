@@ -14,7 +14,7 @@ var screen: JournalScreen
 var hints := Hints.new()
 
 var _offer: Button
-var _strip: Paper
+var _strip: PaperSheet
 var _strip_text: Label
 var _more: Button
 var _enough: Button
@@ -50,7 +50,7 @@ func open(game_: Node) -> void:
 	pointer = Pointer.new()
 	add_child(pointer)
 	goals = Goals.new()
-	hud.card_text.add_sibling(goals)
+	hud.card_list.add_sibling(goals)
 	goals.visible = false
 	screen = JournalScreen.new()
 	hud.add_child(screen)
@@ -92,7 +92,7 @@ func brief() -> void:
 	var best := Journal.best(game.place.id(), s.night)
 	goals.visible = game.phase == "brief" and s.visit == 0 and not par.is_empty() and (s.night > 1 or not best.is_empty())
 	if goals.visible:
-		goals.fill(best, par, false)
+		goals.fill(best, par)
 
 
 func chose(job: int) -> void:
@@ -324,7 +324,7 @@ func _make_strip() -> void:
 	_offer.offset_left = 34
 	_offer.offset_bottom = -Hud.DOCK - 16
 	_offer.visible = false
-	_strip = Paper.new(Vector4(18, 16, 18, 10))
+	_strip = PaperSheet.new(Vector4(18, 16, 18, 10), PaperSheet.TORN)
 	add_child(_strip)
 	_strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_strip.grow_vertical = GROW_DIRECTION_BEGIN
@@ -338,7 +338,7 @@ func _make_strip() -> void:
 	_strip_text.mouse_filter = MOUSE_FILTER_IGNORE
 	_strip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strip_text.custom_minimum_size.x = 292
-	_strip_text.add_theme_color_override("font_color", Paper.INK)
+	_strip_text.add_theme_color_override("font_color", PaperSheet.INK)
 	_strip_text.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	_strip_text.add_theme_font_size_override("font_size", 16)
 	box.add_child(_strip_text)
@@ -357,8 +357,8 @@ func _ink_button(parent: Node, text: String, done: Callable) -> Button:
 	b.theme_type_variation = "PlainButton"
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, Paper.INK)
-	b.add_theme_color_override("font_disabled_color", Paper.FAINT)
+		b.add_theme_color_override(c, PaperSheet.INK)
+	b.add_theme_color_override("font_disabled_color", PaperSheet.FAINT)
 	b.pressed.connect(done)
 	parent.add_child(b)
 	return b

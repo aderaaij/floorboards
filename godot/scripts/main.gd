@@ -235,14 +235,14 @@ func open_places() -> void:
 		var titles: Array[String] = []
 		var open_: Array[bool] = []
 		var survived: Array[bool] = []
-		var medals: Array[int] = []
+		var buttons: Array[Array] = []
 		for n in range(1, p.night_count() + 1):
 			titles.append(p.night_info(n).title)
 			open_.append((n == now and not done) or (n <= most and not NightBook.open(id, n).is_empty()))
 			survived.append(n < most or done or NightBook.is_finished(id))
-			medals.append(NightBook.medal(id, n))
+			buttons.append(Journal.buttons(id, n))
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
-			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "medals": medals})
+			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "buttons": buttons})
 	front.open_places(list)
 
 
@@ -1083,8 +1083,9 @@ func set_paused(on: bool) -> void:
 
 func quit() -> void:
 	_save()
+	process_mode = PROCESS_MODE_DISABLED # or the search goes on and makes new sounds
 	audio.stop()
-	await get_tree().create_timer(0.12).timeout # the sound thread lets go of the loops
+	await get_tree().create_timer(0.25).timeout # the sound thread lets go of the loops
 	get_tree().quit()
 
 
@@ -1122,7 +1123,7 @@ func _process(dt: float) -> void:
 			_save()
 	if not front.visible:
 		audio.follow(phase, place.id(), state.night, state.minutes_left / state.minutes_total)
-	if hud.pause.visible or front.visible:
+	if hud.halted() or front.visible:
 		return
 	match phase:
 		"build":

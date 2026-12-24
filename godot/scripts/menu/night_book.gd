@@ -7,8 +7,6 @@ extends RefCounted
 static var _nights: Dictionary = {} ## place -> night -> {evening, and perhaps now and start}
 static var _finished: Dictionary = {}
 static var _from := "-" ## The file this was read from.
-static var _journal: GDScript
-static var _asked := false
 
 
 static func _load() -> void:
@@ -109,15 +107,3 @@ static func open(id: String, night: int) -> Dictionary:
 	if evening == null:
 		return {}
 	return {"now": page.get("now", evening), "start": page.get("start", evening), "evening": evening, "phase": "build"}
-
-
-## What a night earned, 0 to 3, when there is a journal that knows.
-static func medal(id: String, night: int) -> int:
-	if not _asked:
-		_asked = true
-		for c in ProjectSettings.get_global_class_list():
-			if c["class"] == "Journal":
-				var s: GDScript = load(c["path"])
-				if s.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "medal"):
-					_journal = s
-	return clampi(int(_journal.call("medal", id, night)), 0, 3) if _journal else 0

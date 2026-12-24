@@ -104,6 +104,7 @@ static var clip_take := func() -> String: return DisplayServer.clipboard_get()
 
 func _ready() -> void:
 	super()
+	_make_start()
 	pressure.visible = false
 	layers.visible = false
 	fresh.visible = false
@@ -404,6 +405,7 @@ func _make_card() -> void:
 	super() # stays hidden: the duel has a card of its own
 	cover = DuelCover.new()
 	add_child(cover)
+	top.add(cover)
 	cover.opening.connect(func() -> void: cover_opening.emit())
 	cover.done.connect(func() -> void: card_done.emit())
 
@@ -553,8 +555,7 @@ func _name_field(parent: Node, hint: String, key: String) -> LineEdit:
 	return e
 
 
-func _make_places() -> void:
-	super() # stays hidden
+func _make_start() -> void:
 	start_sheet = _veil()
 	var box := _column(start_sheet)
 	box.anchor_left = 0.09

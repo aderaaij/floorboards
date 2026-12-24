@@ -20,6 +20,25 @@ static func medal(place: String, night: int) -> int:
 	return int(b.get("survived", false)) + int(b.get("quick", false)) + int(b.get("dare", false))
 
 
+## Which ones, as kinds of CoatButton.
+static func buttons(place: String, night: int) -> Array[int]:
+	var b := best(place, night)
+	var out: Array[int] = []
+	for k: Array in [["survived", CoatButton.MORNING], ["quick", CoatButton.MINUTES], ["dare", CoatButton.DARE]]:
+		if b.get(k[0], false):
+			out.append(k[1])
+	return out
+
+
+## Every button there is, of all the nights.
+static func all_buttons() -> Array[int]:
+	var out: Array[int] = []
+	for id in Place.all_ids():
+		for n in range(1, Place.by_id(id).night_count() + 1):
+			out.append_array(buttons(id, n))
+	return out
+
+
 ## {survived, quick, dare: bool, left: the most minutes left over}. Empty while the night was never survived.
 static func best(place: String, night: int) -> Dictionary:
 	var b: Variant = part("medals").get("%s_%d" % [place, night])
