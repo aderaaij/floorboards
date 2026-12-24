@@ -143,21 +143,21 @@ func _draw() -> void:
 	if not kit.is_empty():
 		_light.mesh = kit.mesh()
 	if (_told.bare as Vector3i).x >= 0:
-		FoundMark.put(_words, MeshKit.at(_told.bare) + Vector3(0, 1.95, 0.0), Marks.WARM)
+		FoundMark.put(_words, MeshKit.at(_told.bare) + Vector3(0, 2.75, 0.0), Marks.WARM)
 	elif found:
 		_by_face(Marks.WARM)
 
 
-## Beside the face: over it a room has a roof.
+## Right over the face.
 func _by_face(colour: Color) -> void:
-	FoundMark.put(_words, MeshKit.at(_state.player) + Vector3(0, 0.78, LIFT), colour)
+	FoundMark.put(_words, MeshKit.at(_state.player) + Vector3(0, 0.86, LIFT), colour)
 
 
 ## Tiles as one surface for each layer, with a line where it ends. What lies in another layer is fainter, and its line broken.
 func _area(kit: MeshKit, tiles: Dictionary[int, bool], fill: float) -> void:
 	for i in tiles:
 		var p := Senses.pos_of(i)
-		_tile(kit, p, Color(1, 1, 1, fill if p.z == _layer else fill * AWAY))
+		_tile(kit, p, Color(1, 1, 1, (fill if p.z == _layer else fill * AWAY) * (0.4 if p == _state.player else 1.0))) # the face stays clear
 		_edges(kit, p, tiles, 0.05 if p.z == _layer else 0.035, 1 if p.z == _layer else 3, 0.9 if p.z == _layer else 0.5)
 
 
@@ -234,7 +234,7 @@ func _draw_smoke() -> void:
 		if much < 0.015 or i % (Sim.W * Sim.H) < Sim.SURFACE * Sim.W:
 			continue
 		var p := Senses.pos_of(i)
-		_tile(kit, p, Color(1, 1, 1, lerpf(0.1, 0.72, much) * (1.0 if p.z == _layer else AWAY)))
+		_tile(kit, p, Color(1, 1, 1, lerpf(0.08, 0.5, much) * (0.4 if p == _state.player else 1.0) * (1.0 if p.z == _layer else AWAY)))
 		if much >= SmokeField.COUGH:
 			thick[i] = true
 	for i in thick: # inside this line anybody coughs
