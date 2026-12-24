@@ -47,7 +47,7 @@ const VISIT: Dictionary[String, Array] = {
 }
 
 ## What the rules say in `closest`, by a few of its words, and which lines belong to it.
-const NEAR: Array[Array] = [["last breath", "breath"], ["of air left", "air"], ["would have coughed", "smoke"], ["smell the smoke", "smell"],
+const NEAR: Array[Array] = [["last breath", "breath"], ["of air left", "air"], ["would have coughed", "smoke"], ["You kept the cough in", "smoke"], ["smell the smoke", "smell"],
 	["one step away", "light"], ["covered your hose", "hose_cover"], ["stood outside his light", "hose_dark"], ["covered your wall", "wall_cover"], ["how little wine", "frown"],
 	["nothing left to give", "dregs"], ["above your roof", "rod_roof"], ["beside your wall", "rod_side"], ["short of you", "fork_short"],
 	["slid past", "fork_side"], ["The dog stopped", "dog"], ["When the cart", "cart"], ["never came close", "far"],

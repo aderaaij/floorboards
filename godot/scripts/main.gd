@@ -797,7 +797,8 @@ func _finish() -> void:
 	if result.found and result.kind == "air":
 		var takes := Timetable.minutes(place.night_info(state.night, state.visit), Timetable.longer(place, state))
 		if not takes.is_empty():
-			hud.result_hint.text = Timetable.lost(int(result.frames[feel.film.caught].minute), Timetable.stays(takes), view.they) + " " + result.hint
+			hud.result_hint.text = Timetable.lost(int(result.frames[feel.film.caught].minute), Timetable.stays(takes), view.they) + " " \
+				+ result.hint.trim_prefix("He stayed longer than your air did. ")
 	if result.found:
 		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the second patrol again"
 	else:
@@ -952,7 +953,8 @@ func refresh() -> void:
 	hud.picker.you = state.player.z
 	hud.picker.depth = state.depth
 	hud.layer_name.text = "All layers" if phase in ["search", "found", "survived"] and not _own_view else "Layer %d of %d" % [layer + 1, state.depth]
-	hud.layers.modulate.a = 0.4 if building and layer == state.player.z and coach.first_ever() else 1.0
+	for c: CanvasItem in hud.layers.get_children(): # the row itself fades with the rest of the hud
+		c.modulate.a = 0.4 if building and layer == state.player.z and coach.first_ever() else 1.0
 	if not building:
 		hud.hush()
 	for b in hud.tools:

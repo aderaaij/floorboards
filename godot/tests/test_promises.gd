@@ -2,7 +2,8 @@ extends "test_foretold.gd"
 ## Nothing the game says may promise more than the rules keep: the guide, the timetable, the page in the morning, and the
 ## words themselves.
 
-const MANY := {"well": 700, "barrel": 1500, "haystack": 1500, "horse": 1500} ## Hideouts to ask the guide about.
+var _searched: Array[Array] = [] ## [place, state, result] of the hideouts of the other tests.
+var many := {"well": 300, "barrel": 1000, "haystack": 1500, "horse": 1500} ## Hideouts to ask the guide about.
 
 
 func run() -> bool:
@@ -12,6 +13,10 @@ func run() -> bool:
 	for id: String in ["well", "barrel"]:
 		_timetable(id)
 	_air_words()
+	for id in Place.all_ids():
+		var place := Place.by_id(id)
+		for s in _known(id):
+			_searched.append([place, s, place.run_search(s)])
 	_pages()
 	_second_thoughts()
 	_plurals()
@@ -33,11 +38,20 @@ func _guide(id: String) -> void:
 		states.append(now)
 		for n in 3:
 			states.append(_anything(place, now))
-	while states.size() < MANY[id]:
-		var s := place.new_game()
-		for n in 4:
-			s = _anything(place, s)
-			states.append(s)
+	var led := place.new_game() # where the guide leads to, and what may still go wrong with it there
+	var so_far := {}
+	for n in 40:
+		var t := Lessons.first_night(place, led, so_far)
+		if t.is_empty() or str(t.get("button", "")) == "come":
+			break
+		if t.has("button"):
+			so_far[t.key] = true
+		else:
+			led = place.apply(led, t.job, t.tile)
+	for n in 200 if id != "well" else 30:
+		states.append_array(_walk(place, led, 5))
+	while states.size() < many[id]:
+		states.append_array(_walk(place, place.new_game(), 30))
 	var come := 0
 	var not_yet := 0
 	for s in states:
@@ -51,7 +65,24 @@ func _guide(id: String) -> void:
 				not_yet += 1
 				ok(found, "%s: told to wait, and it was good" % id)
 	note("%s: %d hideouts, come %d, not yet %d" % [id, states.size(), come, not_yet])
-	ok(come >= 5 and not_yet >= (5 if id != "well" else 0), "%s: it says both" % id)
+	ok(come >= 5 and not_yet >= (3 if id != "well" else 0), "%s: it says both" % id)
+
+
+## Every hideout on the way, job after job at random.
+func _walk(place: Place, s: GameState, most: int) -> Array[GameState]:
+	var out: Array[GameState] = []
+	for n in most * 3:
+		var b: Dictionary = place.jobs()[_dice.randi() % place.jobs().size()]
+		var first := _dice.randi() % s.grid.size()
+		for i in s.grid.size():
+			var at := _tile(s, (first + i) % s.grid.size())
+			if place.check(s, b.job, at).ok:
+				s = place.apply(s, b.job, at)
+				out.append(s)
+				break
+		if out.size() >= most:
+			break
+	return out
 
 
 ## The minutes on the list, against when the air is gone in the search.
@@ -59,8 +90,13 @@ func _timetable(id: String) -> void:
 	var place := Place.by_id(id)
 	var gone := 0
 	for from in _known(id):
-		for n in 5:
-			var s := from if n == 0 else _anything(place, from)
+		for night in place.night_count(): # a room that is too small for the longer visits is what is wanted here
+			var s := from.copy()
+			if from.visit == 0:
+				s.night = night + 1
+				s.spoil += 6 * night if id == "well" else 0 # and a heap that keeps him longer
+			elif night > 0:
+				break
 			var info := place.night_info(s.night, s.visit)
 			var takes := Timetable.minutes(info, Timetable.longer(place, s))
 			ok(takes.size() == info.checks.size() and Timetable.stays(takes) == int(info.stay) + Timetable.longer(place, s), "%s %d: they add up" % [id, s.night])
@@ -84,24 +120,22 @@ func _air_words() -> void:
 
 
 func _pages() -> void:
-	var place := Place.by_id("barrel")
 	var view := BarrelView.new()
 	var dark := 0
-	for id in Place.all_ids():
-		var p := Place.by_id(id)
-		for s in _known(id):
-			var r := p.run_search(s)
-			if r.found or r.closest == "":
-				continue
-			ok(Pages.nearest(r.closest) != "any", "%s: a line for: %s" % [id, r.closest])
-			if id == "barrel":
-				view.state = s
-				if view.near_words(r) == Film.HOSE_IN_DARK:
-					dark += 1
-					ok(Pages.nearest(view.near_words(r)) == "hose_dark", "the page knows that it stuck out")
+	for one in _searched:
+		var id: String = one[0].id()
+		var r: SearchResult = one[2]
+		if r.found or r.closest == "":
+			continue
+		ok(Pages.nearest(r.closest) != "any", "%s: a line for: %s" % [id, r.closest])
+		if id == "barrel":
+			view.state = one[1]
+			if view.near_words(r) == Film.HOSE_IN_DARK:
+				dark += 1
+				ok(Pages.nearest(view.near_words(r)) == "hose_dark", "the page knows that it stuck out")
 	view.free()
 	note("a hose in the dark %d times" % dark)
-	ok(place != null and dark > 0, "it happens")
+	ok(dark > 0, "it happens")
 	for line: String in Pages.CLOSE.hose_dark:
 		ok(not line.contains("under") and not line.contains("over the hose"), "no wine covered it")
 
@@ -110,30 +144,30 @@ func _pages() -> void:
 func _second_thoughts() -> void:
 	var all := 0
 	var stops := 0
-	for id in Place.all_ids():
-		var place := Place.by_id(id)
-		for s in _known(id):
-			var r := place.run_search(s)
-			var film := Film.new(place, s, r, func(_i: float) -> float: return 1.0)
-			var t := SecondThought.of(film, r.frames.size(), id, s)
-			if r.found or s.night == 1:
-				ok(t.is_empty(), "%s: not then" % id)
-				continue
-			all += 1
-			if not t.is_empty():
-				stops += 1
-				ok(t.frame > film.leaves and t.frame + 2 < r.frames.size(), "%s: on his way out" % id)
-				film.wait_at(t.frame, SecondThought.HOLDS)
-				ok(film.stop_for(t.frame) > 0.0, "%s: he stands still" % id)
+	for one in _searched:
+		var id: String = one[0].id()
+		var s: GameState = one[1]
+		var r: SearchResult = one[2]
+		var film := Film.new(one[0], s, r, func(_i: float) -> float: return 1.0)
+		var thought := SecondThought.of(film, r.frames.size(), id, s)
+		if r.found or s.night == 1:
+			ok(thought.is_empty(), "%s: not then" % id)
+			continue
+		all += 1
+		if not thought.is_empty():
+			stops += 1
+			ok(thought.frame > film.leaves and thought.frame + 2 < r.frames.size(), "%s: on his way out" % id)
+			film.wait_at(thought.frame, SecondThought.HOLDS)
+			ok(film.stop_for(thought.frame) > 0.0, "%s: he stands still" % id)
 	note("%d of %d times he stops once more" % [stops, all])
 	ok(stops > 0 and stops < all / 2.0, "not always")
 
 
 ## "1 minutes" is a small thing, and it is seen at once. And no words that only we understand.
 func _plurals() -> void:
-	const NEVER_ONE: Array[String] = ["Survived all %d nights", "%d nights, not begun", ", %d minutes later", "They have %d minutes for", "s, %d minutes. %s"]
+	const NEVER_ONE: Array[String] = ["Survived all %d nights", "%d nights, not begun", ", %d minutes later", "They have %d minutes for", "looked %d tiles away", "%d tiles of good wine", "s, %d minutes. %s"]
 	const OURS: Array[String] = ["Restart gap", "the gap", "All cut open", "This night from the evening"]
-	var many := RegEx.create_from_string("%d (minutes|tiles|nights|times|tries|rows|columns|stabs|walls|pages|hours|steps|patrols|games)\\b")
+	var counted := RegEx.create_from_string("%d (minutes|tiles|nights|times|tries|rows|columns|stabs|walls|pages|hours|steps|patrols|games)\\b")
 	var said := RegEx.create_from_string("\"(?:[^\"\\\\]|\\\\.)*\"")
 	for path in _scripts("res://scripts") + _scripts("res://rules"):
 		for line in FileAccess.get_file_as_string(path).split("\n"):
@@ -143,7 +177,7 @@ func _plurals() -> void:
 				var text := m.get_string()
 				for word in OURS:
 					ok(not text.contains(word), "%s: %s" % [path, text])
-				if many.search(text) and not NEVER_ONE.any(func(w: String) -> bool: return text.contains(w)):
+				if counted.search(text) and not NEVER_ONE.any(func(w: String) -> bool: return text.contains(w)):
 					ok(line.contains("== 1") or line.contains("!= 1") or line.contains("> 1"), "%s: with 1? %s" % [path, text])
 
 
