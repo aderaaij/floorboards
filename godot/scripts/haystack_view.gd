@@ -268,7 +268,7 @@ func job_hint(job: int) -> String:
 	var b := state as HaystackState
 	match job:
 		Place.Job.PULL:
-			return "Hay into your arms. They hold %d, and have %d now" % [HaystackPlace.ARMS, b.carried]
+			return "Hay into your arms. They hold %d, and have %d now.\n%s" % [HaystackPlace.ARMS, b.carried, HayCrawl.TIP]
 		Place.Job.STUFF:
 			return "Hay from your arms into a hole. It stays loose. You have %d" % b.carried
 		Place.Job.BOARD:

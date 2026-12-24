@@ -289,6 +289,8 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 	lines.append_array([["Right-drag", "turn the view, or with two fingers"] if depth == 1 else ["Right-drag", "turn the block, or with two fingers"], ["Scroll, pinch", "zoom"]])
 	if depth > 1:
 		lines.append(["Alt + scroll", "change layer"])
+	if HayCrawl.can(view.place, Place.Job.PULL):
+		lines.append(["Shift + pull", "crawl on, and stuff it shut behind you"])
 	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo"], ["Escape", "menu"]])
 	for line in lines:
 		var r := _stack(help, HBoxContainer.new(), 14)

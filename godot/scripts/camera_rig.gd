@@ -85,6 +85,21 @@ func snap() -> void:
 	_put()
 
 
+## Where in the window a point will be, once the camera is where it is going.
+func lands_at(p: Vector3) -> Vector2:
+	var b := Basis(Vector3.UP, to_yaw) * Basis(Vector3.RIGHT, -to_pitch)
+	var local := Transform3D(b, to_focus + b * Vector3(0, 0, to_distance)).affine_inverse() * p
+	var size := get_viewport().get_visible_rect().size
+	var half := tan(deg_to_rad(FOV_V / 2)) * maxf(0.1, -local.z)
+	return Vector2(0.5 + local.x / (half * _aspect()) / 2, 0.5 - local.y / half / 2) * size
+
+
+## Moves where it is going, so that the picture shifts by so much of the window's width.
+func aside(by: float) -> void:
+	var scale_ := 2.0 * to_distance * tan(deg_to_rad(FOV_V / 2)) / get_viewport().get_visible_rect().size.y
+	to_focus -= Basis(Vector3.UP, to_yaw).x * by * scale_
+
+
 func take_over() -> void:
 	guided = false
 	pace = 9.0
