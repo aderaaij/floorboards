@@ -65,10 +65,19 @@ static func hoses(s: BarrelState) -> ArrayMesh:
 	return kit.mesh()
 
 
+## How far the end of a hose hangs below the middle of its tile. The rules only ask whether there is wine in the tile, so an end
+## in a little wine hangs down into it, and never stands out above the surface.
+static func droop(s: BarrelState, i: int) -> float:
+	return clampf(0.5 - (s.wine[i] - 0.22), 0.0, 0.7) if end_of(s, i) == End.WINE else 0.0
+
+
 static func _hose(kit: MeshKit, s: BarrelState, line: PackedInt32Array) -> void:
 	var points := PackedVector3Array()
 	for i in line:
 		points.append(MeshKit.at(s.pos(i)) * Vector3(1, 1, 0) + Vector3(0, 0, Z))
+	points[0].y -= droop(s, line[0])
+	if line.size() > 1:
+		points[-1].y -= droop(s, line[-1])
 	if points.size() == 1: # a coil that goes nowhere yet
 		points = [points[0] + Vector3(-0.3, 0, 0), points[0] + Vector3(0.3, 0, 0)]
 	# round the corners

@@ -989,7 +989,7 @@ func _point(dt: float) -> void:
 		_tip_time += dt
 		var name_ := view.job_name(job, p, hud.job_name(job))
 		var there := Foretell.there(place, state, p) if not c.ok else ""
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else str(c.reason) + ("\n" + there if there else ""), c.ok, view.tile_rect(p))
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else view.refusal(job, p, str(c.reason)) + ("\n" + there if there else ""), c.ok, view.tile_rect(p))
 	# the clock, and where the hovered job would put him
 	if _at_once >= 0:
 		c = place.check(state, _at_once, Vector3i.ZERO)

@@ -19,6 +19,9 @@ var _standing := -1 ## How many bushes are shown.
 var _stumps: Array[MeshInstance3D] = []
 var _pointers: Node3D
 var _signs: MouthSigns
+var _preview: WellPreview
+var _pointed := {}
+var _shown_layer := 0
 
 
 func _init() -> void:
@@ -41,6 +44,8 @@ func _ready() -> void:
 	add_child(_pointers)
 	_signs = MouthSigns.new()
 	add_child(_signs)
+	_preview = WellPreview.new()
+	add_child(_preview)
 
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
@@ -64,11 +69,18 @@ func set_clock(way: float, ghost: float, on_road: bool) -> void:
 
 
 func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> void:
+	var other := s != state
 	super(s, layer, open_view, building)
 	_front = s.well.y if open_view else layer
+	_shown_layer = layer
 	scenery.bush_layer = layer if building and not open_view else -1
 	world.show_state(s, layer, open_view, building)
 	_signs.show_state(s, layer, building and not open_view)
+	_preview.set_layer(layer)
+	if other and not _pointed.is_empty(): # undone, with the mouse still on the list
+		var check := _pointed
+		_pointed = {}
+		show_check(check)
 	if not result:
 		_show_bushes(s.bushes)
 
@@ -153,21 +165,25 @@ func air_words(s: GameState, info: Dictionary) -> String:
 	return "minutes of air\nand he stays %d" % (info.stay + longer)
 
 
-## The yard: every pipe that comes up in the grass, whatever still grows over it. The bushes, when they are to be cut.
+## The light, the smoke and the pipes of one check, on the hideout as he will find it, also for a patrol that comes later. The
+## bushes, when they are to be cut, or when no pipe comes up between them.
 func show_check(check: Dictionary) -> void:
+	if check == _pointed:
+		return
+	_pointed = check
+	var s := state
+	while s and not check.is_empty() and not (place.night_info(s.night, s.visit).checks as Array).has(check):
+		s = Sim.yard_after(s)
+	_preview.show_check(s if s else state, check if s else {}, _shown_layer)
 	for c in _pointers.get_children():
 		_pointers.remove_child(c)
 		c.queue_free()
 	var spots: Array[Vector2i] = []
-	match "yard" if check.get("yard", false) and state.grid.has(Sim.Tile.PIPE) else str(check.get("kind", "")):
+	match str(check.get("kind", "")):
 		"cut":
 			spots = state.bushes
 		"yard":
-			for z in state.depth:
-				for x in Sim.W:
-					if state.tile(Vector3i(x, Sim.SURFACE, z)) == Sim.Tile.PIPE:
-						spots.append(Vector2i(x, z))
-			if spots.is_empty():
+			if WellPlace.mouths(state).is_empty():
 				spots = Yard.BUSHES
 	for p in spots:
 		var m := MeshInstance3D.new()
@@ -192,6 +208,12 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 		scenery.life.noise()
 	_hands_on(job, at)
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
+
+
+## The face says it too, while a check that finds them is pointed at.
+func idle(dt: float) -> void:
+	dreads = mood_of(str(_pointed.kind)) if _preview.found else ""
+	super(dt)
 
 
 # --- The morning -------------------------------------------------------------------------------------------------
@@ -233,6 +255,7 @@ func dawn(dt: float) -> bool:
 
 func start_search(r: SearchResult) -> void:
 	super(r)
+	show_check({})
 	_night_again() # it was growing light, before they asked to see it once more
 	world.start_search()
 	_show_bushes(state.bushes)

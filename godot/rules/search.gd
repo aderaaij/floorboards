@@ -61,7 +61,7 @@ func run() -> SearchResult:
 
 # 1. Across the yard. A bare pipe mouth ends it at once.
 func _cross_yard() -> bool:
-	var bare := _bare_mouth()
+	var bare := bare_mouth(_s)
 	var target := bare if bare.x >= 0 else _shaft(RIM_Y)
 	_check = _checks.find("yard")
 	if _check >= 0 and bare.x < 0:
@@ -105,14 +105,14 @@ func _sweep_yard() -> bool:
 
 
 ## The first uncovered pipe mouth he comes to, or x = -1. He walks in from the left, along the row of the well.
-func _bare_mouth() -> Vector3i:
+static func bare_mouth(s: GameState) -> Vector3i:
 	for x in Sim.W:
 		var best := Vector3i(-1, 0, 0)
-		for z in _s.depth:
+		for z in s.depth:
 			var p := Vector3i(x, Sim.SURFACE, z)
-			if _s.tile(p) != Sim.Tile.PIPE or _s.bushes.has(Vector2i(x, z)):
+			if s.tile(p) != Sim.Tile.PIPE or s.bushes.has(Vector2i(x, z)):
 				continue
-			if best.x < 0 or absi(z - _s.well.y) < absi(best.z - _s.well.y):
+			if best.x < 0 or absi(z - s.well.y) < absi(best.z - s.well.y):
 				best = p
 		if best.x >= 0:
 			return best
@@ -164,12 +164,24 @@ func _climb_down() -> bool:
 
 
 # 4. The pot.
+
+## What this patrol burns at the bottom of the well, just lit.
+static func pots_of(s: GameState) -> SmokeField:
+	var bottom := Senses.shaft_bottom(s.grid, s.well)
+	return SmokeField.new(s, Vector3i(s.well.x, bottom, s.well.y), Sim.patrol(s.night, s.visit).get("pots", 1))
+
+
+## How long it burns, as steps of the field. A suspicious heap makes it longer.
+static func burn_steps(s: GameState) -> int:
+	return roundi((int(Sim.patrol(s.night, s.visit).smoke) + maxi(0, s.spoil - Sim.NORMAL_HEAP)) / SmokeField.STEP)
+
+
 func _smoke_out() -> bool:
 	_check = _checks.find("smoke")
 	var bottom := Senses.shaft_bottom(_s.grid, _s.well)
-	var smoke := SmokeField.new(_s, _shaft(bottom), _pots)
+	var smoke := pots_of(_s)
 	_field = smoke
-	var steps := roundi((_smoke_minutes + _extra) / SmokeField.STEP)
+	var steps := burn_steps(_s)
 	var done := 0
 	var up_frames := mini(20, (bottom - Sim.SURFACE + 1) * 2)
 	_caption = "He lights something. It is not a cigarette." if _pots == 1 else "They light something. All four of them."
