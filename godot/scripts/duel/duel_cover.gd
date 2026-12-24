@@ -46,6 +46,7 @@ var _said := 0
 var _in := 0.0
 var _drawn := 0.0 ## Since the figures were drawn.
 var _light: Layer ## The lantern on the ground.
+var _glow: Layer ## And in the air.
 var _figures: Layer
 var _near: Layer ## Whose turn it is.
 var _count: Layer
@@ -59,6 +60,7 @@ func _init() -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_light = _layer(_draw_light)
+	_glow = _layer(_draw_glow)
 	_figures = _layer(_draw_figures)
 	_near = _layer(_draw_near)
 	_count = _layer(_draw_count)
@@ -108,12 +110,13 @@ func _label(kind: String, size_: int) -> Label:
 
 
 ## Hides everything. who is 0 or 1, or -1 when both may look.
-func open_guard(people: Array[DuelWho], who: int, first: bool, deed_: String, text_: String) -> void:
+## holds: this player has the computer already.
+func open_guard(people: Array[DuelWho], who: int, first: bool, deed_: String, text_: String, holds := false) -> void:
 	_people = people
 	_who = who
 	_guard = true
 	if who >= 0:
-		kicker.text = "The first turn is for" if first else "Now give the computer to"
+		kicker.text = "The first turn is for" if first else "Keep the computer," if holds else "Now give the computer to"
 		title.text = people[who].title
 		go.text = "I am %s" % people[who].title
 		aside.text = "%s,\nno peeking" % people[1 - who].title
@@ -204,7 +207,7 @@ func _lay_out() -> void:
 	_box.offset_right = left + wide
 	_box.offset_top = 0.0
 	_box.offset_bottom = 0.0
-	for l: Layer in [_light, _figures, _near, _count]:
+	for l: Layer in [_light, _glow, _figures, _near, _count]:
 		l.queue_redraw()
 	queue_redraw()
 	_place()
@@ -249,7 +252,11 @@ func _place() -> void:
 	_near.visible = alone
 	_count.visible = alone and _left >= 0.0
 	_light.visible = _guard
+	_glow.visible = _guard or _pose == "lantern"
 	if not alone:
+		_glow.position = Vector2(size.x * 0.735, ground - size.y * 0.128 * 0.38) if _guard else Vector2(size.x * 0.78, ground) + DuelFaces.FLAME * size.y * 0.085
+		_glow.modulate.a = 1.0
+		_glow.scale = Vector2.ONE * (1.0 if _guard else 0.6)
 		_light.position = Vector2(size.x * 0.72, ground)
 		_light.scale = Vector2.ONE * 0.62
 		_light.modulate.a = 1.0
@@ -261,6 +268,9 @@ func _place() -> void:
 	_light.position = Vector2(x, ground)
 	_light.scale = Vector2.ONE * (0.5 + 0.55 * count)
 	_light.modulate.a = come
+	_glow.position = _near.position + DuelFaces.FLAME * size.y * 0.128
+	_glow.scale = Vector2.ONE
+	_glow.modulate.a = come
 
 
 ## The number that stands there now: 3, 2, 1, or 0 when it does not count.
@@ -308,16 +318,16 @@ func _draw_count(on: Layer) -> void:
 	on.draw_string(GameTheme.SIGN, Vector2(0, size.y * 0.88), "%s, eyes shut" % _people[1 - _who].title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, GameTheme.MOON)
 
 
-## The light of the lantern on the ground, as large as the window is high.
+## The light of the lantern on the ground, and in the air behind both of them.
 func _draw_light(on: Layer) -> void:
 	var r := size.y
 	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.24))
-	for i in 12:
-		on.draw_circle(Vector2.ZERO, r * (1.0 - i * 0.075), Color(GameTheme.LANTERN, 0.017))
-	on.draw_set_transform(Vector2(0, -r * 0.35), 0.0, Vector2.ONE)
-	for i in 14:
-		on.draw_circle(Vector2.ZERO, r * (1.0 - i * 0.068), Color(GameTheme.LANTERN, 0.0085))
+	DuelFaces.glow(on, Vector2.ZERO, r, 0.5)
 	on.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_glow(on: Layer) -> void:
+	DuelFaces.glow(on, Vector2.ZERO, size.y * 0.62, 0.85)
 
 
 ## Dark where the words stand, and the yard shows on the other side.

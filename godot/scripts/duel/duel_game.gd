@@ -76,6 +76,9 @@ var _lesson := "" ## The method whose reach is shown while building.
 var _lesson_for := 0.0
 var _lesson_at := -1
 var _lesson_book: SearchBook
+var _weak: DuelWeak ## The holes in the hideout that is being built.
+var _weak_shown := false
+var _warned := ""
 var _sitting := 0.0 ## Seconds of waiting in the own hideout.
 var _sat := 0
 
@@ -196,6 +199,9 @@ func _wipe() -> void:
 	_beats.clear()
 	_lesson = ""
 	_lesson_book = null
+	_weak = null
+	_warned = ""
+	hud.cards.show_weak({})
 	_sitting = 0.0
 	_end_stroke()
 	_drag = 0
@@ -318,6 +324,11 @@ func _first() -> int:
 	return (seats[0].round_ - 1) % 2
 
 
+## Which of people is at the screen.
+func _me_index() -> int:
+	return maxi(0, seats.find(me)) if local else 0
+
+
 ## The card between two players. First everything goes, then the card says who is next.
 func _guard() -> void:
 	_wipe()
@@ -332,7 +343,7 @@ func _guard() -> void:
 		hud.open_guard(people, who, _turn == 0, "You hide", "%s for the whole yard. Hide in the barrel or in the haystack, and leave something in the other one to keep %s busy." % [DuelWords.minutes(Duel.BUILD_MINUTES), they])
 	elif _turn < 4:
 		_go = _begin_search
-		hud.open_guard(people, who, false, "You search", "%s is somewhere in the yard. You have %s, and you see it only from outside." % [they, DuelWords.minutes(Duel.SEARCH_MINUTES)])
+		hud.open_guard(people, who, false, "You search", "%s is somewhere in the yard. You have %s, and you see it only from outside." % [they, DuelWords.minutes(Duel.SEARCH_MINUTES)], _turn == 2) # whoever hid last searches first
 	else:
 		_go = _begin_reveal
 		hud.open_guard(people, -1, false, "", "Sit down together. Everything is cut open now, and you see what the other one did.")
@@ -509,9 +520,7 @@ func _ask_leave() -> void:
 	hud.pause.visible = false
 	hud.ask("Leave the match?", "It ends here for both of you." if phase != "result" else "There will be no other match.", "Leave", "Go on", func(yes: bool) -> void:
 		if yes:
-			_leave()
-		elif hud.cover.visible:
-			hud.cover.go.grab_focus(true))
+			_leave())
 
 
 func _leave() -> void:
@@ -575,6 +584,7 @@ func _enter_yard() -> void:
 func _show(at_once: bool = false) -> void:
 	view.show_state(yard.place(), 0, false, true)
 	view.hider.visible = true
+	DuelHat.dress(view.hider, _me_index())
 	view.seat_player(yard.place(), at_once)
 
 
@@ -582,6 +592,7 @@ func _change(next: YardState) -> void:
 	var elsewhere := next.here != yard.here
 	yard = next
 	_teach("")
+	_look_for_weak()
 	_hover = null if elsewhere else _hover
 	if elsewhere:
 		_done = null
@@ -589,6 +600,23 @@ func _change(next: YardState) -> void:
 	else:
 		_show()
 	refresh()
+
+
+## What would find the hider at once is looked for again after every job. It stays in the panel on this screen.
+func _look_for_weak() -> void:
+	_weak = DuelWeak.new(yard)
+	_weak_shown = false
+
+
+func _run_weak() -> void:
+	if _weak == null or _weak_shown or not _weak.step(2500):
+		return
+	_weak_shown = true
+	hud.cards.show_weak(_weak.found)
+	var says := _weak.warning()
+	if says and _warned == "" and not hud.covered():
+		hud.say(says)
+	_warned = says
 
 
 func choose(j: int) -> void:
@@ -636,6 +664,11 @@ func _ask_ready() -> void:
 	var text := "You hide in %s, and nothing can be changed after this." % DuelWords.THE[yard.here]
 	if not h.ok:
 		text = "You can be seen from outside here. They will find you at once."
+	else:
+		if _weak == null:
+			_look_for_weak()
+		_weak.step(1 << 40)
+		text += "\n\n" + _weak.summary(yard.here)
 	hud.ask("Stay here?", text, "Stay here", "Not yet", func(yes: bool) -> void:
 		if yes and phase == "build":
 			_be_ready())
@@ -725,6 +758,7 @@ func _show_own(id: String) -> void:
 	view.set_clock(_approach if phase == "built" else 1.0, -1.0, phase == "built") # the soldiers are on their way, or here
 	view.show_state(s, 0, false, true)
 	view.hider.visible = id == yard.here
+	DuelHat.dress(view.hider, _me_index())
 	view.seat_player(s, true)
 
 
@@ -777,6 +811,8 @@ func _run_lesson(dt: float) -> void:
 	_lesson_at = n
 	var p := Duel.place(yard.here)
 	var aims := p.aims(_lesson).filter(func(at: Variant) -> bool: return p.aim_problem(_lesson_book.outsides[yard.here], _lesson, at) == "")
+	if _weak and _weak.found.has(_lesson): # these first
+		aims = _weak.found[_lesson]
 	if aims.is_empty():
 		return
 	_marks.show_reach(_lesson, _lesson_book.outsides[yard.here], aims[(n * maxi(1, int(aims.size() * 0.38)) + 2) % aims.size()])
@@ -794,6 +830,7 @@ func _look_from_outside(id: String) -> void:
 		out.queue_free()
 	out = OutsideView.make(id)
 	out.room = hud.free_room()
+	out.who = 1 - _me_index()
 	add_child(out)
 	out.open(id, rig, audio)
 	out.breath.connect(_hold_breath)
@@ -1117,6 +1154,7 @@ func _draw_yard(s: DuelStory, k: int, id: String) -> void:
 		view.set_clock(1.0, -1.0, false)
 	view.show_state(state, 0, false, true)
 	view.hider.visible = s.yards[k].here == id
+	DuelHat.dress(view.hider, s.owner.index)
 	view.seat_player(state, true)
 
 
@@ -1665,11 +1703,8 @@ func set_paused(on: bool) -> void:
 	hud.open_pause(on)
 	_end_stroke()
 	_drag = 0
-	if not on:
-		if hud.cover.visible:
-			hud.cover.go.grab_focus(true)
-		else:
-			hud.release_focus_now()
+	if not on and not hud.cover.visible:
+		hud.release_focus_now()
 
 
 func quit() -> void:
@@ -1696,10 +1731,6 @@ func _notification(what: int) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
-	var menu: bool = hud.pause.visible or hud.question.visible
-	hud.cover.held = menu
-	for c: Control in [hud.cover, hud.panel, hud.signs, hud.banner]: # Tab stays on the boards
-		c.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if menu else Control.FOCUS_BEHAVIOR_INHERITED
 	if not local:
 		_tell() # the connection changes by itself
 		_run_lobby(dt)
@@ -1716,6 +1747,7 @@ func _process(dt: float) -> void:
 			view.idle(dt)
 			_point_build()
 			_run_lesson(dt)
+			_run_weak()
 		"built", "home":
 			view.idle(dt)
 			_sit(dt)

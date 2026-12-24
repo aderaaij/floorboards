@@ -424,7 +424,7 @@ func say_banner(text: String, leave: bool = true) -> void:
 
 
 ## A card that hides everything behind it, for when the computer changes hands. who is -1 when both may look.
-func open_guard(people: Array[DuelWho], who: int, first: bool, deed: String, text: String) -> void:
+func open_guard(people: Array[DuelWho], who: int, first: bool, deed: String, text: String, holds := false) -> void:
 	hush()
 	note.modulate.a = 0.0
 	show_tip("", true, Rect2())
@@ -432,7 +432,7 @@ func open_guard(people: Array[DuelWho], who: int, first: bool, deed: String, tex
 	say_banner("")
 	stage.clear()
 	question.visible = false
-	cover.open_guard(people, who, first, deed, text)
+	cover.open_guard(people, who, first, deed, text, holds)
 
 
 func open_news(people: Array[DuelWho], kicker: String, title: String, text: String, go: String, faces: Array[int], pose: String = "hide") -> void:
@@ -471,6 +471,28 @@ func _make_pause() -> void:
 	help = _stack(row, VBoxContainer.new(), 7) as VBoxContainer
 	help.alignment = BoxContainer.ALIGNMENT_CENTER
 	_list_keys()
+	for sheet: Control in [pause, question]:
+		sheet.visibility_changed.connect(_fence)
+
+
+## While boards are up, Tab stays on them, and nobody counts down behind them.
+func _fence() -> void:
+	var up := pause.visible or question.visible or (settings != null and settings.visible)
+	for c: Control in [cover, panel, signs, banner]:
+		if c:
+			c.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED if up else FOCUS_BEHAVIOR_INHERITED
+	if cover:
+		cover.held = up
+		if not up and cover.is_visible_in_tree():
+			cover.go.grab_focus(true)
+
+
+func open_settings() -> void:
+	var first := settings == null
+	super()
+	if first:
+		settings.visibility_changed.connect(_fence)
+		_fence()
 
 
 func _boards(sheet: Control, box: BoxContainer, gap: int) -> BoxContainer:

@@ -184,6 +184,7 @@ func _show_seen() -> void:
 	hider = HiderFigure.new()
 	add_child(hider)
 	hider.grow(_figure())
+	DuelHat.dress(hider, who)
 	hider.place_at(Vector3(4.5, BarrelBody.TOP - 0.9, -1.5), true)
 
 

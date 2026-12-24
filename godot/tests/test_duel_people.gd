@@ -17,6 +17,7 @@ func run() -> bool:
 	_wrong_types()
 	_stories()
 	_awards()
+	_weak()
 	_stand_up()
 	return true
 
@@ -412,3 +413,35 @@ func _awards() -> void:
 						if a.id == "bait":
 							ok((ya if a.who.me else yb).jobs.size() > 0, "bait needs work")
 	ok(DuelAwards.give([] as Array[DuelStory]).is_empty(), "nothing for nothing")
+
+
+## The hider hears about every single check that would do, and about no other.
+func _weak() -> void:
+	var y := Duel.walk(Duel.new_yard(), "haystack")
+	for j: Array in [[Place.Job.PULL, 1, 8], [Place.Job.PULL, 2, 8], [Place.Job.STUFF, 1, 8], [Place.Job.PULL, 3, 8], [Place.Job.STUFF, 2, 8], [Place.Job.PULL, 4, 8],
+			[Place.Job.STUFF, 3, 8], [Place.Job.PULL, 5, 8], [Place.Job.STUFF, 4, 8], [Place.Job.PULL, 6, 8], [Place.Job.MOVE, 6, 8]]:
+		y = Duel.apply(y, j[0], Vector3i(j[1], j[2], 0))
+	var w := DuelWeak.new(y)
+	w.step(1 << 40)
+	ok(w.found.has("stab") and w.found.stab.has([0, 8]) and w.warning().contains("Loose hay"), "a fork runs through the hider's own loose trail: %s" % w.found)
+	ok(w.summary("haystack").contains("Stab from the left, row 8, 2 min"), "and it is said: %s" % w.summary("haystack"))
+	var some := preload("res://tests/duel_yards.gd").new()
+	some.rng.seed = 3
+	var holes := {}
+	for i in 60:
+		var yard: YardState = some.any_hideout()
+		w = DuelWeak.new(yard)
+		while not w.step(300):
+			pass
+		for m in w.found:
+			holes[m] = holes.get(m, 0) + 1
+		var s := Duel.act(Duel.begin_search(yard), {"method": "walk", "place": yard.here, "at": null}).state as SearchState
+		for m in Duel.methods(yard.here):
+			for at: Variant in Duel.aims(s.book, yard.here, m.method):
+				if Duel.act(s, {"method": m.method, "place": yard.here, "at": at}).reply.found != w.found.get(m.method, []).has(at):
+					ok(false, "the hider is told about %s at %s" % [m.method, at])
+		ok(true, "")
+		w = DuelWeak.new(some.any_yard(4))
+	notes.append("60 hideouts, found in one go by: %s" % holes)
+	w = DuelWeak.new(Duel.new_yard())
+	ok(w.ready and w.found.is_empty() and w.warning() == "", "nothing to add when anybody can see you")

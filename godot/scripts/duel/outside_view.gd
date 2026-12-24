@@ -28,6 +28,7 @@ var _dust: Dust
 var _asked := [] ## The hovered method and aim that are drawn now.
 var _answers: Array[MeshInstance3D] = []
 var hider: HiderFigure ## Only once the player has been found.
+var who := 0 ## Which of the two that is, for their clothes.
 var _beam: SpotLight3D
 var _mood := "seen"
 var _turn := 0 ## Counts the films.
@@ -300,6 +301,8 @@ func _reveal(face: Vector3, mood := "seen") -> void:
 		add_child(hider)
 		hider.grow(_figure())
 		hider.belong(id)
+		DuelHat.dress(hider, who)
+	if _beam == null:
 		_beam = SpotLight3D.new()
 		_beam.light_color = Color("ffb765")
 		_beam.spot_angle = 24.0

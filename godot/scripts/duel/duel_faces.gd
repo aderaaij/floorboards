@@ -111,12 +111,33 @@ static func _arm(on: CanvasItem, line: PackedVector2Array, colour: Color, edge: 
 	_disc(on, line[1], 0.18, colour)
 
 
+## The light around a lantern, without an edge. It belongs behind whoever is there: draw it before the figures. at: the flame,
+## in pixels, and r how far it reaches.
+static func glow(on: CanvasItem, at: Vector2, r: float, strong := 1.0) -> void:
+	if _soft == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.55, 0.8, 1.0])
+		var c := GameTheme.LANTERN
+		g.colors = PackedColorArray([Color(c, 0.62), Color(c, 0.4), Color(c, 0.2), Color(c, 0.07), Color(c, 0.015), Color(c, 0.0)])
+		_soft = GradientTexture2D.new()
+		_soft.gradient = g
+		_soft.width = 512
+		_soft.height = 512
+		_soft.fill = GradientTexture2D.FILL_RADIAL
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+	on.draw_texture_rect(_soft, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), false, Color(1, 1, 1, strong))
+
+
+## Where the flame is in the hand of somebody with the pose "lantern".
+const FLAME := Vector2(1.65, -1.2)
+static var _soft: GradientTexture2D
+
+
 ## Hangs from "at", in the units of the figure.
 static func lantern(on: CanvasItem, at: Vector2, t: float) -> void:
 	var flame := 1.0 + 0.06 * sin(t * 11.0) + 0.04 * sin(t * 17.3)
 	var mid := at + Vector2(0, 0.62)
-	for i in 9:
-		_disc(on, mid, (2.7 - i * 0.27) * flame, Color(GameTheme.LANTERN, 0.028 + i * 0.008))
 	_arc(on, at + Vector2(0, 0.2), 0.2, PI, TAU, 10, Color("4a5663"), 0.06)
 	_poly(on, [at + Vector2(-0.3, 0.34), at + Vector2(0, 0.14), at + Vector2(0.3, 0.34)], Color("4a5663"))
 	_rect(on, Rect2(at + Vector2(-0.24, 0.34), Vector2(0.48, 0.56)), Color("ffd28a"))

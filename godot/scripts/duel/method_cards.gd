@@ -14,6 +14,7 @@ var fold := false:
 			fold = v
 			_fill()
 var place := ""
+var _weak: Dictionary[String, Array] = {}
 var _head: Button
 var _rows: BoxContainer
 var _foot: Label
@@ -23,6 +24,7 @@ class Row extends Control:
 	var method := {}
 	var small := false
 	var over := false
+	var weak := "" ## Where this one would find the hider.
 
 	func _init(m: Dictionary, small_: bool) -> void:
 		method = m
@@ -44,11 +46,13 @@ class Row extends Control:
 		draw_style_box(b, Rect2(Vector2(0, 1), size - Vector2(0, 2)))
 		if small:
 			MethodIcon.draw(self, method.method, Vector2(size.x / 2 - 18, 2), 1.0)
+			if weak:
+				draw_circle(Vector2(size.x - 8, 9), 4.0, GameTheme.LANTERN, true, -1, true)
 			draw_string(GameTheme.SIGN, Vector2(0, 50), str(int(method.price)), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, GameTheme.MOON if over else GameTheme.MOON_DIM)
 			return
 		MethodIcon.draw(self, method.method, Vector2(6, 5), 1.0)
 		draw_string(GameTheme.SIGN, Vector2(52, 20), method.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GameTheme.MOON)
-		draw_string(GameTheme.TEXT, Vector2(52, 37), DuelWords.SHORT[method.method], HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 13, GameTheme.MOON if over else GameTheme.MOON_DIM)
+		draw_string(GameTheme.TEXT, Vector2(52, 37), weak if weak else DuelWords.SHORT[method.method], HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 13, GameTheme.LANTERN if weak else GameTheme.MOON if over else GameTheme.MOON_DIM)
 		draw_string(GameTheme.SIGN, Vector2(size.x - 70, 20), "%d min" % method.price, HORIZONTAL_ALIGNMENT_RIGHT, 62, 15, GameTheme.MOON_DIM)
 
 
@@ -75,7 +79,21 @@ func _init() -> void:
 func show_place(id: String) -> void:
 	if id != place:
 		place = id
+		_weak = {}
 		_fill()
+
+
+## Method to the aims that would find the hider now, see DuelWeak.
+func show_weak(found: Dictionary[String, Array]) -> void:
+	_weak = found
+	for r: Row in _rows.get_children():
+		var aims: Array = found.get(r.method.method, [])
+		var at := "" if aims.is_empty() else DuelWords.where(r.method.method, aims[0])
+		r.weak = "" if aims.is_empty() else "Finds you" + (" " + at if at else "") + (" (+%d)" % (aims.size() - 1) if aims.size() > 1 else "")
+		r.accessibility_name = "%s, %d minutes. %s" % [r.method.name, r.method.price, r.weak if r.weak else DuelWords.SHORT[r.method.method]]
+		if fold:
+			r.tooltip_text = "%s, %d min. %s" % [r.method.name, r.method.price, r.weak if r.weak else DuelWords.SHORT[r.method.method]]
+		r.queue_redraw()
 
 
 func _fill() -> void:
@@ -95,6 +113,7 @@ func _fill() -> void:
 			r.point(false)
 			pointed.emit(""))
 		_rows.add_child(r)
+	show_weak(_weak)
 	_foot.text = "They have %d minutes for both places. Point at one to see its reach." % int(Duel.SEARCH_MINUTES)
 	_foot.visible = not fold
 	_head.accessibility_name = "What they bring"
