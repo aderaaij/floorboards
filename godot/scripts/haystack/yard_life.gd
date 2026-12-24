@@ -5,9 +5,9 @@ extends Node3D
 
 const COAT := Color("3c4757")
 const STRAW := Color("b9ab7c")
-const SCARECROW := Vector2(17.5, -9.6) ## Clear of the track, and of the list at the left in every close-up.
+const SCARECROW := Vector2(20.2, -9.4) ## Clear of the track, and of the list at the left in every close-up.
 const WASHING := Vector2(-22.5, -12.5)
-const BARROW := Vector2(20.0, -8.9)
+const BARROW := Vector2(17.5, -8.9)
 
 var wind := 0.6
 var _time := 0.0

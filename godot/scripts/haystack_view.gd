@@ -129,7 +129,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	audio.night("yard")
 	var s := place.new_game() as HaystackState
 	stack.build(s.width, s.height, s.grid)
-	traces.build(s.width, s.height)
+	traces.build(s.width, s.height, stack.material.get_shader_parameter("tiles"))
 	_lit_a = _volume(s)
 	_lit_b = _volume(s)
 	for m in _lit_on:
