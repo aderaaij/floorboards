@@ -12,12 +12,12 @@ const HELPS: Dictionary[String, String] = {
 	"seen": "He only sees along straight lines through open space. A bend or something solid ends one.",
 	"smoke": "Smoke has to be shut out, or be made to sink a long way.",
 	"air": "A bigger room holds more air. A way in for fresh air is better still.",
-	"pipe": "Something has to cover that, or it has to go.",
+	"pipe": "The end of a pipe or a hose has to be covered, or it has to go.",
 	"rod": "The rod only goes where his list says, and only so deep.",
 	"wall": "What is made of wood has to be out of reach of the rod, and under the wine when he looks.",
 	"tap": "The tap needs wine that can still flow to it.",
 	"level": "Walls push the wine up, bailing takes it down.",
-	"fork": "He goes for the worst looking spot first. Look worse somewhere else, or be deeper than the fork.",
+	"fork": "Be deeper than the fork, or give him something worse to look at. He goes for that first.",
 	"thunk": "A board has to lie where he does not stab.",
 	"scent": "Scent fades in packed hay and stops at a board.",
 	"cart": "Be further in than the cart goes, and leave no wood there.",
@@ -115,29 +115,30 @@ func cancel() -> void:
 
 # --- Words -------------------------------------------------------------------------------------------------------
 
-## The first step: what would give the player away now.
-static func notices(r: SearchResult) -> String:
+## The first step: what kind of thing helps against what would happen now. How it ended the player has just seen, so that is
+## only said when there is nothing better.
+static func idea(r: SearchResult) -> String:
 	if not r.found:
 		return "I went through his whole list. As it is now, he does not find you."
-	return "If he came now, it would end with this: %s." % r.title
+	return HELPS.get(r.kind, "If he came now, it would end with this: %s." % r.title)
 
 
-## The second: what kind of thing helps, and which jobs a way that works is made of.
-static func helps(r: SearchResult, plan: Dictionary, place: Place) -> String:
-	var out: String = HELPS.get(r.kind, "")
+## The second: which jobs a way that works is made of.
+static func way(plan: Dictionary, place: Place) -> String:
+	var out := ""
 	if not plan.is_empty():
 		var names: Array[String] = []
 		for b in place.jobs():
 			if b.job != Place.Job.MOVE and plan.jobs.any(func(j: Array) -> bool: return j[0] == b.job):
-				names.append((b.name as String).to_lower())
+				names.append(b.name)
 		if names.size() > 0:
 			var list := names[0]
 			for i in range(1, names.size()):
 				list += (" and " if i == names.size() - 1 else ", ") + names[i]
-			out += " There is a way that takes: %s." % list
+			out = "There is a way from here. I would use %s." % list
 		else:
-			out += " There is a way, and you only have to move."
-	return out.strip_edges()
+			out = "There is a way from here, and you only have to move."
+	return out
 
 
 ## When there is no plan from here.

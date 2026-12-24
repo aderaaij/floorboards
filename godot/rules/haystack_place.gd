@@ -24,16 +24,16 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "A fork", "patrols": [
 		{"minutes": 20, "briefing": "One soldier with a hayfork. He stabs where the hay looks disturbed, so mind what you leave behind.",
 			"checks": [
-				{"kind": "look", "text": "Walks round the stack with a lantern", "minutes": 4},
-				{"kind": "stab", "text": "Stabs 3 times, from left and right, 4 deep", "count": 3, "sides": ["left", "right"], "reach": 4,
+				{"kind": "look", "text": "Walks round with a lantern. No holes, no bare boards", "minutes": 4},
+				{"kind": "stab", "text": "Stabs 3 times, from left and right, 4 packed tiles deep. Boards go thunk", "count": 3, "sides": ["left", "right"], "reach": 4,
 					"spots": [["left", 8], ["right", 8], ["left", 6]], "minutes": 6},
 			]},
 	]},
-	{"title": "He has read the hay", "patrols": [
-		{"minutes": 26, "briefing": "He has a longer fork now, and a ladder. Eight stabs, from both sides and from above.",
+	{"title": "A longer fork", "patrols": [
+		{"minutes": 26, "briefing": "He has a longer fork now, and a ladder. Eight stabs. First where the hay looks wrong, then into the sides, and what he has left from above.",
 			"checks": [
-				{"kind": "look", "text": "Walks round the stack with a lantern", "minutes": 4},
-				{"kind": "stab", "text": "Stabs 8 times, from the sides and from above, 6 deep", "count": 8, "sides": ["left", "right", "above"],
+				{"kind": "look", "text": "Walks round with a lantern. No holes, no bare boards", "minutes": 4},
+				{"kind": "stab", "text": "Stabs 8 times, from the sides or above, 6 packed tiles deep. Boards go thunk", "count": 8, "sides": ["left", "right", "above"],
 					"reach": 6, "spots": [["left", 6], ["right", 6], ["left", 5], ["right", 5], ["left", 7], ["right", 7],
 						["above", 8], ["above", 7]], "minutes": 12},
 			]},
@@ -41,9 +41,9 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "The dog", "patrols": [
 		{"minutes": 32, "briefing": "The dog goes first, and he stabs where it pulls. Your scent runs through hollows and loose hay. A board stops it.",
 			"checks": [
-				{"kind": "dog", "text": "Leads a dog along the foot of the stack", "strength": 13.0, "minutes": 6},
-				{"kind": "look", "text": "Walks round the stack with a lantern", "minutes": 4},
-				{"kind": "stab", "text": "Stabs 9 times, from the side the dog likes and from above, 7 deep", "count": 9, "sides": ["dog", "above"], "reach": 7,
+				{"kind": "dog", "text": "Leads a dog along the foot. It smells you through loose hay", "strength": 13.0, "minutes": 6},
+				{"kind": "look", "text": "Walks round with a lantern. No holes, no bare boards", "minutes": 4},
+				{"kind": "stab", "text": "Stabs 9 times, from the side the dog likes or above, 7 packed tiles deep. Boards go thunk", "count": 9, "sides": ["dog", "above"], "reach": 7,
 					"spots": [["left", 6], ["right", 6], ["above", 8], ["above", 7], ["above", 9],
 						["left", 5], ["right", 5], ["left", 7], ["right", 7]], "minutes": 12},
 			]},
@@ -51,16 +51,16 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "They need the hay", "patrols": [
 		{"minutes": 32, "briefing": "Two patrols tonight. The first needs hay for the horses, and takes the left side of the stack. The second comes 14 minutes later, with the dog.",
 			"checks": [
-				{"kind": "cart", "text": "Forks the 5 columns on the left onto a cart", "side": "left", "columns": 5, "minutes": 20},
-				{"kind": "look", "text": "Walks round the stack with a lantern", "minutes": 4},
-				{"kind": "stab", "text": "Stabs 4 times, from the right and from above, 5 deep", "count": 4, "sides": ["right", "above"], "reach": 5,
+				{"kind": "cart", "text": "Forks the 5 columns on the left onto a cart, and sees what was behind them", "side": "left", "columns": 5, "minutes": 20},
+				{"kind": "look", "text": "Walks round with a lantern. No holes, no bare boards", "minutes": 4},
+				{"kind": "stab", "text": "Stabs 4 times, from the right or above, 5 packed tiles deep. Boards go thunk", "count": 4, "sides": ["right", "above"], "reach": 5,
 					"spots": [["right", 7], ["above", 9], ["right", 5], ["above", 11]], "minutes": 6},
 			]},
 		{"title": "The dog again", "minutes": 14, "briefing": "The left side of the stack is on the cart, and you are nearer to the outside than you were. Now they bring the dog, and they know the hay is thin there.",
 			"checks": [
-				{"kind": "dog", "text": "Leads a dog along the foot of the stack", "strength": 9.0, "minutes": 6},
-				{"kind": "look", "text": "Walks round the stack with a lantern", "minutes": 4},
-				{"kind": "stab", "text": "Stabs 6 times, from the left and from above, 6 deep", "count": 6, "sides": ["left", "above"], "reach": 6,
+				{"kind": "dog", "text": "Leads a dog along the foot. It smells you through loose hay", "strength": 9.0, "minutes": 6},
+				{"kind": "look", "text": "Walks round with a lantern. No holes, no bare boards", "minutes": 4},
+				{"kind": "stab", "text": "Stabs 6 times, from the left or above, 6 packed tiles deep. Boards go thunk", "count": 6, "sides": ["left", "above"], "reach": 6,
 					"spots": [["left", 6], ["above", 10], ["left", 8], ["left", 4], ["above", 9], ["above", 11]], "minutes": 12},
 			]},
 	]},

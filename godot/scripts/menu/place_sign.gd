@@ -13,7 +13,7 @@ var marks: Array[NightMark] = []
 var _line: Label
 
 
-## place_: {id, title, nights, night, done, begun, here}, and for each night titles, open, survived and medals.
+## place_: {id, title, nights, night, done, begun, here}, and for each night titles, open, kept, survived and medals.
 func _init(place_: Dictionary) -> void:
 	place = place_
 	size = Vector2(WIDE, 140)
@@ -32,7 +32,7 @@ func _ready() -> void:
 		add_child(m)
 		m.position = Vector2(10 + i * 45, 77)
 		m.pressed.connect(func() -> void: picked.emit(place.id, n))
-		_watch(m, place.titles[i] if place.open[i] else "Survived. That hideout is gone" if place.survived[i] else "Still to come")
+		_watch(m, _night_words(i) if place.open[i] else "Still to come")
 		marks.append(m)
 	_line = Label.new()
 	_line.theme_type_variation = "Quiet"
@@ -45,8 +45,17 @@ func _ready() -> void:
 
 func words() -> String:
 	if place.done:
-		return "Never found, all %d nights" % place.nights
+		return "Survived all %d nights" % place.nights
 	return "Night %d of %d" % [place.night, place.nights] if place.begun else "%d nights, not begun" % place.nights
+
+
+## The name of a night, and whether the hideout of then is still there. Too long for the board, the name goes.
+func _night_words(i: int) -> String:
+	var title: String = place.titles[i]
+	if place.kept[i] or i == 0:
+		return title
+	var both := title + ", from scratch"
+	return both if GameTheme.TEXT.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < WIDE - 36.0 else "From scratch"
 
 
 func _watch(c: Control, text: String) -> void:

@@ -158,17 +158,32 @@ static func reached(id: String, now: int) -> int:
 	return Place.by_id(id).night_count() if _finished.get(id, false) else most
 
 
-## {now, start, evening, phase} to take up a night with, or empty when the hideout of then was never kept: files from
-## before this book know only the night they were at.
+## Is there a hideout from then? Files from before this book know only the night they were at.
+static func is_kept(id: String, night: int) -> bool:
+	_load()
+	return _nights[id].get(night, {}).has("evening")
+
+
+## The evening of a night with nothing of the player's own in it. Where a place has no special beginning for that night it is
+## the place as it was before anybody hid there.
+static func scratch(place: Place, night: int) -> GameState:
+	var s: GameState = null if night == 1 else place.fresh_night(night)
+	if s == null:
+		s = place.new_game()
+		s.night = night
+		s.minutes_total = float(place.night_info(night).minutes)
+		s.minutes_left = s.minutes_total
+	return s
+
+
+## {now, start, evening, phase} to take up a night with: the hideout of then, or else from scratch.
 static func open(id: String, night: int) -> Dictionary:
 	_load()
 	var page: Dictionary = _nights[id].get(night, {})
 	var place := Place.by_id(id)
 	var evening: GameState = page.get("evening")
 	if evening == null:
-		evening = place.new_game() if night == 1 else place.fresh_night(night)
-	if evening == null:
-		return {}
+		evening = scratch(place, night)
 	return {"now": page.get("now", evening), "start": page.get("start", evening), "evening": evening, "phase": "build"}
 
 

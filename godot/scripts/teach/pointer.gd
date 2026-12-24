@@ -10,6 +10,10 @@ const HAND: Array[Vector2] = [Vector2(0, 0), Vector2(2.6, -0.6), Vector2(3.4, 1.
 var rect := Rect2()
 var words := ""
 var frame := true ## Draw the frame and the hand. Without them it is only a note beside something.
+var avoid: Array[Rect2] = [] ## What the words must not cover, if it can be helped.
+var room: Array[Rect2] = [] ## A room that is still to be built: what stays open inside it.
+var walls: Array[Rect2] = [] ## And where its walls go.
+var _side := 0 ## Where the words were last, so that they do not jump about.
 var _show := 0.0
 var _to := 0.0
 var _time := 0.0
@@ -31,6 +35,7 @@ func point(at: Rect2, text: String, framed: bool = true) -> void:
 			return
 		_said = text
 		_time = 0.0
+		_side = -1
 	rect = at
 	words = text
 	frame = framed
@@ -60,6 +65,13 @@ func _draw() -> void:
 		return
 	var beat := 0.5 + 0.5 * sin(_time * 3.4) if not Settings.get_value("calm") else 0.7
 	var r := rect.grow(3.0 + 3.0 * beat)
+	for w in walls:
+		_dashes(w.grow(-3.0), Color(GameTheme.MOON, 0.8 * _show))
+	if not room.is_empty():
+		var all := room[0]
+		for q in room:
+			all = all.merge(q)
+		draw_rect(all.grow(-3.0), Color(GameTheme.MOON, 0.13 * _show), true)
 	if frame:
 		var chalk := Color(GameTheme.MOON, _show * (0.55 + 0.45 * beat))
 		draw_rect(rect, Color(GameTheme.MOON, _show * 0.10 * beat), true)
@@ -68,26 +80,59 @@ func _draw() -> void:
 			var s := Vector2(1.0 - 2.0 * (k & 1), 1.0 - 2.0 * (k >> 1))
 			var arm := minf(16.0, minf(r.size.x, r.size.y) * 0.34)
 			draw_polyline([c + Vector2(arm * s.x, 1.2 * s.y), c + Vector2(1.5, 1.5) * s, c + Vector2(0.8 * s.x, arm * s.y)], chalk, 2.6, true)
-		var tip := r.position + r.size * Vector2(0.72, 0.78) + Vector2(1, 1) * (5.0 * (1.0 - beat))
-		var hand := PackedVector2Array()
-		for p in HAND:
-			hand.append(tip + p * 1.35)
-		draw_colored_polygon(hand, Color(GameTheme.MOON, _show))
-		hand.append(hand[0])
-		draw_polyline(hand, Color(GameTheme.INK, _show), 1.6, true)
+		# At a button or a line of the list it points from the corner, or it would cover what it says.
+		var tip := (r.end - Vector2(4, 8) if r.size.x > 80.0 and r.end.y < size.y - 40.0 else r.position + r.size * Vector2(0.72, 0.78)) + Vector2(1, 1) * (5.0 * (1.0 - beat))
+		if r.size.y > 40.0 or r.size.x > 80.0: # beside a small button there is another one
+			var hand := PackedVector2Array()
+			for p in HAND:
+				hand.append(tip + p * 1.35)
+			draw_colored_polygon(hand, Color(GameTheme.MOON, _show))
+			hand.append(hand[0])
+			draw_polyline(hand, Color(GameTheme.INK, _show), 1.6, true)
 	if words == "-":
 		return
 	var font := GameTheme.TEXT_STRONG
 	var wide := minf(270.0, font.get_string_size(_said, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 1.0)
 	var text := font.get_multiline_string_size(_said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16)
 	var box := Vector2(wide + 24.0, text.y + 15.0)
-	var at := Vector2(r.end.x + (26.0 if frame else 8.0), r.get_center().y - box.y * 0.5)
-	if at.x + box.x > size.x - 10.0:
-		at.x = r.position.x - box.x - 12.0
-	if at.x < 10.0 or r.position.y > size.y - Hud.DOCK - 8.0: # over a button of the dock
-		at = Vector2(clampf(r.get_center().x - box.x * 0.5, 10.0, size.x - box.x - 10.0), r.position.y - box.y - 12.0)
-	at.y = clampf(at.y, 74.0, size.y - box.y - 10.0)
-	at = at.round()
+	var at := _place(r, box).round()
 	draw_colored_polygon([at + Vector2(3, 5), at + Vector2(box.x + 3, 4), at + box + Vector2(3, 5), at + Vector2(3, box.y + 5)], Color(0, 0, 0, 0.3 * _show))
 	draw_colored_polygon([at + Vector2(0, 1.5), at + Vector2(box.x - 1, 0), at + box, at + Vector2(1.5, box.y - 1)], Color(Paper.SHEET, _show))
 	draw_multiline_string(font, at + Vector2(12, 7 + font.get_ascent(16)), _said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16, -1, Color(Paper.INK, _show))
+
+
+## Beside what it is about, on the side where it covers the least. It stays there as long as nothing gets in under it.
+func _place(r: Rect2, box: Vector2) -> Vector2:
+	const TOP := 74.0
+	var dock := size.y - Hud.DOCK - 8.0
+	var in_dock := r.position.y > dock
+	var low := size.y - box.y - 10.0 if in_dock else dock - box.y - 4.0
+	var middle := r.get_center() - box * 0.5
+	var spots: Array[Vector2] = [Vector2(middle.x, r.position.y - box.y - 12.0)]
+	if not in_dock:
+		spots.append_array([Vector2(r.position.x - box.x - 14.0, middle.y), Vector2(middle.x, r.end.y + (34.0 if frame else 12.0)),
+			Vector2(r.end.x + (30.0 if frame else 12.0), middle.y)])
+		for a in avoid: # clear of the thing that is in the way
+			spots.append(Vector2(middle.x, a.position.y - box.y - 12.0))
+			spots.append(Vector2(middle.x, a.end.y + 12.0))
+			spots.append(Vector2(a.position.x - box.x - 12.0, middle.y))
+			spots.append(Vector2(a.end.x + 12.0, middle.y))
+	var best := 0
+	var least := INF
+	for i in spots.size():
+		spots[i] = Vector2(clampf(spots[i].x, 10.0, maxf(10.0, size.x - box.x - 10.0)), clampf(spots[i].y, TOP, maxf(TOP, low)))
+		var here := Rect2(spots[i], box)
+		var cost := here.get_center().distance_to(r.get_center()) * 0.5 + here.intersection(r).get_area() * 4.0 - (30.0 if i == _side else 0.0)
+		for a in avoid:
+			cost += here.intersection(a).get_area() * 4.0
+		if cost < least:
+			least = cost
+			best = i
+	_side = best
+	return spots[best]
+
+
+func _dashes(r: Rect2, colour: Color) -> void:
+	var c: Array[Vector2] = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for k in 4:
+		draw_dashed_line(c[k], c[(k + 1) % 4], colour, 1.8, 6.0)

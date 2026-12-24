@@ -12,13 +12,14 @@ const JOBS: Dictionary[int, String] = {
 	Place.Job.PIPE: "Brings air, or smoke. The end shows in the grass, unless it is under a bush.",
 	Place.Job.SCATTER: "A big heap of dirt makes him stay longer.",
 	Place.Job.HOSE: "Air goes through when both ends are dry, wine when both are wet.",
+	Place.Job.STUFF: "Stops his eyes. His fork goes through loose hay as if it were air.",
 	Place.Job.BOARD: "Stops the fork and the dog's nose. But he hears it when he hits one.",
 	Place.Job.COMB: "Makes loose hay look untouched. A hollow close behind it still shows.",
 }
 ## Said beside the check on the first night that has one.
 const CHECKS: Dictionary[String, String] = {
 	"climb": "New. From the rope he sees along every straight line.",
-	"smoke": "New. Smoke rises easily and sinks badly.",
+	"smoke": "New. Smoke goes round corners. Boards let a little through, clay lets none.",
 	"cut": "New. After this the end of a pipe stands bare.",
 	"yard": "New. He looks for pipes in the grass first.",
 	"pour": "New. The tap has to give wine, and the surface goes down.",
@@ -28,8 +29,9 @@ const CHECKS: Dictionary[String, String] = {
 }
 
 
-## The next thing to show on the first night: {key, words, job, tile: Vector3i, or button: "come" or a check's number}. Empty
-## when there is nothing. The key is what is remembered once it was done.
+## The next thing to show on the first night: {key, words, job, tile: Vector3i, or button: "come", "undo" or a check's number}.
+## Empty when there is nothing. The key is what is remembered once it was done. For something bigger than a tile there are also
+## room and walls: the tiles that stay open, and those that still have to be built.
 static func first_night(place: Place, s: GameState, taught: Dictionary) -> Dictionary:
 	var steps: Array[Dictionary] = []
 	match place.id():
@@ -87,13 +89,56 @@ static func _barrel(place: Place, s: BarrelState) -> Array[Dictionary]:
 		if place.check(s, Place.Job.MOVE, s.pos(i)).ok:
 			out.append({"key": "barrel_in", "words": "Dry, and closed on all sides. Climb in", "job": Place.Job.MOVE, "tile": s.pos(i)})
 			return out
-		if s.is_wet(s.pos(i)) and _roomy(s, s.pos(i)):
+		if s.is_wet(s.pos(i)) and _roomy(s, s.pos(i)) and place.check(s, Place.Job.BAIL, s.pos(i)).ok:
 			out.append({"key": "barrel_bail", "words": "Closed on all sides. Bail it dry", "job": Place.Job.BAIL, "tile": s.pos(i)})
 			return out
 	out.append({"key": "barrel_check", "words": "Point here to see how far his rod goes", "button": 0})
-	if not s.grid.has(BarrelState.Tile.WALL):
-		out.append({"key": "barrel_wall", "words": "Wall off a corner, two wide and two high inside", "job": Place.Job.WALL, "tile": Vector3i(2, 10, 0)})
+	var plan := _room_plan(place, s)
+	if not plan.is_empty():
+		var n: int = plan.walls.size()
+		out.append({"key": "barrel_wall", "words": "One more wall and it is closed" if n == 1 else "Wall off this room. %d walls to go" % n,
+			"job": Place.Job.WALL, "tile": plan.walls[0], "room": plan.room, "walls": plan.walls})
+	elif s.grid.has(BarrelState.Tile.WALL):
+		out.append({"key": "barrel_undo", "words": "I see no room that closes in time. Undo gives minutes back", "button": "undo"})
 	return out
+
+
+## The room of two by two that takes the fewest walls from here, as {room, walls}: in time, dry, and out of his reach. The
+## rules play it to the end before it is shown. Empty when there is none.
+static func _room_plan(place: Place, s: BarrelState) -> Dictionary:
+	const TRIES := 8
+	var ways: Array[Dictionary] = []
+	for y: int in [10, 11, 9, 8, 7, 6, 5, 4]:
+		for x: int in [0, 7, 1, 6, 2, 5, 3, 4]:
+			var room: Array[Vector3i] = [Vector3i(x, y - 1, 0), Vector3i(x + 1, y - 1, 0), Vector3i(x, y, 0), Vector3i(x + 1, y, 0)]
+			if not room.all(func(p: Vector3i) -> bool: return s.inside(p) and s.tile(p) == BarrelState.Tile.OPEN):
+				continue
+			var walls: Array[Vector3i] = []
+			for q: Vector3i in [Vector3i(x, y - 2, 0), Vector3i(x + 1, y - 2, 0), Vector3i(x - 1, y - 1, 0), Vector3i(x + 2, y - 1, 0),
+					Vector3i(x - 1, y, 0), Vector3i(x + 2, y, 0), Vector3i(x, y + 1, 0), Vector3i(x + 1, y + 1, 0)]:
+				if s.inside(q) and s.tile(q) == BarrelState.Tile.OPEN:
+					walls.append(q)
+			ways.append({"room": room, "walls": walls, "rank": walls.size() * 100 + ways.size()})
+	ways.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
+	for w in ways.slice(0, TRIES):
+		if not w.walls.is_empty() and _works(place, s, w):
+			return w
+	return {}
+
+
+static func _works(place: Place, from: BarrelState, way: Dictionary) -> bool:
+	var inside: Vector3i = way.room[2]
+	var s: GameState = from
+	for p: Vector3i in way.walls:
+		s = place.apply(s, Place.Job.WALL, p)
+		if s == null:
+			return false
+	while s != null and (s as BarrelState).is_wet(inside):
+		s = place.apply(s, Place.Job.BAIL, inside)
+	if s == null:
+		return false
+	s = place.apply(s, Place.Job.MOVE, inside)
+	return s != null and not place.run_search(s).found
 
 
 ## Is this tile part of an open block of two by two?
@@ -123,7 +168,7 @@ static func _haystack(place: Place, s: HaystackState) -> Array[Dictionary]:
 		var sight := HaystackSenses.plain(s)
 		for i in s.grid.size():
 			if s.stack[i] and sight[i] and not s.seat.has(s.pos(i)) and place.check(s, Place.Job.STUFF, s.pos(i)).ok:
-				out.append({"key": "hay_stuff", "words": "Stuff the hole shut behind you", "job": Place.Job.STUFF, "tile": s.pos(i)})
+				out.append({"key": "hay_stuff", "words": "Stuff the hole shut. That stops his eyes, not his fork", "job": Place.Job.STUFF, "tile": s.pos(i)})
 				return out
 	out.append({"key": "hay_check", "words": "Point here to see where he would stab now", "button": 1})
 	out.append({"key": "hay_come", "words": "Dig on, or let him come", "button": "come"})

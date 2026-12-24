@@ -28,7 +28,7 @@ func fill(best: Dictionary, par: Dictionary, on_paper: bool, fresh: Dictionary =
 		add_child(row)
 		var b := CoatButton.new(r[0], 30.0 if on_paper else 26.0)
 		b.earned = r[1]
-		b.chalk = Paper.FAINT if on_paper else GameTheme.MOON_FAINT
+		b.chalk = PaperSheet.FAINT if on_paper else GameTheme.MOON_FAINT
 		row.add_child(b)
 		if fresh.get(r[3], false):
 			b.drop(wait)
@@ -39,9 +39,9 @@ func fill(best: Dictionary, par: Dictionary, on_paper: bool, fresh: Dictionary =
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.size_flags_vertical = SIZE_SHRINK_CENTER
-		l.add_theme_font_size_override("font_size", 15 if on_paper else 16)
+		l.add_theme_font_size_override("font_size", 16)
 		l.add_theme_constant_override("line_spacing", -1)
 		if on_paper:
 			l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
-		l.add_theme_color_override("font_color", (Paper.INK if r[1] else Paper.FAINT) if on_paper else (GameTheme.MOON if r[1] else GameTheme.MOON_DIM))
+		l.add_theme_color_override("font_color", PaperSheet.INK if on_paper else (GameTheme.MOON if r[1] else GameTheme.MOON_DIM))
 		row.add_child(l)

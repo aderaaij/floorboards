@@ -30,6 +30,7 @@ signal title_wanted
 signal journal_wanted
 
 const DOCK := 104.0
+const OVER := "You go back to the first night. The nights you reached can still be opened under Hide somewhere else, and the journal and the buttons stay."
 const LAYERS_RIGHT := -364.0 ## Where the layers end, from the right edge, unless the buttons need more.
 
 var tools: Array[JobButton] = []
@@ -594,7 +595,7 @@ func _make_pause() -> void:
 	_sure.custom_minimum_size.x = 290
 	_sure.visible = false
 	_label(_sure, "Start over?", "Sign", 58)
-	var words := _label(_sure, "You go back to the first night. The nights you reached can still be opened under Hide somewhere else, and the journal and the buttons stay.", "", 18)
+	var words := _label(_sure, OVER, "", 18)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size.x = 290
 	_word(_sure, "Start over", 27, func() -> void: start_over.emit())

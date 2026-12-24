@@ -115,12 +115,12 @@ func _follow(place: Place, s: GameState, jobs: Array) -> GameState:
 func _words() -> void:
 	var fine := SearchResult.new()
 	fine.found = false
-	ok(Hints.notices(fine).contains("does not find you"), "says so when there is nothing to help with")
+	ok(Hints.idea(fine).contains("does not find you"), "says so when there is nothing to help with")
 	var odd := SearchResult.new()
 	odd.found = true
 	odd.kind = "trunk"
 	odd.title = "The elephant sat on you"
-	ok(Hints.notices(odd).contains(odd.title) and Hints.helps(odd, {}, Place.by_id("well")) == "", "a kind it does not know")
+	ok(Hints.idea(odd).contains(odd.title) and Hints.way({}, Place.by_id("well")) == "", "a kind it does not know")
 
 
 ## Doing what the first night points at, one thing after the other, ends well in every place and is not shown again.
@@ -137,13 +137,9 @@ func _lessons() -> void:
 			ok((t.words as String).split(" ").size() <= 11, "%s: few words" % t.key)
 			if t.has("button"):
 				taught[t.key] = true
-			elif t.key == "barrel_wall":
-				for w: Array in [[0, 8], [1, 8], [2, 9], [2, 10], [1, 11]]: # Drawn by the player; the lesson marks one.
-					s = place.apply(s, Place.Job.WALL, Vector3i(w[0], w[1], 0))
-				taught[t.key] = true
 			elif ok(place.check(s, t.job, t.tile).ok, "%s: allowed" % t.key):
 				s = place.apply(s, t.job, t.tile)
-				if t.key != "hay_pull" or place.check(s, Place.Job.MOVE, t.tile).ok:
+				if Lessons.first_night(place, s, taught).get("key", "") != t.key: # As the coach does it.
 					taught[t.key] = true
 			if not shown.has(t.key):
 				shown.append(t.key)
