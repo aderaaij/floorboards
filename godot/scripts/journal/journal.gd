@@ -8,6 +8,8 @@ extends RefCounted
 
 const SECTIONS: Array[String] = ["medals", "journal", "taught"]
 
+const MOST := 200 ## Pages kept.
+
 static var _parts: Dictionary = {} ## Section to its values, as read from _from.
 static var _from := ""
 
@@ -28,6 +30,12 @@ static func best(place: String, night: int) -> Dictionary:
 static func entries() -> Array:
 	var list: Variant = part("journal").get("pages")
 	return list if list is Array else []
+
+
+static func add(page: Dictionary) -> void:
+	var list := entries().duplicate()
+	list.append(page)
+	put("journal", "pages", list.slice(maxi(0, list.size() - MOST)))
 
 
 ## One section as it is now. Change it with put.

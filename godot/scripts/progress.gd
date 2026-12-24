@@ -139,6 +139,21 @@ static func parts(s: GameState) -> Array[String]:
 	return out
 
 
+## A state as plain values, to keep one that is not among a place's three; and back. Null when it does not fit.
+static func pack(s: GameState) -> Dictionary:
+	var out := {}
+	for k in parts(s):
+		out[k] = s.get(k)
+	return out
+
+
+static func unpack(place: Place, values: Dictionary) -> GameState:
+	var f := ConfigFile.new()
+	for k: String in values:
+		f.set_value("state", k, values[k])
+	return _take(f, "state", place.id())
+
+
 static func same(a: GameState, b: GameState) -> bool:
 	for k in parts(a):
 		if a.get(k) != b.get(k):

@@ -27,6 +27,7 @@ signal start_over
 signal fresh_wanted
 signal evening_wanted ## The whole night again, from the gap or after it.
 signal quit_wanted
+signal journal_wanted
 
 const DOCK := 104.0
 
@@ -80,6 +81,7 @@ var pause_evening: Button
 var checks: CheckList
 var places: Control
 var help: VBoxContainer
+var journal: Control ## The notebook, over everything. Made by Coach.
 
 var _jobs_row: BoxContainer
 var _places_row: BoxContainer
@@ -477,7 +479,7 @@ func _make_pause() -> void:
 	pause_evening.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	pause_fresh = _button(box, "", "PlainButton", func() -> void: fresh_wanted.emit())
 	pause_fresh.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	for b: Array in [["Hide somewhere else", places_wanted], ["Start over from the first night", start_over], ["Quit", quit_wanted]]:
+	for b: Array in [["Read the journal", journal_wanted], ["Hide somewhere else", places_wanted], ["Start over from the first night", start_over], ["Quit", quit_wanted]]:
 		var sig: Signal = b[1]
 		_button(box, b[0], "PlainButton", func() -> void: sig.emit()).size_flags_horizontal = SIZE_SHRINK_BEGIN
 	help = _stack(row, VBoxContainer.new(), 9)
@@ -529,7 +531,7 @@ func close_places(back: bool) -> void:
 
 ## True while a sheet lies over the game.
 func covered() -> bool:
-	return pause.visible or card.visible or places.visible
+	return pause.visible or card.visible or places.visible or (journal and journal.visible)
 
 
 # --- Showing things ----------------------------------------------------------------------------------------------

@@ -25,6 +25,7 @@ var view: PlaceView
 var rig: CameraRig
 var hud: Hud
 var audio: GameAudio
+var coach: Coach ## Lessons, hints, medals and the journal.
 
 var _tick := 0.0
 var _zero_for := 0.0
@@ -67,6 +68,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	canvas.add_child(hud)
 	_connect()
+	coach = Coach.new()
+	coach.open(self)
 	_fit_pixels()
 
 	var saved := Progress.read()
@@ -209,6 +212,7 @@ func choose(j: int) -> void:
 	else:
 		job = j
 		audio.play("click", -8.0)
+		coach.chose(j)
 	refresh()
 
 
@@ -227,6 +231,7 @@ func _perform(j: int, at: Vector3i) -> void:
 	var was := state
 	state = place.apply(state, j, at)
 	view.worked(j, at, was, state)
+	coach.worked(j, at, was)
 	if state.minutes_left <= 0.0 and not pressure:
 		hud.say("No minutes left. You can still move, undo, or let him come.")
 	_show()
@@ -277,12 +282,14 @@ func _begin_night(s: GameState) -> void:
 	view.end_search()
 	view.begin_night(s)
 	audio.hush(0.0)
+	coach.began()
 
 
 func _brief() -> void:
 	phase = "brief"
 	var n := place.night_info(state.night, state.visit)
 	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work")
+	coach.brief()
 	refresh()
 
 
@@ -446,6 +453,7 @@ func _finish() -> void:
 		view.frame_result()
 	hud.onward.grab_focus(true)
 	_save()
+	coach.finished()
 
 
 func onward() -> void:
@@ -714,7 +722,9 @@ func _input(e: InputEvent) -> void:
 		_set_fullscreen(not _fullscreen)
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
-		if hud.places.visible:
+		if hud.journal.visible:
+			coach.screen.close()
+		elif hud.places.visible:
 			hud.close_places(true)
 		else:
 			set_paused(not hud.pause.visible)

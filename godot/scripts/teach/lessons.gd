@@ -1,0 +1,156 @@
+class_name Lessons
+extends RefCounted
+## What is explained, when, and how often: once. The first night of a place shows the first few things to do, in the scene,
+## one at a time and only while they are the next thing to do. A job or a check that is new on a later night gets one line.
+##
+## A new place: its case in first_night(), and its jobs and checks here. Without them nothing is shown.
+
+## Said when the job is picked for the first time.
+const JOBS: Dictionary[int, String] = {
+	Place.Job.BOARDS: "Stops his eyes. Smoke still leaks through, slowly.",
+	Place.Job.CLAY: "Stops eyes, smoke and air.",
+	Place.Job.PIPE: "Brings air, or smoke. The end shows in the grass, unless it is under a bush.",
+	Place.Job.SCATTER: "A big heap of dirt makes him stay longer.",
+	Place.Job.HOSE: "Air goes through when both ends are dry, wine when both are wet.",
+	Place.Job.BOARD: "Stops the fork and the dog's nose. But he hears it when he hits one.",
+	Place.Job.COMB: "Makes loose hay look untouched. A hollow close behind it still shows.",
+}
+## Said beside the check on the first night that has one.
+const CHECKS: Dictionary[String, String] = {
+	"climb": "New. From the rope he sees along every straight line.",
+	"smoke": "New. Smoke rises easily and sinks badly.",
+	"cut": "New. After this the end of a pipe stands bare.",
+	"yard": "New. He looks for pipes in the grass first.",
+	"pour": "New. The tap has to give wine, and the surface goes down.",
+	"dog": "New. Your scent runs through loose hay and hollows.",
+	"cart": "New. This hay does not come back.",
+	"second": "New. A second patrol. In between you get a few minutes.",
+}
+
+
+## The next thing to show on the first night: {key, words, job, tile: Vector3i, or button: "come" or a check's number}. Empty
+## when there is nothing. The key is what is remembered once it was done.
+static func first_night(place: Place, s: GameState, taught: Dictionary) -> Dictionary:
+	var steps: Array[Dictionary] = []
+	match place.id():
+		"well":
+			steps = _well(place, s)
+		"barrel":
+			steps = _barrel(place, s as BarrelState)
+		"haystack":
+			steps = _haystack(place, s as HaystackState)
+	for step in steps:
+		if not taught.has(step.key):
+			return step
+	return {}
+
+
+static func _well(place: Place, s: GameState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if s.player.x != s.well.x or s.player.z != s.well.y:
+		out.append({"key": "well_come", "words": "Out of sight. Let him come and look", "button": "come"})
+		return out
+	for way: int in [1, -1]:
+		var beside := s.player + Vector3i(way, 0, 0)
+		if place.check(s, Place.Job.MOVE, beside).ok:
+			out.append({"key": "well_move", "words": "Now get in", "job": Place.Job.MOVE, "tile": beside})
+			return out
+	for way: int in [1, -1]:
+		var beside := s.player + Vector3i(way, 0, 0)
+		if place.check(s, Place.Job.DIG, beside).ok:
+			out.append({"key": "well_dig", "words": "Dig a hole to the side", "job": Place.Job.DIG, "tile": beside})
+			break
+	return out
+
+
+static func _barrel(place: Place, s: BarrelState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not s.at_hatch():
+		out.append({"key": "barrel_come", "words": "Inside. Let him come when you are ready", "button": "come"})
+		return out
+	# What is walled off from the hatch, if there is room in it.
+	var seen: Dictionary[int, bool] = {}
+	var queue: Array[Vector3i] = []
+	for x in s.hatch:
+		queue.append(Vector3i(x, 0, 0))
+		seen[x] = true
+	while not queue.is_empty():
+		var p: Vector3i = queue.pop_back()
+		for d in BarrelSenses.SIDES:
+			var q := p + d
+			if s.inside(q) and s.tile(q) == BarrelState.Tile.OPEN and not seen.has(s.idx(q)):
+				seen[s.idx(q)] = true
+				queue.append(q)
+	for i in range(s.grid.size() - 1, -1, -1):
+		if s.grid[i] != BarrelState.Tile.OPEN or seen.has(i):
+			continue
+		if place.check(s, Place.Job.MOVE, s.pos(i)).ok:
+			out.append({"key": "barrel_in", "words": "Dry, and closed on all sides. Climb in", "job": Place.Job.MOVE, "tile": s.pos(i)})
+			return out
+		if s.is_wet(s.pos(i)) and _roomy(s, s.pos(i)):
+			out.append({"key": "barrel_bail", "words": "Closed on all sides. Bail it dry", "job": Place.Job.BAIL, "tile": s.pos(i)})
+			return out
+	out.append({"key": "barrel_check", "words": "Point here to see how far his rod goes", "button": 0})
+	if not s.grid.has(BarrelState.Tile.WALL):
+		out.append({"key": "barrel_wall", "words": "Wall off a corner, two wide and two high inside", "job": Place.Job.WALL, "tile": Vector3i(2, 10, 0)})
+	return out
+
+
+## Is this tile part of an open block of two by two?
+static func _roomy(s: BarrelState, p: Vector3i) -> bool:
+	for c: Vector3i in [Vector3i.ZERO, Vector3i(-1, 0, 0), Vector3i(0, -1, 0), Vector3i(-1, -1, 0)]:
+		var all := true
+		for d: Vector3i in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(1, 1, 0)]:
+			all = all and s.inside(p + c + d) and s.tile(p + c + d) == BarrelState.Tile.OPEN
+		if all:
+			return true
+	return false
+
+
+static func _haystack(place: Place, s: HaystackState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if s.outside:
+		for i in range(s.grid.size() - 1, -1, -1):
+			if s.stack[i] and s.grid[i] == HaystackState.Tile.OPEN and place.check(s, Place.Job.MOVE, s.pos(i)).ok:
+				out.append({"key": "hay_in", "words": "Room for one. Crawl in", "job": Place.Job.MOVE, "tile": s.pos(i)})
+				return out
+		var row := s.foot() - 1
+		var f := HaystackSenses.face(s, "left", row)
+		if f.at != null and place.check(s, Place.Job.PULL, f.at).ok:
+			out.append({"key": "hay_pull", "words": "Pull hay out, one tile after the other", "job": Place.Job.PULL, "tile": f.at})
+		return out
+	if s.carried > 0:
+		var sight := HaystackSenses.plain(s)
+		for i in s.grid.size():
+			if s.stack[i] and sight[i] and not s.seat.has(s.pos(i)) and place.check(s, Place.Job.STUFF, s.pos(i)).ok:
+				out.append({"key": "hay_stuff", "words": "Stuff the hole shut behind you", "job": Place.Job.STUFF, "tile": s.pos(i)})
+				return out
+	out.append({"key": "hay_check", "words": "Point here to see where he would stab now", "button": 1})
+	out.append({"key": "hay_come", "words": "Dig on, or let him come", "button": "come"})
+	return out
+
+
+## The check on this night that was never there before in this place: {key, number, words}. For a night with two patrols that
+## is the first with them, the number is -1.
+static func new_check(place: Place, night: int, visit: int, taught: Dictionary) -> Dictionary:
+	if night < 2:
+		return {}
+	var checks: Array = place.night_info(night, visit).get("checks", [])
+	for i in checks.size():
+		var kind: String = checks[i].kind
+		if CHECKS.has(kind) and not taught.has("check_" + kind) and not _met(place, night, visit, kind):
+			return {"key": "check_" + kind, "number": i, "words": CHECKS[kind]}
+	if visit == 0 and place.visit_count(night) > 1 and not taught.has("check_second_" + place.id()):
+		return {"key": "check_second_" + place.id(), "number": -1, "words": CHECKS.second}
+	return {}
+
+
+static func _met(place: Place, night: int, visit: int, kind: String) -> bool:
+	for n in range(1, night + 1):
+		for v in place.visit_count(n):
+			if n == night and v >= visit:
+				break
+			for c: Dictionary in place.night_info(n, v).get("checks", []):
+				if c.kind == kind:
+					return true
+	return false
