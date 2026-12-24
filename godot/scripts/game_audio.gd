@@ -66,6 +66,8 @@ var _voice := 0
 var _pour: AudioStreamPlayer
 var _roll: AudioStreamPlayer
 var _pouring := 0.0
+var _pour_db := -60.0
+var _roll_db := -60.0
 var _rolling := 0.0
 var _hush := 0.0
 var _hush_to := 0.0
@@ -105,10 +107,10 @@ func _ready() -> void:
 		p.bus = "Effects"
 		add_child(p)
 		_voices.append(p)
-	_pour = _loop(_endless("pour.wav"))
+	_pour = _loop(_endless("pour.wav"), "Pour")
 	var wheels: AudioStreamOggVorbis = load(DIR + "wheels_loop.ogg")
 	wheels.loop = true
-	_roll = _loop(wheels)
+	_roll = _loop(wheels, "Wheels")
 	air = NightAir.new()
 	add_child(air)
 	music = NightMusic.new()
@@ -129,12 +131,12 @@ static func _endless(file: String) -> AudioStreamWAV:
 	return s
 
 
-func _loop(s: AudioStream) -> AudioStreamPlayer:
+func _loop(s: AudioStream, fader: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = s
-	p.volume_db = -60.0
-	p.bus = "Effects"
+	p.bus = fader
 	add_child(p)
+	AudioBuses.fade(fader, -60.0)
 	return p
 
 
@@ -312,6 +314,7 @@ func _sound(key: String, louder: float, bus: String) -> void:
 		if not _voices[_voice].playing:
 			break
 	var p := _voices[_voice]
+	p.stop() # before the rest: see AudioBuses
 	p.stream = list[n]
 	p.volume_db = _level[key] + louder
 	p.pitch_scale = 1.0 if key in SAME_PITCH else 1.22 if key == "cough" else randf_range(0.93, 1.08)
@@ -340,13 +343,15 @@ func _process(dt: float) -> void:
 	AudioBuses.dull("Ambience", through * (AudioBuses.OPEN_AIR / through) ** _open)
 	AudioBuses.dull("Ground", through)
 	AudioBuses.lean(clampf(_side, -1.0, 1.0) * 0.7 if _inside != "" else 0.0)
-	_flow(_pour, _pouring, -7.0, dt)
-	_flow(_roll, _rolling, -3.0, dt)
+	_pour_db = _flow(_pour, "Pour", _pour_db, _pouring, -7.0, dt)
+	_roll_db = _flow(_roll, "Wheels", _roll_db, _rolling, -3.0, dt)
 
 
-func _flow(p: AudioStreamPlayer, much: float, top: float, dt: float) -> void:
+func _flow(p: AudioStreamPlayer, fader: String, db: float, much: float, top: float, dt: float) -> float:
 	if much > 0.0 and not p.playing:
 		p.play()
-	p.volume_db = move_toward(p.volume_db, lerpf(-60.0, top, sqrt(clampf(much, 0.0, 1.0))), dt * 160.0)
-	if p.playing and p.volume_db <= -59.0:
+	db = move_toward(db, lerpf(-60.0, top, sqrt(clampf(much, 0.0, 1.0))), dt * 160.0)
+	AudioBuses.fade(fader, db)
+	if p.playing and db <= -59.0:
 		p.stop()
+	return db

@@ -5,6 +5,11 @@ extends RefCounted
 ##   Ground -> Effects -> Master <- Ambience, Music
 ##
 ## Ground is what comes through earth, wine or hay: dull, and from the side where he is.
+##
+## A player that is playing never gets another volume or another bus. Godot 4.8 gives it a new record of its buses for that and
+## frees the old one two frames later, and a sound thread that is held up for longer than that reads freed memory and the game
+## is gone (godotengine/godot#124217). So whatever swells or fades has a bus of its own, a fader, which is made once, before
+## anything plays, and is never taken away. Its level is one number, and it moves without steps, as that of a player would.
 
 const NAMES: Array[String] = ["Music", "Effects", "Ambience", "Ground"]
 const KEYS := {"music": "Music", "effects": "Effects", "ambience": "Ambience"}
@@ -14,10 +19,44 @@ const LIFT := {"music": 6.2, "effects": 1.8, "ambience": 3.9}
 ## What the world sounds like through each hiding place: how far up it can still be heard.
 const THROUGH := {"well": 520.0, "barrel": 700.0, "haystack": 1700.0, "horse": 1300.0}
 const OPEN_AIR := 18000.0
+const DECKS := 3 ## So many tracks can fade over each other, of up to LAYERS layers.
+const LAYERS := 4
+const SILENT := -80.0
+
+static var _faders: Dictionary[String, AudioEffectAmplify] = {}
 
 
 ## Makes what is missing. Each scene calls this, the first one does the work.
 static func make() -> void:
+	if _faders.is_empty():
+		AudioServer.lock() # not while the sound thread goes through the list; nothing plays yet, so nobody hears it
+		_make()
+		AudioServer.unlock()
+	for key: String in KEYS:
+		set_volume(key)
+
+
+static func deck(i: int, layer: int) -> String:
+	return "Music %d.%d" % [i + 1, layer + 1]
+
+
+## Lets a fader go to this many decibels.
+static func fade(fader: String, db: float) -> void:
+	_faders[fader].volume_db = maxf(db, SILENT)
+
+
+static func _fader(name_: String, into: String) -> void:
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, name_)
+	AudioServer.set_bus_send(i, into)
+	var level := AudioEffectAmplify.new()
+	level.volume_db = SILENT
+	AudioServer.add_bus_effect(i, level)
+	_faders[name_] = level
+
+
+static func _make() -> void:
 	for n in NAMES:
 		if AudioServer.get_bus_index(n) >= 0:
 			continue
@@ -36,8 +75,13 @@ static func make() -> void:
 		var limit := AudioEffectHardLimiter.new()
 		limit.ceiling_db = -1.5
 		AudioServer.add_bus_effect(0, limit)
-	for key: String in KEYS:
-		set_volume(key)
+	for i in DECKS:
+		for k in LAYERS:
+			_fader(deck(i, k), "Music")
+	for n: String in ["Crickets", "Wind", "Vault"]:
+		_fader(n, "Ambience")
+	for n: String in ["Pour", "Wheels"]:
+		_fader(n, "Effects")
 
 
 static func set_volume(key: String) -> void:
