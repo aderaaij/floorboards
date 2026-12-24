@@ -337,6 +337,8 @@ func _plant() -> void:
 		inst.material_override = straw
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.custom_aabb = AABB(Vector3(-2, ground() - 1, -DEEP - 1), Vector3(width + 4, 12, DEEP + 3))
+		if s == 3:
+			inst.layers = 2 # the moon throws their shadow, the lantern does not: see HaystackView
 		Graphics.thin(inst)
 		add_child(inst)
 

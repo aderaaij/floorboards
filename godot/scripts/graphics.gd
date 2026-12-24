@@ -14,9 +14,9 @@ const NAMES: Array[String] = ["low", "medium", "high"]
 const LEVELS: Array[Dictionary] = [
 	{"lines": 800, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_2X, "moon": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
 		"atlas": 1024, "spot": RenderingServer.SHADOW_QUALITY_HARD, "ssao": -1, "glow": false, "share": 0.45},
-	{"lines": 1200, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_4X, "moon": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+	{"lines": 1200, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_4X, "moon": 3072, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"atlas": 2048, "spot": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "glow": true, "share": 0.7},
-	{"lines": 1600, "msaa": Viewport.MSAA_4X, "msaa_2d": Viewport.MSAA_4X, "moon": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+	{"lines": 1600, "msaa": Viewport.MSAA_4X, "msaa_2d": Viewport.MSAA_4X, "moon": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"atlas": 4096, "spot": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "glow": true, "share": 1.0},
 ]
 const LEAST_PART := 0.4 ## Never fewer lines than this part of the window's.

@@ -26,11 +26,15 @@ var _second := 0.0 ## More than 0 while another copy of the game may be running:
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if "--check" in OS.get_cmdline_user_args():
+		_check_rules()
+		return
 	if _headless:
 		set_process(false)
 		return
 	if Graphics.old_renderer():
 		OldShaders.translate()
+		add_child(WarmUp.new())
 	Graphics.start(get_tree())
 	Graphics.bus.changed.connect(_fresh_look)
 	get_window().size_changed.connect(Graphics.fit)
@@ -39,6 +43,17 @@ func _enter_tree() -> void:
 	if not _driven():
 		_place_window()
 		_take_lock()
+
+
+## Started with "-- --check": says whether this computer works out the same duels as the one the game was made on, and stops.
+func _check_rules() -> void:
+	set_process(false)
+	_headless = true # nothing else to look after
+	var text := DuelCheck.report()
+	print(text)
+	if DisplayServer.get_name() != "headless":
+		OS.alert(text, "Hiding")
+	get_tree().quit(0 if text.contains("the same as") else 1)
 
 
 ## Run by a script, as the tests and the drivers do: those choose their own window.
