@@ -253,7 +253,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		gaze = Vector3(a.facing * 0.85, 0, 0.55)
 		if a.pose == "found" and result.kind == "seen":
 			gaze = (me - at) * Vector3(1, 0, 1)
-			gaze = gaze.normalized() * 0.8 + Vector3(0, 0, 0.35) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
+			gaze = gaze.normalized() * 0.7 + Vector3(0, 0, 0.9) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
 	soldier.set_pot(_pot_from >= 0 and i >= _pot_from, Vector3(state.well.x + 0.5, _pot_floor(), -state.well.y - 0.2))
 	_direct(a, i, phase)
 	soldier.act(dt, at, a.pose, gaze, over, 1.0 if not fast else 2.5)
