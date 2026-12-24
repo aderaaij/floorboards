@@ -6,8 +6,9 @@ extends Node3D
 const HEAR := 4.6 ## How high a hill is.
 const LOW_GATE := 9.35 ## Under its beam. The horse is higher, until they saw.
 const EYE := Vector3(17, 3.5, 42)
-const PATH: Array[Vector2] = [Vector2(66, -120), Vector2(30, -104), Vector2(46, -84), Vector2(22, -66), Vector2(34, -48), Vector2(17, -34), Vector2(26, -20),
-	Vector2(20.5, -9), Vector2(18.5, -1.5)]
+## Between the horse's nose and the edge of the picture, seen from where the evening is spent.
+const PATH: Array[Vector2] = [Vector2(24.6, -120), Vector2(16.6, -104), Vector2(22.6, -88), Vector2(16.4, -72), Vector2(21.4, -56), Vector2(17.2, -42), Vector2(20.0, -28),
+	Vector2(20.4, -15), Vector2(18.5, -1.5)]
 const STONE := Color("6d7a84")
 const YARD := 30.0
 
@@ -188,6 +189,12 @@ func _in_yard(x: float, z: float) -> bool:
 	return x > _gate - 2.0 and x < _gate + YARD + 6.0 and z > -30.0
 
 
+## Would a tree here stand before the road they come along?
+func _in_sight(x: float, z: float) -> bool:
+	var side := (x - EYE.x) / (EYE.z - z)
+	return side > -0.05 and side < 0.09
+
+
 func _tree_material(tint: Color) -> ShaderMaterial:
 	var m := _flat(tint)
 	m.set_shader_parameter("palette", preload("res://assets/models/halloweenbits_texture.png"))
@@ -205,7 +212,7 @@ func _verge() -> void:
 		for i in int(long * (0.75 if k < 2 else 0.12)):
 			var x := -65.0 + MeshKit.rnd(i, k, 31) * long
 			var z := -15.0 - pow(MeshKit.rnd(i, k, 32), 1.4) * 80.0
-			if _in_yard(x, z) or (x > -20.0 and x < 0.0 and z > -24.0) or (k < 2 and sin(x * 0.09 + z * 0.05) < -0.35):
+			if _in_yard(x, z) or (x > -20.0 and x < 0.0 and z > -24.0) or (k < 2 and (sin(x * 0.09 + z * 0.05) < -0.35 or _in_sight(x, z))):
 				continue
 			var tall := (4.5 + MeshKit.rnd(i, k, 33) * 5.0 + (3.0 if k == 2 else 0.0)) / mesh.get_aabb().size.y
 			places.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3.ONE * tall), Vector3(x, ground(x, z) - 0.15, z)))
