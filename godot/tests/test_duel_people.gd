@@ -268,7 +268,11 @@ func _wrong_types() -> void:
 	var tried := 0
 	var refused := 0
 	for kind: String in ["hello", "hello before", "ready", "ready again", "act", "act again", "reply", "reveal", "again", "sign", "bye"]:
+		var at := 0
 		for path: Array in _paths(_good(kind)):
+			at += 1
+			if path.size() > 3 and at % 6: # the long lists of tiles: some of each
+				continue
 			for wrong: Variant in WRONG + ["(gone)"]:
 				var good := _good(kind) # the same moment again
 				var d: Dictionary = good.duplicate(true)

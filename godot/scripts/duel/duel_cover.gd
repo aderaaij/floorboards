@@ -155,7 +155,8 @@ func _open(deed_: String, text_: String) -> void:
 	go.disabled = false
 	visible = true
 	_lay_out()
-	go.grab_focus(true)
+	if not held: # else when the boards go
+		go.grab_focus(true)
 	queue_redraw()
 
 

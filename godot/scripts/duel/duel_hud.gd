@@ -387,7 +387,12 @@ func follow_story(at: int) -> void:
 		story_rows[i].now = i == at
 		story_rows[i].told = i < at
 	if at >= 0 and at < story_rows.size():
-		story_scroll.ensure_control_visible.call_deferred(story_rows[at])
+		_follow.call_deferred(at)
+
+
+func _follow(at: int) -> void:
+	if at < story_rows.size() and story_scroll.is_ancestor_of(story_rows[at]): # another story may have come meanwhile
+		story_scroll.ensure_control_visible(story_rows[at])
 
 
 # --- Sheets ------------------------------------------------------------------------------------------------------

@@ -1278,7 +1278,8 @@ func _result() -> void:
 	audio.play("safe")
 	audio.cue("win" if title != "A draw" and title != "No result" else "lose")
 	refresh()
-	hud.onward.grab_focus(true)
+	if not hud.cover.held:
+		hud.onward.grab_focus(true)
 
 
 func _another() -> void:
