@@ -44,13 +44,13 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "A low gate", "patrols": [
 		{"minutes": 28, "briefing": "The third garrison has a low gate and a good saw. The head makes the horse 3 heavier in front, until it is off. The soldier who trusts no presents has come along. He would like somebody to knock on it first.",
 			"checks": [
-				{"kind": "hill", "text": "Go uphill. What is loose slides to the tail and must land softly", "dir": -1, "minutes": 6},
+				{"kind": "hill", "text": "Go uphill. All must land softly", "dir": -1, "minutes": 6},
 				{"kind": "rut", "text": "Over a rut. It tips at 4 heavier", "limit": 3, "minutes": 2},
 				{"kind": "gate", "text": "Saw off the head and look down the neck. Nothing may fall out", "rows": 3, "minutes": 8},
-				{"kind": "hill", "text": "Go downhill. What is loose slides to the chest and must land softly", "dir": 1, "minutes": 5},
+				{"kind": "hill", "text": "Go downhill. All must land softly", "dir": 1, "minutes": 5},
 				{"kind": "rut", "text": "Over the doorstep, now 3 lighter in front. It tips at 4", "limit": 3, "minutes": 2},
 				{"kind": "light", "text": "Hold a lantern under the belly. It shines through the floor", "from": 1, "to": 10, "minutes": 4},
-				{"kind": "knock", "text": "Knock low along the flank. Every knock should sound the same", "row": 6, "from": 1, "to": 10, "minutes": 3},
+				{"kind": "knock", "text": "Knock low. All must sound the same", "row": 6, "from": 1, "to": 10, "minutes": 3},
 				{"kind": "out", "text": "Drink, and sleep. You have to get to the hatch", "minutes": 30},
 			]},
 	]},
