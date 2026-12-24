@@ -43,9 +43,51 @@ static func part(section: String) -> Dictionary:
 	if _from != Progress.path:
 		_from = Progress.path
 		_parts = Progress.read_parts(SECTIONS)
+		_tidy()
 	if not _parts.has(section):
 		_parts[section] = {}
 	return _parts[section]
+
+
+## Only what is of the right kind: somebody may have changed the file.
+static func _tidy() -> void:
+	var medals := {}
+	var had: Dictionary = _parts.get("medals", {})
+	for k: String in had:
+		if had[k] is Dictionary:
+			medals[k] = {"left": _whole(had[k].get("left"))}
+			for what: String in ["survived", "quick", "dare"]:
+				medals[k][what] = had[k].get(what) is bool and had[k][what]
+	_parts["medals"] = medals
+	var notes: Dictionary = _parts.get("journal", {})
+	var pages: Variant = notes.get("pages")
+	notes["pages"] = (pages as Array).filter(_is_page) if pages is Array else []
+	var said: Variant = notes.get("said")
+	notes["said"] = (said as Array).filter(func(l: Variant) -> bool: return l is String) if said is Array else []
+	var tonight := {}
+	if notes.get("tonight") is Dictionary:
+		for id: Variant in notes.tonight:
+			var t: Variant = notes.tonight[id]
+			if id is String and t is Dictionary and t.get("night") is int and t.get("first") is Dictionary:
+				tonight[id] = t
+	notes["tonight"] = tonight
+	_parts["journal"] = notes
+	var taught: Dictionary = _parts.get("taught", {})
+	for k: String in taught.keys():
+		if k.begins_with("tries_"):
+			taught[k] = _whole(taught[k])
+	_parts["taught"] = taught
+
+
+static func _is_page(p: Variant) -> bool:
+	if not p is Dictionary or not p.get("text") is String or not p.get("place", "") is String or not p.get("night", 1) is int:
+		return false
+	var had: Variant = p.get("medals", {})
+	return had is Dictionary and had.values().all(func(v: Variant) -> bool: return v is bool)
+
+
+static func _whole(v: Variant) -> int:
+	return maxi(0, v if v is int else int(v) if v is float and is_finite(v) else 0)
 
 
 static func put(section: String, key: String, value: Variant) -> void:

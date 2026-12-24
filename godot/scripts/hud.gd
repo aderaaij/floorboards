@@ -23,6 +23,7 @@ signal resumed
 signal fullscreen_toggled
 signal start_over
 signal fresh_wanted
+signal other_wanted ## The other hideout somebody has for this night.
 signal evening_wanted ## The whole night again, from the gap or after it.
 signal quit_wanted
 signal title_wanted
@@ -80,6 +81,10 @@ var fresh: Button
 var pause_fresh: Button
 var evening: Button
 var pause_evening: Button
+var pause_other: Button
+var _menu: Control
+var _sure: Control ## Asks before everything starts over.
+var _sure_no: Button
 var checks: CheckList
 var places: Control
 var help: VBoxContainer
@@ -575,15 +580,33 @@ func _make_pause() -> void:
 	pause_go = _word(box, "Go on", 38, func() -> void: resumed.emit())
 	pause_go.tooltip_text = "Escape"
 	pause_evening = _word(box, "This night from the evening", 25, func() -> void: evening_wanted.emit())
+	pause_other = _word(box, "The other hideout for this night", 25, func() -> void: other_wanted.emit())
 	pause_fresh = _word(box, "", 25, func() -> void: fresh_wanted.emit())
 	_word(box, "Settings", 27, open_settings)
 	_word(box, "Read the journal", 27, func() -> void: journal_wanted.emit())
 	_word(box, "Hide somewhere else", 27, func() -> void: places_wanted.emit())
-	_word(box, "Start over from the first night", 25, func() -> void: start_over.emit())
+	_word(box, "Start over from the first night", 25, _ask_over)
 	_word(box, "To the title", 27, func() -> void: title_wanted.emit())
 	_word(box, "Quit", 27, func() -> void: quit_wanted.emit())
+	_menu = box
+	_sure = _stack(row, VBoxContainer.new(), 12)
+	(_sure as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	_sure.custom_minimum_size.x = 290
+	_sure.visible = false
+	_label(_sure, "Start over?", "Sign", 58)
+	var words := _label(_sure, "You go back to the first night. The nights you reached can still be opened under Hide somewhere else, and the journal and the buttons stay.", "", 18)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size.x = 290
+	_word(_sure, "Start over", 27, func() -> void: start_over.emit())
+	_sure_no = _word(_sure, "No, go on with this night", 27, func() -> void: resumed.emit())
 	help = _stack(row, VBoxContainer.new(), 7) as VBoxContainer
 	help.alignment = BoxContainer.ALIGNMENT_CENTER
+
+
+func _ask_over() -> void:
+	_menu.visible = false
+	_sure.visible = true
+	_sure_no.grab_focus()
 
 
 func _word(parent: Node, text: String, size_: int, done: Callable) -> WordButton:
@@ -663,6 +686,8 @@ func release_focus_now() -> void:
 
 func open_pause(on: bool) -> void:
 	pause.visible = on
+	_menu.visible = true
+	_sure.visible = false
 	if on:
 		pause_go.grab_focus()
 

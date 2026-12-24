@@ -29,6 +29,9 @@ var _seen_result: SearchResult
 var _page := {} ## What the slip shows, for a replay.
 var _glow: OmniLight3D
 var _dots := 0.0
+var _for := [] ## What _lesson and _new were worked out for.
+var _lesson := {}
+var _new := {}
 
 
 ## Called once by main.gd, when the hud is there.
@@ -92,7 +95,7 @@ func brief() -> void:
 	var best := Journal.best(game.place.id(), s.night)
 	goals.visible = game.phase == "brief" and s.visit == 0 and not par.is_empty() and (s.night > 1 or not best.is_empty())
 	if goals.visible:
-		goals.fill(best, par, false)
+		goals.fill(best, par, true)
 
 
 func chose(job: int) -> void:
@@ -232,11 +235,13 @@ func _process(dt: float) -> void:
 		target = {"key": "hint", "job": _plan.jobs[_next][0], "tile": _plan.jobs[_next][1], "words": "-"}
 		_strip_text.text = _where_to(target)
 	elif game.state.night == 1 and game.state.visit == 0 and _step == 0:
-		target = Lessons.first_night(game.place, game.state, _taught())
+		_look_up()
+		target = _lesson
 		if _still < 0.9:
 			target = {}
 	if target.is_empty() and _note.is_empty() and _step == 0:
-		var new := Lessons.new_check(game.place, game.state.night, game.state.visit, _taught())
+		_look_up()
+		var new := _new
 		if not new.is_empty() and _still > 0.6:
 			_say({"key": new.key, "words": new.words, "button": new.number})
 	if not target.is_empty():
@@ -254,6 +259,16 @@ func _process(dt: float) -> void:
 	else:
 		pointer.leave()
 		_shine(null, dt)
+
+
+## What there is to point at changes with the hideout and with what was learned, not with every frame.
+func _look_up() -> void:
+	var now := [game.place, game.state, _taught().size()]
+	if _for.size() == 3 and is_same(_for[0], now[0]) and is_same(_for[1], now[1]) and _for[2] == now[2]:
+		return
+	_for = now
+	_lesson = Lessons.first_night(game.place, game.state, _taught()) if game.state.night == 1 and game.state.visit == 0 else {}
+	_new = Lessons.new_check(game.place, game.state.night, game.state.visit, _taught())
 
 
 func _point_at(t: Dictionary, dt: float) -> void:

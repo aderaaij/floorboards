@@ -26,7 +26,7 @@ func run() -> bool:
 
 
 func _clean() -> void:
-	for f: String in [FILE, "user://test-saves-v1.cfg"]:
+	for f: String in [FILE, "user://test-saves-v1.cfg", FILE + ".bak"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 
