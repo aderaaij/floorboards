@@ -16,10 +16,11 @@ const YAWN := [[Place.Job.MOVE, 16, 9], [Place.Job.PULL, 15, 9], [Place.Job.PULL
 ## As the horse stands before the road, for the dares of nights 2 and 3.
 const LEVEL := [[Place.Job.REMOVE, 9, 8], [Place.Job.STONE, 2, 8], [Place.Job.STRAW, 8, 7], [Place.Job.STRAW, 5, 7], [Place.Job.STRAW, 4, 7],
 	[Place.Job.STRAW, 2, 7], [Place.Job.STRAW, 4, 6], [Place.Job.STRAW, 4, 5], [Place.Job.STRAW, 13, 2], [Place.Job.MOVE, 2, 6]]
-const HUMS := [[Place.Job.REMOVE, 2, 8], [Place.Job.BRACE, 1, 5], [Place.Job.STRAW, 9, 8], [Place.Job.STRAW, 2, 8], [Place.Job.STRAW, 10, 7],
-	[Place.Job.STRAW, 9, 7], [Place.Job.STRAW, 6, 7], [Place.Job.STRAW, 4, 7], [Place.Job.STRAW, 3, 7], [Place.Job.STRAW, 2, 7],
-	[Place.Job.STONE, 10, 6], [Place.Job.STRAW, 9, 6], [Place.Job.STRAW, 8, 6], [Place.Job.STRAW, 4, 6], [Place.Job.STRAW, 9, 5],
-	[Place.Job.STRAW, 13, 2], [Place.Job.MOVE, 6, 6], [Place.Job.STRAW, 5, 6], [Place.Job.MOVE, 2, 6], [Place.Job.MOVE, 2, 6]]
+const STAYS := [
+	[Place.Job.STRAW, 9, 8], [Place.Job.STRAW, 2, 8], [Place.Job.STRAW, 10, 7], [Place.Job.STRAW, 9, 7], [Place.Job.STRAW, 8, 7], [Place.Job.STONE, 7, 7],
+	[Place.Job.STRAW, 3, 7], [Place.Job.STRAW, 2, 7], [Place.Job.STRAW, 1, 7], [Place.Job.STRAW, 10, 6], [Place.Job.STRAW, 8, 6], [Place.Job.STRAW, 7, 6],
+	[Place.Job.STRAW, 2, 6], [Place.Job.STRAW, 1, 6], [Place.Job.STRAW, 10, 5], [Place.Job.STRAW, 8, 5], [Place.Job.STRAW, 11, 3], [Place.Job.MOVE, 4, 7],
+	[Place.Job.MOVE, 4, 7], [Place.Job.STRAW, 6, 7], [Place.Job.STRAW, 5, 7], [Place.Job.STRAW, 6, 6], [Place.Job.MOVE, 3, 6]]
 
 
 func run() -> bool:
@@ -77,7 +78,7 @@ func _cases() -> Array:
 		[o, 2, "quick", o.next_night(in_horse.n1b), in_horse.n1b2],
 		[o, 2, "dare", o.next_night(in_horse.n1a), _work(o, o.next_night(in_horse.n1a), LEVEL)],
 		[o, 3, "quick", o.next_night(in_horse.n2a), in_horse.n2a3],
-		[o, 3, "dare", o.next_night(in_horse.n2a), _work(o, o.next_night(in_horse.n2a), HUMS)],
+		[o, 3, "dare", o.fresh_night(3), _work(o, o.fresh_night(3), STAYS)],
 		[o, 4, "quick", o.fresh_night(4), in_horse.n4a, in_horse.n4a5],
 		[o, 4, "dare", o.fresh_night(4), in_horse.n4b, in_horse.n4b5],
 	]

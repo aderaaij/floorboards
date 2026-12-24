@@ -41,8 +41,25 @@ const WAYS: Dictionary[String, Dictionary] = {
 		"They took the hay you were behind": ["cart", "behind them"],
 		"The cart laid a board bare": ["cart", "behind them"],
 	},
+	"horse": {
+		"You slid, and they heard it": ["hill", "land softly"],
+		"A stone slid into you": ["hill", "land softly"],
+		"A stone slid, and they heard it": ["hill", "land softly"],
+		"The horse went over on its nose": ["rut|rider", "tips"],
+		"The horse went over backwards": ["rut|rider", "tips"],
+		"They looked down the neck, and there you were": ["gate", "look down the neck"],
+		"They looked in at the back, and there you were": ["tail", "look in"],
+		"They sawed off the end you were in": ["gate|tail", "Saw off"],
+		"Something fell out of the head": ["gate", "Nothing may fall out"],
+		"Something fell out of the tail end": ["tail", "Nothing may fall out"],
+		"He looked it in the mouth, and saw you": ["mouth", "in the mouth"],
+		"The light came up through the floor, and found you": ["light", "lantern"],
+		"One knock sounded different": ["knock", "sound the same"],
+		"He was right, and he hit you": ["spear", "throws a spear"],
+		"You could not get to the hatch": ["out", "get to the hatch"],
+	},
 }
-const SOURCES: Dictionary[String, String] = {"well": "search", "barrel": "barrel_search", "haystack": "haystack_search"}
+const SOURCES: Dictionary[String, String] = {"well": "search", "barrel": "barrel_search", "haystack": "haystack_search", "horse": "horse_search"}
 
 var _dice := RandomNumberGenerator.new()
 
@@ -60,6 +77,7 @@ func run() -> bool:
 ## The rules know no way to be found that is not in WAYS.
 func _all_known(id: String) -> void:
 	var code := FileAccess.get_file_as_string("res://rules/%s.gd" % SOURCES[id])
+	code = code.replace("_look_in(paths, ", "_found(") # in the horse that one hands its title on
 	var titles: Array[String] = []
 	for at in range(1, code.get_slice_count("_found(")):
 		var call_ := code.get_slice("_found(", at).left(420)
@@ -90,7 +108,7 @@ func _foretold(place: Place, night: int, v: int, title: String) -> bool:
 		return int(info.get("stay", 0)) > 0
 	var found := false
 	for c: Dictionary in info.checks:
-		if way[0] == "" or c.kind == way[0]:
+		if way[0] == "" or c.kind in (way[0] as String).split("|"):
 			found = true
 			if (c.text as String).contains(way[1]):
 				return true
@@ -131,6 +149,9 @@ func _played(id: String) -> void:
 func _known(id: String) -> Array[GameState]:
 	var out: Array[GameState] = []
 	var from: Object = self if id == "well" else load("res://tests/%ss.gd" % id).new()
+	if id == "horse":
+		from.build_all()
+		out.assign(from.built.values())
 	for p in from.get_property_list():
 		var v: Variant = from.get(p.name)
 		if v is GameState:
@@ -143,6 +164,9 @@ func _judge(place: Place, s: GameState, r: SearchResult, seen: Dictionary[String
 		seen[r.title] = int(seen.get(r.title, 0)) + 1
 		ok(WAYS[place.id()].has(r.title) and _foretold(place, s.night, s.visit, r.title), "%s %d: %s" % [place.id(), s.night, r.title])
 	var info := place.night_info(s.night, s.visit)
+	if r.found and place.id() == "horse": # the very line that is crossed out says it
+		var said: String = info.checks[r.failed_check].text
+		ok(said.contains(WAYS.horse[r.title][1]), "horse %d: %s, by: %s" % [s.night, r.title, said])
 	if info.has("stay"):
 		var longer := maxi(0, s.spoil - Sim.NORMAL_HEAP) if place.id() == "well" else 0
 		ok(r.frames[-1].minute <= info.stay + longer + 0.01, "%s %d: he is gone in time: %.1f of %d" % [place.id(), s.night, r.frames[-1].minute, info.stay + longer])
@@ -180,6 +204,7 @@ func _said_beforehand() -> void:
 	s = barrel.apply(s, Place.Job.WALL, Vector3i(1, 11, 0))
 	ok(_label(barrel, s, Place.Job.BAIL, deep) == "", "closed, it does not")
 	ok(not barrel.apply(s, Place.Job.BAIL, deep).is_wet(deep), "and it is dry")
+	_on_the_road()
 	var well := Place.by_id("well")
 	for hideout: GameState in [vent]:
 		ok(Foretell.there(well, hideout, Vector3i(26, 7, 4)) == "Hidden by the bush" and Foretell.there(well, hideout, Vector3i(26, 8, 4)) == "", "only the end of a pipe has one")
@@ -199,3 +224,52 @@ func _said_beforehand() -> void:
 
 func _label(place: Place, s: GameState, job: int, at: Vector3i) -> String:
 	return Foretell.words(place, s, place.apply(s, job, at), job, at)
+
+
+## In the horse: how it leans, what slides and what falls out, against the frames of the search itself.
+func _on_the_road() -> void:
+	var place := Place.by_id("horse")
+	var s := place.new_game()
+	var straw := Vector3i(8, 7, 0)
+	ok(_label(place, s, Place.Job.STRAW, straw) == "This will slide to the tail", "straw has no weight, and slides")
+	ok(_label(place, s, Place.Job.STRAW, Vector3i(1, 7, 0)) == "", "at the very end it stays")
+	ok(_label(place, s, Place.Job.BRACE, straw + Vector3i(2, 0, 0)) == "", "a brace does neither")
+	ok(_label(place, s, Place.Job.STONE, Vector3i(9, 8, 0)) == "Then 10 heavier in front", "a stone in a leg only weighs")
+	ok(_label(place, place.fresh_night(3), Place.Job.STRAW, Vector3i(13, 2, 0)).begins_with("This will slide"), "in the head it slides first")
+	var said := 0
+	for n in 400:
+		var from := _anything(place, NightBook.scratch(place, _dice.randi_range(1, 4))) as HorseState
+		var job: Place.Job = [Place.Job.STONE, Place.Job.STRAW, Place.Job.MOVE][_dice.randi() % 3]
+		var at := from.pos(_dice.randi() % from.grid.size())
+		if not place.check(from, job, at).ok:
+			continue
+		var next := place.apply(from, job, at) as HorseState
+		var words := _label(place, from, job, at)
+		var thing := -1
+		for i in next.grid.size():
+			if next.grid[i] != from.grid[i]:
+				thing = i
+		var moved := false
+		var cut := false
+		var r := place.run_search(next)
+		var checks: Array = place.night_info(next.night, next.visit).checks
+		for f in r.frames:
+			if f.check < 0 or moved or cut:
+				continue
+			var here: Array = f.seat if job == Place.Job.MOVE else [next.pos((f.ids as PackedInt32Array).find(thing))] if f.ids.has(thing) else []
+			moved = not here.is_empty() and here != (next.seat as Array if job == Place.Job.MOVE else [next.pos(thing)])
+			cut = checks[f.check].kind == "gate" and (here.is_empty() or here.any(func(p: Vector3i) -> bool: return p.y < 3))
+		if moved:
+			ok(words.contains("slide to the"), "%s: it slides" % words)
+			said += 1
+		elif cut:
+			ok(words.contains("saw"), "%s: it is sawn off" % words)
+		elif not r.found:
+			ok(not words.contains("slide") and not words.contains("saw"), "%s: it stays" % words)
+		var weight := 0
+		for i in next.grid.size():
+			weight += 2 * (i % next.width) - 11 if next.grid[i] == HorseState.Tile.STONE else 0
+		weight += next.seat[0].x + next.seat[1].x - 11 + 3
+		if words.contains("heavier"):
+			ok(words.contains("Then %d heavier %s" % [absi(weight), "in front" if weight > 0 else "at the tail"]), "%s: %d" % [words, weight])
+	ok(said > 40, "many of them slide: %d" % said)

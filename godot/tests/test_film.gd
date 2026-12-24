@@ -15,11 +15,14 @@ var _said: Dictionary[String, int] = {}
 
 func run() -> bool:
 	_dice.seed = 1943
-	var from: Dictionary[String, String] = {"well": "hideouts", "barrel": "barrels", "haystack": "haystacks"}
+	var from: Dictionary[String, String] = {"well": "hideouts", "barrel": "barrels", "haystack": "haystacks", "horse": "horses"}
 	for id in from:
 		var place := Place.by_id(id)
 		var known: Array[GameState] = []
 		var book: Object = load("res://tests/%s.gd" % from[id]).new()
+		if id == "horse":
+			book.build_all()
+			known.assign(book.built.values())
 		for p in book.get_property_list():
 			if book.get(p.name) is GameState:
 				known.append(book.get(p.name))
@@ -30,7 +33,9 @@ func run() -> bool:
 		for n in SEARCHES:
 			var s := _changed(place, known[n % known.size()], visits[_dice.randi() % visits.size()])
 			var r := place.run_search(s)
+			var untouched := r.frames.duplicate(true)
 			var film := Film.new(place, s, r, func(_i: float) -> float: return 1.0)
+			_ok(r.frames == untouched, "%s: reading a search changes nothing in it" % id)
 			if n % 5 == 0:
 				_same_again(place, film, r, s)
 			for m in film.all:
@@ -44,7 +49,7 @@ func run() -> bool:
 	for line in _said:
 		count += _said[line]
 	_ok(_known > 1000, "a second try has something that is known")
-	notes.append("%d searches, %d lines said, %d different" % [SEARCHES * 3, count, _said.size()])
+	notes.append("%d searches, %d lines said, %d different" % [SEARCHES * from.size(), count, _said.size()])
 	return true
 
 
@@ -68,7 +73,7 @@ func _same_again(place: Place, was: Film, before: SearchResult, s: GameState) ->
 
 
 func _doing(f: Dictionary) -> Array:
-	return [f.soldier, f.pose, f.check, f.get("fork"), f.get("rod"), f.get("dog")]
+	return [f.soldier, f.pose, f.check, f.get("fork"), f.get("rod"), f.get("dog"), f.get("way"), f.get("knock"), f.get("spear")]
 
 
 func _ok(good: bool, what: String) -> void:
@@ -94,6 +99,8 @@ func _changed(place: Place, from: GameState, when: Vector2i) -> GameState:
 		s.grid[s.idx(Vector3i(bush.x, Sim.SURFACE, bush.y))] = Sim.Tile.PIPE
 	if s is BarrelState and _dice.randf() < 0.45:
 		_rebuild(place, s as BarrelState)
+	if s is HorseState:
+		_load(s as HorseState)
 	if s is HaystackState:
 		for k in _dice.randi_range(0, 2): # a board that nobody could afford there
 			var p := s.player + Vector3i(_dice.randi_range(-3, 4), _dice.randi_range(-4, 1), 0)
@@ -101,6 +108,45 @@ func _changed(place: Place, from: GameState, when: Vector2i) -> GameState:
 				s.grid[s.idx(p)] = HaystackState.Tile.BOARD
 		HaystackSenses.refresh(s)
 	return s
+
+
+## What nobody would do in a horse: things in the way of the spear, and straw all over.
+func _load(h: HorseState) -> void:
+	if h.visit > 0: # the head is on, and the tail is there until they come with the saw
+		h.tail = 0
+	var odd := _dice.randf()
+	if h.night == 3 and odd > 0.75 and odd < 0.85: # in the neck under straw, on braces all the way, and straw above the hatch
+		h.seat.assign([Vector3i(8, 5, 0), Vector3i(8, 4, 0)])
+		h.player = h.seat[0]
+		for k in h.grid.size():
+			var p := h.pos(k)
+			if p.y >= 3 and h.grid[k] != HorseState.Tile.HULL:
+				h.grid[k] = HorseState.Tile.OPEN if h.seat.has(p) else HorseState.Tile.STRAW if p.y != 4 or p.x == 9 else HorseState.Tile.BRACE
+		h.grid[h.idx(Vector3i(7, 5, 0))] = HorseState.Tile.BRACE
+		h.grid[h.idx(Vector3i(2, 7, 0))] = HorseState.Tile.STONE
+	elif h.night == 3 and odd < 0.5: # nailed all round, so that only what is before them can differ
+		h.seat.assign([Vector3i(3, 5, 0), Vector3i(4, 5, 0)])
+		h.player = h.seat[0]
+		for x in range(1, 11):
+			h.grid[h.idx(Vector3i(x, 7, 0))] = HorseState.Tile.STRAW
+			h.grid[h.idx(Vector3i(x, 6, 0))] = HorseState.Tile.STRAW if x != 3 else HorseState.Tile.BRACE
+			h.grid[h.idx(Vector3i(x, 5, 0))] = HorseState.Tile.OPEN
+			h.grid[h.idx(Vector3i(x, 4, 0))] = HorseState.Tile.OPEN
+		h.grid[h.idx(Vector3i(5, 5, 0))] = HorseState.Tile.BRACE
+		h.grid[h.idx(Vector3i(2, 5, 0))] = HorseState.Tile.STONE if odd < 0.25 else HorseState.Tile.BRACE
+		h.grid[h.idx(Vector3i(1, 5, 0))] = HorseState.Tile.OPEN
+		h.grid[h.idx(Vector3i(10 if odd < 0.25 else 6, 7, 0))] = HorseState.Tile.STONE # so that it does not go over
+	elif h.night == 1 and odd > 0.7: # packed in all round, and nothing comes near
+		h.seat.assign([Vector3i(3, 4, 0), Vector3i(4, 4, 0)])
+		h.player = h.seat[0]
+		for k in h.grid.size():
+			if h.pos(k).y >= 4 and h.grid[k] != HorseState.Tile.HULL:
+				h.grid[k] = HorseState.Tile.OPEN if h.seat.has(h.pos(k)) else HorseState.Tile.STRAW
+	elif odd > 0.85:
+		for k in h.grid.size():
+			var p := h.pos(k)
+			if p.y >= 5 and h.grid[k] == HorseState.Tile.OPEN and not h.seat.has(p):
+				h.grid[k] = HorseState.Tile.STRAW
 
 
 ## Odd barrels, for what hardly ever happens: a room right under the reach of the rod, and a tap with little behind it.
@@ -147,7 +193,13 @@ const LINES: Array[String] = ["His light stopped one step away from you.", "A li
 	"The end of your hose stood outside his light.",
 	"One hand further and he would have touched you.", "Two hands further and he would have touched you.",
 	"One hand further and he would have struck your board.", "The fork went in right beside you.",
-	"Your scent ran out just short of the dog's nose.", "One tile of hay left on that side of you.", "Two tiles of hay left on that side of you."]
+	"Your scent ran out just short of the dog's nose.", "One tile of hay left on that side of you.", "Two tiles of hay left on that side of you.",
+	"Something slid one tile, just too short to hear.", "You slid, and the straw said nothing.", "You slid through the whole horse, and the straw said nothing.",
+	"One more to the front, and it would have gone over.", "One more to the tail, and it would have gone over.",
+	"They looked straight at the straw you were behind.", "There was one layer of straw between you and the lantern.",
+	"He knocked right beside you, and thought of something else.", "The spear went by so close that you could have held it.",
+	"The spear stopped in the brace right in front of you.", "The spear stopped at the stone right in front of you.",
+	"You ate a good deal of straw on the way to the hatch."]
 
 
 func _is_so(place: Place, s: GameState, r: SearchResult, m: Dictionary) -> bool:
@@ -165,6 +217,8 @@ func _is_so(place: Place, s: GameState, r: SearchResult, m: Dictionary) -> bool:
 		return _barrel_is_so(s, f, line, checks)
 	if s is HaystackState:
 		return _haystack_is_so(s, f, line, checks, r)
+	if s is HorseState:
+		return _horse_is_so(s, f, line, checks, r)
 	return _well_is_so(s, f, r.frames[m.frame - 1], line, r)
 
 
@@ -291,3 +345,83 @@ func _haystack_is_so(s: HaystackState, f: Dictionary, line: String, checks: Arra
 				least = mini(least, row)
 			return least == want and not (r.found and r.kind == "cart")
 	return false
+
+
+## From the frames alone: what lies where before a check and after it, and what everything weighs.
+func _horse_is_so(s: HorseState, f: Dictionary, line: String, checks: Array[Dictionary], r: SearchResult) -> bool:
+	var of_check: Array[Dictionary] = []
+	of_check.assign(r.frames.filter(func(g: Dictionary) -> bool: return g.check == f.check and g.pose != "found"))
+	var before := of_check[0]
+	var after := of_check[-1]
+	var c := checks[f.check]
+	var at := func(p: Vector3i, g: Dictionary) -> int:
+		return g.grid[p.y * s.width + p.x] if s.inside(p) else HorseState.Tile.HULL
+	match line:
+		"Something slid one tile, just too short to hear.":
+			var one := _far(before.seat[0], after.seat[0]) == 1
+			for i in s.grid.size():
+				var to: int = (after.ids as PackedInt32Array).find(before.ids[i]) if before.ids[i] >= 0 else -1
+				if to >= 0 and before.grid[i] == HorseState.Tile.STONE:
+					one = one or _far(s.pos(i), s.pos(to)) == 1
+			return c.kind == "hill" and one
+		"You slid, and the straw said nothing.", "You slid through the whole horse, and the straw said nothing.":
+			var way := absi(before.seat[0].x - after.seat[0].x)
+			var soft := false
+			for p: Vector3i in after.seat:
+				for d: Vector3i in [Vector3i(0, 1, 0), Vector3i(c.dir, 0, 0)]:
+					soft = soft or at.call(p + d, after) == HorseState.Tile.STRAW
+			return c.kind == "hill" and before.seat != after.seat and soft and (way >= 7) == line.contains("whole")
+		"One more to the front, and it would have gone over.", "One more to the tail, and it would have gone over.":
+			var turn := 3.0 if before.head else 0.0 # twice the distance from the middle, which is between columns 5 and 6
+			for i in s.grid.size():
+				turn += 2.0 * (s.pos(i).x + 0.5 - 6.0) if before.grid[i] == HorseState.Tile.STONE else 0.0
+			for p: Vector3i in before.seat: # half of the player each
+				turn += p.x + 0.5 - 6.0
+			turn += 6.0 if c.kind == "rider" else 0.0
+			return c.kind in ["rut", "rider"] and is_equal_approx(turn, 3.0 if line.contains("front") else -3.0)
+		"They looked straight at the straw you were behind.":
+			for p: Vector3i in f.seat:
+				var back := Vector3i(0, -1, 0) if c.kind == "gate" else Vector3i(-1, 0, 0)
+				var q := p + back
+				if at.call(q, f) != HorseState.Tile.STRAW:
+					continue
+				q += back
+				while at.call(q, f) == HorseState.Tile.OPEN:
+					q += back
+				if q.y == 2 and c.kind == "gate" or q.x == 3 and c.kind == "tail": # out in the open, where they stand
+					return f.pose == "look"
+		"There was one layer of straw between you and the lantern.":
+			for p: Vector3i in f.seat:
+				var q := p + Vector3i(0, 1, 0)
+				if roundi(f.soldier.x) != p.x or at.call(q, f) != HorseState.Tile.STRAW:
+					continue
+				var bare := true
+				for y in range(q.y + 1, HorsePlace.FLOOR + 1):
+					bare = bare and at.call(Vector3i(p.x, y, 0), f) == HorseState.Tile.OPEN
+				if bare:
+					return f.pose == "light"
+		"He knocked right beside you, and thought of something else.":
+			return f.pose == "knock" and f.seat.any(func(p: Vector3i) -> bool: return p == Vector3i(f.knock, int(c.row) - 1, 0) or p == Vector3i(f.knock, int(c.row) + 1, 0))
+		"The spear went by so close that you could have held it.":
+			for k in roundi(f.spear.depth):
+				for p: Vector3i in f.seat:
+					if _far(p, f.spear.from + f.spear.dir * k) == 1:
+						return f.spear.stuck
+		"The spear stopped in the brace right in front of you.", "The spear stopped at the stone right in front of you.":
+			var hit: Vector3i = f.spear.from + f.spear.dir * roundi(f.spear.depth)
+			return f.spear.stuck and f.seat.has(hit + f.spear.dir) and at.call(hit, f) == (HorseState.Tile.BRACE if line.contains("brace") else HorseState.Tile.STONE)
+		"You ate a good deal of straw on the way to the hatch.":
+			var then := s.copy() as HorseState
+			then.grid = f.grid
+			then.seat.assign(f.seat)
+			var way := HorseRide.way_out(then)
+			var straw := way.filter(func(p: Vector3i) -> bool: return at.call(p, f) == HorseState.Tile.STRAW).size()
+			var joined: bool = f.seat.has(way[0]) and way[-1].y == HorsePlace.FLOOR and s.hatch.has(way[-1].x)
+			for k in range(1, way.size()):
+				joined = joined and _far(way[k - 1], way[k]) == 1
+			return straw >= 4 and joined and f.escape > 0.0
+	return false
+
+
+static func _far(a: Vector3i, b: Vector3i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)

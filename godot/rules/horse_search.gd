@@ -202,7 +202,7 @@ func _do_hill(c: Dictionary) -> bool:
 		_miss(0.35, "Something slid one tile, just too short to hear.")
 	elif was_seat != _s.seat:
 		var far := absi(was_seat[0].x - _s.seat[0].x)
-		_miss(0.5, "You slid through the whole horse, and the straw said nothing." if far >= 6 else "You slid, and the straw said nothing.")
+		_miss(0.5, "You slid through the whole horse, and the straw said nothing." if far >= 7 else "You slid, and the straw said nothing.")
 	for i in range(1, LEAD + 1):
 		_way = from + HILL * lerpf(0.64, 1.0, float(i) / LEAD)
 		_show("pull", float(c.minutes) / 60.0)
@@ -252,7 +252,7 @@ func _roll(c: Dictionary, far: float, lean: int, frames: int, pose: String) -> b
 				hint += "The sergeant is %d of that. Something has to sit at the tail for him." % HorseRide.rider(c.column)
 			else:
 				hint += "You weigh as much as a stone, and everything weighs more the further it is from the middle."
-			return _found("It leans. It leans some more.", "tips", _heaviest(front), [], "The horse went over " + ("on its nose" if front else "backwards"), hint)
+			return _found("It leans. It leans some more.", "tips", _heaviest(front), [], "The horse went over on its nose" if front else "The horse went over backwards", hint)
 	if absi(lean) == int(c.limit):
 		_miss(0.1, "One more to the %s, and it would have gone over." % ("front" if lean > 0 else "tail"))
 	return true
@@ -328,7 +328,7 @@ func _do_saw(gone: Callable, what: String, c: Dictionary) -> bool:
 	_saw = 0.0
 	if spilt != null:
 		return _found("\"Since when is a horse full of %s?\"" % ("stones" if stone else "straw"), "spill", spilt, [spilt] as Array[Vector3i],
-			"Something fell out of the " + what, "The %s has to be empty when it comes off. Braces are just wood, nobody minds those." % what)
+			"Something fell out of the head" if what == "head" else "Something fell out of the tail end", "The %s has to be empty when it comes off. Braces are just wood, nobody minds those." % what)
 	return true
 
 

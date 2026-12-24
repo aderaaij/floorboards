@@ -25,7 +25,7 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "Nobody ordered a horse", "patrols": [
 		{"minutes": 14, "briefing": "It stands at the gate, a present, with no card. One soldier would rather burn it, and nobody listens to him. They pull it uphill to their yard, with you inside. When they sleep, climb out.",
 			"checks": [
-				{"kind": "hill", "text": "Pull it uphill. Everything loose slides to the tail", "dir": -1, "minutes": 6},
+				{"kind": "hill", "text": "Go uphill. What is loose slides to the tail and must land softly", "dir": -1, "minutes": 6},
 				{"kind": "rut", "text": "Over a rut. It tips when one end is 4 too heavy", "limit": 3, "minutes": 2},
 				{"kind": "light", "text": "Hold a lantern under the belly. It shines up between the planks", "from": 1, "to": 10, "minutes": 4},
 				{"kind": "out", "text": "Drink, and sleep. You have to get to the hatch", "minutes": 30},
@@ -34,22 +34,22 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "Passed on", "patrols": [
 		{"minutes": 16, "briefing": "It was a kind thought, and it was in the way. They have given it to the next garrison, on the other side of the hill. That is where you are going too, so you climb back in.",
 			"checks": [
-				{"kind": "hill", "text": "Pull it uphill. Everything loose slides to the tail", "dir": -1, "minutes": 6},
-				{"kind": "hill", "text": "Down the other side. Everything loose slides to the chest", "dir": 1, "minutes": 5},
+				{"kind": "hill", "text": "Go uphill. What is loose slides to the tail and must land softly", "dir": -1, "minutes": 6},
+				{"kind": "hill", "text": "Go downhill. What is loose slides to the chest and must land softly", "dir": 1, "minutes": 5},
 				{"kind": "rut", "text": "Over a rut. It tips when one end is 4 too heavy", "limit": 3, "minutes": 2},
-				{"kind": "light", "text": "Hold a lantern under the belly", "from": 1, "to": 10, "minutes": 4},
+				{"kind": "light", "text": "Hold a lantern under the belly. It shines through the floor", "from": 1, "to": 10, "minutes": 4},
 				{"kind": "out", "text": "Drink, and sleep. You have to get to the hatch", "minutes": 30},
 			]},
 	]},
 	{"title": "A low gate", "patrols": [
 		{"minutes": 26, "briefing": "The third garrison has a low gate and a good saw. The head makes the horse 3 heavier in front, until it is off. The soldier who trusts no presents has come along, and he has brought a spear.",
 			"checks": [
-				{"kind": "hill", "text": "Pull it uphill. Everything loose slides to the tail", "dir": -1, "minutes": 6},
+				{"kind": "hill", "text": "Go uphill. What is loose slides to the tail and must land softly", "dir": -1, "minutes": 6},
 				{"kind": "rut", "text": "Over a rut. It tips when one end is 4 too heavy", "limit": 3, "minutes": 2},
-				{"kind": "gate", "text": "Saw off the head at the gate, and look down the neck", "rows": 3, "minutes": 8},
-				{"kind": "hill", "text": "Down to the yard. Everything loose slides to the chest", "dir": 1, "minutes": 5},
-				{"kind": "rut", "text": "Over the doorstep. Without the head it leans further back", "limit": 3, "minutes": 2},
-				{"kind": "light", "text": "Hold a lantern under the belly", "from": 1, "to": 10, "minutes": 4},
+				{"kind": "gate", "text": "Saw off the head and look down the neck. Nothing may fall out", "rows": 3, "minutes": 8},
+				{"kind": "hill", "text": "Go downhill. What is loose slides to the chest and must land softly", "dir": 1, "minutes": 5},
+				{"kind": "rut", "text": "Over the doorstep, 3 lighter in front. It tips at 4 too heavy", "limit": 3, "minutes": 2},
+				{"kind": "light", "text": "Hold a lantern under the belly. It shines through the floor", "from": 1, "to": 10, "minutes": 4},
 				{"kind": "spear", "text": "One of them throws a spear, in under the tail", "from": Vector3i(1, 5, 0), "dir": Vector3i(1, 0, 0), "reach": 8, "minutes": 2},
 				{"kind": "out", "text": "Drink, and sleep. You have to get to the hatch", "minutes": 30},
 			]},
@@ -57,15 +57,15 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "A present for the general", "patrols": [
 		{"minutes": 24, "briefing": "The head is back on, a little crooked. The last garrison is the general's, and the sergeant wants to arrive on horseback. They leave you in the yard and go in to eat. It is a cold night, and 12 minutes later they are back for firewood.",
 			"checks": [
-				{"kind": "hill", "text": "Pull it uphill. Everything loose slides to the tail", "dir": -1, "minutes": 6},
-				{"kind": "hill", "text": "Down the other side. Everything loose slides to the chest", "dir": 1, "minutes": 5},
-				{"kind": "rider", "text": "The sergeant rides in, right behind the neck. That is 6 more in front", "column": 7, "limit": 3, "minutes": 4},
+				{"kind": "hill", "text": "Go uphill. What is loose slides to the tail and must land softly", "dir": -1, "minutes": 6},
+				{"kind": "hill", "text": "Go downhill. What is loose slides to the chest and must land softly", "dir": 1, "minutes": 5},
+				{"kind": "rider", "text": "The sergeant rides in. That is 6 more in front, and it tips at 4", "column": 7, "limit": 3, "minutes": 4},
 				{"kind": "knock", "text": "Knock high along the flank. Every knock should sound the same", "row": 5, "from": 1, "to": 10, "minutes": 3},
-				{"kind": "light", "text": "Hold a lantern under the belly", "from": 1, "to": 10, "minutes": 4},
+				{"kind": "light", "text": "Hold a lantern under the belly. It shines through the floor", "from": 1, "to": 10, "minutes": 4},
 			]},
 		{"title": "Firewood", "minutes": 12, "briefing": "He has said it for four nights, and it is cold enough now for them to listen, a little. They will only take the tail end. The horse stands still from here on.",
 			"checks": [
-				{"kind": "tail", "text": "Saw off the tail end for the stove, 3 columns, and look in", "columns": 3, "minutes": 8},
+				{"kind": "tail", "text": "Saw off 3 columns of tail and look in. Nothing may fall out", "columns": 3, "minutes": 8},
 				{"kind": "mouth", "text": "One looks it in the mouth. He has been told not to", "minutes": 2},
 				{"kind": "light", "text": "Hold a lantern under what is left", "from": 4, "to": 10, "minutes": 4},
 				{"kind": "knock", "text": "Knock along the flank. Every knock should sound the same", "row": 6, "from": 4, "to": 10, "minutes": 3},
@@ -320,4 +320,4 @@ func next_night(s: GameState) -> GameState:
 
 ## Air is never a problem here. The number beside the clock is how far the horse leans.
 func air_info(s: GameState) -> Dictionary:
-	return {"vented": false, "tiles": 0, "minutes": float(absi(HorseRide.lean(s as HorseState)))}
+	return {"vented": false, "tiles": 0, "minutes": float(absi(HorseRide.lean(s as HorseState))), "lean": HorseRide.lean(s as HorseState)}

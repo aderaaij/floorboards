@@ -989,7 +989,9 @@ func _air_change(p: Vector3i) -> String:
 		if next:
 			var now := place.air_info(state)
 			var then := place.air_info(next)
-			if now.vented != then.vented:
+			if now.has("lean"): # no air is counted here, Foretell says what changes
+				pass
+			elif now.vented != then.vented:
 				_air_told = "\nLets air in" if then.vented else "\nShuts the air out"
 			elif not now.vented and absi(int(then.minutes + 0.001) - int(now.minutes + 0.001)) >= 1:
 				_air_told = "\nAir for %d minutes instead of %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]

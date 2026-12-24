@@ -130,6 +130,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
 	rig.settle(Vector3(7.0, 0.95, 0), Vector2(12.9, 9.8), 0.26, 0.13, Rect2(-8, -5, 34, 15), 13.5)
 	audio.night("yard")
+	has_dawn = true
 	_lit_a = _volume()
 	_lit_b = _volume()
 	for m in _lit_on:
@@ -216,10 +217,7 @@ func begin_night(s: GameState) -> void:
 	road.set_journey(place.night_info(s.night, s.visit).checks)
 	road.set_night(s.minutes_total)
 	road.set_clock(0.0, -1.0, true)
-	var w := Weather.of_night(s.night)
-	_air.set_weather(w)
-	road.set_weather(w)
-	_leaves.visible = w.leaves > 0.0
+	_night_again()
 	for i in 3:
 		crew[i].dress(CREW[s.night - 1][i])
 	crew[DOUBTER].dress(Cast.CAREFUL)
@@ -229,6 +227,88 @@ func begin_night(s: GameState) -> void:
 	_drawn = null
 	_pointed = {}
 	_stand(0.0, 0.0)
+
+
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var _morning: HorseMorning
+var _light_in := 0.0 ## How much of the grey before the day there is.
+
+
+func let_in(w: Weather) -> void:
+	_air.set_weather(w)
+	road.set_weather(w)
+	_leaves.visible = w.leaves > 0.0
+
+
+func _night_again() -> void:
+	if _morning:
+		_morning.queue_free()
+		_morning = null
+		for i in 6:
+			_figure(i).visible = false
+		_rope_down.visible = false
+		_spear.visible = false
+		body.open_hatch(0.0)
+	soldier.power = 9.0
+	hider.visible = true
+	_light_in = 0.0
+	let_in(Weather.of_night(state.night))
+
+
+func first_light(k: float) -> void:
+	if absf(k - _light_in) > 0.01:
+		_light_in = k
+		var night := Weather.of_night(state.night)
+		let_in(Weather.mix(night, Weather.grey(night), k))
+
+
+func begin_dawn(at_end: bool) -> void:
+	if _morning == null:
+		_morning = HorseMorning.new()
+		add_child(_morning)
+		_morning.begin(self, SIZE)
+		_drawn = null
+		_draw(state as HorseState, null)
+	if at_end:
+		_morning.finish()
+
+
+func dawn(dt: float) -> bool:
+	return _morning.go(dt) if _morning else true
+
+
+## The yard as the last night left it: everybody where they fell asleep, the hatch open, and the rope. up: how far the one
+## who doubts has sat up. gaze: what he looks at then.
+func asleep_still(dt: float, up: float, gaze: Vector3, lantern: float) -> void:
+	hider.visible = false
+	_stand(0.0, 0.0)
+	body.open_hatch(1.0)
+	_rope_down.visible = true
+	_rope_down.position = Vector3(6.0, -1.0, -0.75)
+	_rope_down.scale.y = 2.55
+	for i in 6:
+		var f := _figure(i)
+		f.visible = i != 4 or _has("rider")
+		if not f.visible:
+			continue
+		var bed := BEDS[i] if i < 4 else BEDS[LEAD] if i == 5 else Vector3(12.6, 0, -5.4)
+		var down := 1.0 - (up if i == DOUBTER else 0.0)
+		f.watch_for = gaze if i == DOUBTER and up > 0.3 else SoldierFigure.NOWHERE
+		f.rotation = Vector3.ZERO
+		f.act(dt, _on_road(bed, 0.0), "walk", Vector3.RIGHT if i == DOUBTER else ((bed - TABLE) * Vector3(1, 0, 1)).normalized(), false, 1.0)
+		f.rotation.x = 0.0
+		if i in [3, 5]:
+			f.rotation.x = -PI / 2 * down * 0.72
+		else:
+			f.rotation.z = PI / 2 * down * 0.97
+		f.position.y += (0.42 if i in [3, 5] else 0.5) * down
+	soldier.shine(lantern)
+	soldier.power = 2.6 * lantern
+	var hand := crew[DOUBTER].to_global(Vector3(0.24, 0.82, 0.22))
+	var turn := Basis(Vector3.BACK, 0.06)
+	_spear.visible = true
+	_spear.transform = Transform3D(turn, hand + turn * Vector3(3.6, 0, 0))
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
@@ -243,6 +323,8 @@ func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> vo
 
 
 func _draw(s: HorseState, from: Variant) -> void:
+	if _morning: # as they left it
+		s = (place as HorsePlace).horse_at(s, place.night_info(s.night, s.visit).checks.size())
 	if _drawn == null or _drawn.grid != s.grid:
 		cargo.show_grid(s.grid, from, _drawn == null)
 	_drawn = s
@@ -1072,7 +1154,8 @@ func guide(head: float, fast: bool) -> void:
 			if _kind(a) == "tail":
 				rig.frame(Vector3(-4.0, -5.0, -0.5), Vector3(11.0, 6.0, -0.5), 0.5, 0.05, 0.12)
 			else:
-				rig.frame(Vector3(3.0, -1.0, -0.5), Vector3(18.0, 8.6, -0.5), 0.6, 0.28, 0.1)
+				# the list lies over the left of the picture, and whoever hides at the tail should not be behind it
+				rig.frame(Vector3(minf(3.0, 18.0 - (19.5 - mine.x) / 0.73), -1.0, -0.5), Vector3(18.0, 8.6, -0.5), 0.6, 0.28, 0.1)
 		"light", "knock":
 			rig.frame(Vector3(minf(mine.x - 2.0, 1.0), -4.8, -0.5), Vector3(maxf(mine.x + 2.0, 12.0), 4.2, -0.5), 0.6, 0.14, 0.04)
 		"aim", "throw":

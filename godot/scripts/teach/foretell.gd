@@ -13,6 +13,8 @@ static func words(place: Place, s: GameState, next: GameState, job: int, at: Vec
 		"barrel":
 			if job == Place.Job.BAIL and runs_back(next as BarrelState, at):
 				return "Open to the wine: it will run back in"
+		"horse":
+			return "\n".join(on_the_road(place, s as HorseState, next as HorseState, job))
 	return ""
 
 
@@ -63,3 +65,37 @@ static func _open_above(s: BarrelState, p: Vector3i) -> bool:
 		if s.tile(Vector3i(p.x, y, 0)) != BarrelState.Tile.OPEN:
 			return false
 	return true
+
+
+## How the horse leans after this, and what the coming patrol does first with what was put down, or with whoever moved.
+static func on_the_road(place: Place, s: HorseState, next: HorseState, job: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var lean := HorseRide.lean(next)
+	if lean != HorseRide.lean(s):
+		out.append("Then in balance" if lean == 0 else "Then %d heavier %s" % [absi(lean), "in front" if lean > 0 else "at the tail"])
+	if job != Place.Job.MOVE and job != Place.Job.STONE and job != Place.Job.STRAW:
+		return out
+	var thing := -1
+	if job != Place.Job.MOVE: # it may have fallen further than where the mouse is
+		for i in next.grid.size():
+			if next.grid[i] > HorseState.Tile.OPEN and s.grid[i] == HorseState.Tile.OPEN:
+				thing = i
+	var checks: Array[Dictionary] = place.night_info(next.night, next.visit).checks
+	var was: Array[Vector3i] = []
+	was.assign(next.seat if thing < 0 else [next.pos(thing)])
+	for k in checks.size():
+		var c := checks[k]
+		if c.kind == "gate" and was.any(func(p: Vector3i) -> bool: return p.y < int(c.rows)) \
+				or c.kind == "tail" and was.any(func(p: Vector3i) -> bool: return p.x <= int(c.columns)):
+			out.append("They saw you off here" if thing < 0 else "Falls out when they saw")
+			return out
+		if c.kind != "hill":
+			continue
+		var search := HorseSearch.new(next, checks)
+		var then := search.left_after(k + 1)
+		var now: Array[Vector3i] = []
+		now.assign(then.seat if thing < 0 else [next.pos(search.ids().find(thing))])
+		if now != was:
+			out.append("%s slide to the %s" % ["You will" if thing < 0 else "This will", "tail" if int(c.dir) < 0 else "chest"])
+			return out
+	return out

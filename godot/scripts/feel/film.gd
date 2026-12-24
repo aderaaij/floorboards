@@ -430,7 +430,7 @@ func _read_horse() -> void:
 
 func _horse_in(f: Dictionary) -> HorseState:
 	var s := _state.copy() as HorseState
-	s.grid = f.grid
+	s.grid = f.grid.duplicate() # what slides in here must not slide in the frame
 	s.seat.assign(f.seat)
 	s.player = s.seat[0]
 	s.head = f.head
@@ -452,7 +452,7 @@ func _read_hill(s: HorseState, c: Dictionary, first: int, last: int) -> void:
 	if int(t.near) > 0:
 		_miss(rest, 0.35, "Something slid one tile, just too short to hear.", MeshKit.at(s.seat[0]), false)
 	elif was != s.seat[0]:
-		_miss(rest, 0.5, "You slid through the whole horse, and the straw said nothing." if absi(was.x - s.seat[0].x) >= 6 else "You slid, and the straw said nothing.", MeshKit.at(s.seat[0]))
+		_miss(rest, 0.5, "You slid through the whole horse, and the straw said nothing." if absi(was.x - s.seat[0].x) >= 7 else "You slid, and the straw said nothing.", MeshKit.at(s.seat[0]))
 
 
 func _read_spear(s: HorseState, c: Dictionary, frame: int) -> void:
