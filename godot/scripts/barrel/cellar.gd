@@ -43,6 +43,10 @@ var _under_light: Array[ShaderMaterial] = [] ## What the lantern in the street f
 var _shafts: Array[MeshInstance3D] = []
 var _motes: MultiMeshInstance3D
 var _was_x := -100.0
+var _skies: Array[StandardMaterial3D] = [] ## Behind the bars, and at the end of the tunnel.
+var _outside: StandardMaterial3D
+var _day := 0.0
+var _door_light: OmniLight3D
 var _still := 1.0
 
 
@@ -80,6 +84,19 @@ func falls_on(m: ShaderMaterial) -> void:
 func show_visitor(lantern_: Vector3, feet: Vector3) -> void:
 	_stone.set_shader_parameter("lantern", lantern_)
 	life.visitor = feet
+
+
+## 0: the moon stands at the windows. 1: it is morning in the street.
+func set_day(k: float) -> void:
+	_day = k
+	_skies[0].albedo_color = Color("48708f").lerp(Color("f2cfc6"), k)
+	_skies[1].albedo_color = Color("7fa6c4").lerp(Color("f2cfc6"), k)
+	_outside.albedo_color = Color("0d131c").lerp(Color("e9c9c4"), k)
+	_door_light.visible = k > 0.01
+	_door_light.light_energy = 3.2 * k
+	var beam := Vector3(0.52, 0.74, 1.0).lerp(Vector3(1.5, 1.2, 1.1), k)
+	for m in _under_light:
+		m.set_shader_parameter("MOONBEAM", beam)
 
 
 ## How much wine lies under the tap, 0 to 1.
@@ -203,8 +220,26 @@ func _walls() -> void:
 	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sky.albedo_color = Color("48708f")
 	night.material_override = sky
+	_skies.append(sky)
 	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(night)
+	var beyond := MeshInstance3D.new() # what is seen through the door: nothing, until it is day
+	var gap := QuadMesh.new()
+	gap.size = Vector2(9, 9)
+	beyond.mesh = gap
+	beyond.position = DOOR + Vector3(0, 2.0, -5.0)
+	_outside = StandardMaterial3D.new()
+	_outside.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_outside.albedo_color = Color("0d131c")
+	beyond.material_override = _outside
+	beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beyond)
+	_door_light = OmniLight3D.new()
+	_door_light.position = DOOR + Vector3(-0.4, 2.6, 0.6)
+	_door_light.omni_range = 17.0
+	_door_light.light_color = Color("ffdcd2")
+	_door_light.visible = false
+	add_child(_door_light)
 	# a door that nobody has shut: planks, and two bands of iron
 	var leaf := MeshKit.new()
 	var hinge := Transform3D(Basis(Vector3.UP, -PI * 0.42), DOOR + Vector3(1.1, 0, -0.75))
@@ -257,6 +292,7 @@ func _tunnel() -> void:
 	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sky.albedo_color = Color("7fa6c4")
 	grate.material_override = sky
+	_skies.append(sky)
 	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grate)
 	var bars := MeshKit.new()
@@ -533,7 +569,7 @@ func set_clock(way: float, ghost: float, on_road: bool) -> void:
 	_rider.position = street(way)
 	_walk_men(way, on_road)
 	for p in _posts:
-		p.visible = not on_road or float(p.get_meta("way")) > way
+		p.visible = _day < 0.5 and (not on_road or float(p.get_meta("way")) > way)
 	_preview.visible = on_road and ghost >= 0.0
 	if _preview.visible:
 		_preview.position = street(ghost)

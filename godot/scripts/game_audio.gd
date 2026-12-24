@@ -43,9 +43,9 @@ const MADE: Dictionary[String, Array] = {
 	"reveal_step": [1, -7.0], "reveal_found": [1, -3.0], "win": [1, -3.0], "lose": [1, -3.0], "duel_ready": [1, -4.0],
 	"horse_creak": [3, -8.0], "horse_wheels": [2, -4.0], "horse_rope": [2, -9.0], "horse_knock_hollow": [2, 1.0], "horse_knock_full": [2, 1.0],
 	"horse_spear": [2, 0.0], "horse_gate": [1, -3.0], "horse_saw": [1, -8.0], "horse_hatch": [1, -7.0], "horse_cheer_far": [1, -8.0],
-	"horse_snore": [2, -9.0], "horse_rattle": [2, -12.0],
+	"horse_snore": [2, -9.0], "horse_rattle": [2, -12.0], "birds": [3, -15.0], "rooster": [1, -17.0],
 }
-const ON_AIR: Array[String] = ["owl", "fox", "bell", "thunder_far", "drip"] ## These belong to the night, not to anybody's hands.
+const ON_AIR: Array[String] = ["owl", "fox", "bell", "thunder_far", "drip", "birds", "rooster"] ## These belong to the night, not to anybody's hands.
 ## What the patrol does. From inside a hiding place it always comes through the ground, whether it was asked for or not.
 const HIS: Array[String] = ["step", "creak", "sniff", "bark", "pitch", "lantern_near", "soldier_grumble", "soldier_yawn", "soldier_hum", "soldier_laugh",
 	"soldier_startle", "soldier_sneeze", "soldier_hiccup", "whistle", "dog_whine", "dog_pant", "match_strike", "coin", "horse_gate", "horse_cheer_far", "horse_snore", "horse_rattle"]

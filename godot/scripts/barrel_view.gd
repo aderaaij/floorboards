@@ -99,6 +99,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
 	rig.settle(Vector3(5.6, 1.6, 0), Vector2(16.8, 11.7), 0.3, 0.19, Rect2(-12, -6, 34, 16), 15.0)
 	audio.night("cellar")
+	has_dawn = true
 	var s := place.new_game() as BarrelState
 	_lit_a = _volume(s)
 	_lit_b = _volume(s)
@@ -132,8 +133,10 @@ func _light() -> void:
 
 
 func _set_dim(d: float) -> void:
-	_moon.light_energy = lerpf(0.92, 0.32, d)
-	_env.ambient_light_energy = lerpf(0.4, 0.2, d)
+	_moon.light_energy = lerpf(0.92, 0.32, d) * (1.0 + 0.9 * _light_in)
+	_moon.light_color = Color("c3d6f0").lerp(Color("ffe6dc"), _light_in)
+	_env.ambient_light_energy = lerpf(0.4, 0.2, d) * (1.0 + 2.2 * _light_in)
+	_env.background_color = Color("0d131c").lerp(Color("2c3340"), _light_in)
 	if wine:
 		wine.material().set_shader_parameter("room", lerpf(1.0, 0.82, d))
 	for m in _lit_on:
@@ -204,6 +207,7 @@ func begin_night(s: GameState) -> void:
 	tap.bring(amount)
 	cellar.company([1, 1, 3, 4][clampi(s.night, 1, 4) - 1] if s.visit == 0 else 2)
 	cellar.spill(0.0)
+	_night_again()
 	_drawn = null
 
 
@@ -366,11 +370,50 @@ static func _threaten(kit: MeshKit, x: int, depth: int) -> void:
 	kit.box(Transform3D(Basis.IDENTITY, Vector3(x + 0.5, low, 0.31)), Vector3(0.9, 0.06, 0.01), Color(1, 1, 1, 0.95))
 
 
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var _morning: BarrelMorning
+var _light_in := 0.0 ## How much of the day has come in.
+
+
+func let_in(k: float) -> void:
+	_light_in = k
+	cellar.set_day(k)
+	_set_dim(_dim)
+
+
+func _night_again() -> void:
+	if _morning:
+		_morning.queue_free()
+		_morning = null
+	hider.visible = true
+	let_in(0.0)
+
+
+func first_light(k: float) -> void:
+	if absf(k * 0.16 - _light_in) > 0.003:
+		let_in(k * 0.16)
+
+
+func begin_dawn(at_end: bool) -> void:
+	if _morning == null:
+		_morning = BarrelMorning.new()
+		add_child(_morning)
+		_morning.begin(self, ME)
+	if at_end:
+		_morning.finish()
+
+
+func dawn(dt: float) -> bool:
+	return _morning.go(dt) if _morning else true
+
+
 # --- The search --------------------------------------------------------------------------------------------------
 
 func start_search(r: SearchResult) -> void:
 	var b := state as BarrelState
 	super(r)
+	_night_again()
 	_shown = -1
 	_wine_shown = b.wine
 	wine.show_wine(b, b.wine, false)

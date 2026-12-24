@@ -9,7 +9,7 @@ const float W_GAP = 4.0;
 const float W_SILL = 9.7;
 const float W_HEAD = 11.0;
 const float W_WALL = -9.0;
-const vec3 MOONBEAM = vec3(0.52, 0.74, 1.0);
+uniform vec3 MOONBEAM = vec3(0.52, 0.74, 1.0); // what comes in at the windows: the moon, and one morning the day
 const vec3 LAMPBEAM = vec3(1.0, 0.50, 0.16);
 
 // 1 in an opening, 0 on the wall and on the bars, with an edge as soft as asked.

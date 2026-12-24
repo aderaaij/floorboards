@@ -162,6 +162,7 @@ func set_weather(w: Weather) -> void:
 	_sky_mat.set_shader_parameter("stars", w.stars)
 	_sky_mat.set_shader_parameter("low", w.sky_low)
 	_sky_mat.set_shader_parameter("top", w.sky_top)
+	_sky_mat.set_shader_parameter("day", w.day)
 	_env.fog_light_color = w.haze
 	_env.ambient_light_color = w.shade
 	_moon.light_color = w.tint
@@ -209,7 +210,7 @@ func _set_dim(d: float) -> void:
 	var open := (1.0 - 0.34 * cloud) * _weather.moon
 	_moon.light_energy = lerpf(1.32, 0.46, d) * open
 	_back.light_energy = lerpf(0.85, 0.62, d) * open
-	_env.ambient_light_energy = lerpf(0.46, 0.25, d)
+	_env.ambient_light_energy = lerpf(0.46, 0.25, d) * _weather.fill
 	if _shaft_light:
 		_shaft_light.light_energy = lerpf(5.0, 1.6, d) * open
 		(_shaft.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(1.0, 0.45, d) * open)

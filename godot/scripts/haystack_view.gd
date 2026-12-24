@@ -127,6 +127,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
 	rig.settle(Vector3(7.7, 2.1, 0), Vector2(12.9, 8.05), 0.26, 0.17, Rect2(-10, -4, 38, 16), 13.5)
 	audio.night("yard")
+	has_dawn = true
 	var s := place.new_game() as HaystackState
 	stack.build(s.width, s.height, s.grid)
 	traces.build(s.width, s.height, stack.material.get_shader_parameter("tiles"))
@@ -166,9 +167,7 @@ func _upload(t: ImageTexture3D, lit: PackedInt32Array) -> void:
 func begin_night(s: GameState) -> void:
 	super(s)
 	yard.set_night(s.minutes_total)
-	var w := Weather.of_night(s.night)
-	_air.set_weather(w)
-	yard.set_weather(w)
+	_night_again()
 	var cart := false
 	for c in place.night_info(s.night, s.visit).checks:
 		cart = cart or c.kind == "cart"
@@ -321,6 +320,54 @@ func _sagged(before: PackedByteArray, after: PackedByteArray, but: Vector3i) -> 
 				some = true
 	if some:
 		audio.play("sag")
+
+
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var _morning: HayMorning
+var _light := 0.0
+
+
+func let_in(w: Weather) -> void:
+	_air.set_weather(w)
+	yard.set_weather(w)
+
+
+func _night_again() -> void:
+	if _morning:
+		_morning.queue_free()
+		_morning = null
+		dog.visible = false
+	hider.visible = true
+	_light = 0.0
+	let_in(Weather.of_night(state.night))
+
+
+func first_light(k: float) -> void:
+	if absf(k - _light) > 0.01:
+		_light = k
+		var night := Weather.of_night(state.night)
+		let_in(Weather.mix(night, Weather.grey(night), k))
+
+
+func begin_dawn(at_end: bool) -> void:
+	if _morning == null:
+		_bundle.visible = false
+		_morning = HayMorning.new()
+		add_child(_morning)
+		_morning.begin(self, SIZE)
+	if at_end:
+		_morning.finish()
+
+
+func dawn(dt: float) -> bool:
+	return _morning.go(dt) if _morning else true
+
+
+## Hay comes down at a tile, as when it is pulled.
+func shed(at: Vector3i) -> void:
+	_dust.burst(at, HayStack.HAY)
+	_drift.fall(at)
 
 
 # --- What a check reaches ----------------------------------------------------------------------------------------
@@ -625,6 +672,7 @@ static func _along(way: PackedVector3Array, t: float) -> Vector3:
 func start_search(r: SearchResult) -> void:
 	var b := state as HaystackState
 	super(r)
+	_night_again()
 	_plan()
 	_shown = -1
 	_shown_hay = b.grid

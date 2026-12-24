@@ -10,6 +10,9 @@ uniform float moon_size = 0.0150; // the sine of half its width
 uniform float clouds = 0.35; // 0: clear, 1: closed
 uniform float drift = 0.6;
 uniform float stars = 1.0;
+uniform float day = 0.0; // 1: the moon has paled, and it grows light behind the hills
+uniform vec3 rose : source_color = vec3(0.98, 0.74, 0.68);
+uniform vec3 straw : source_color = vec3(1.0, 0.93, 0.80);
 
 float hash(vec3 p) {
 	p = fract(p * vec3(443.897, 441.423, 437.195));
@@ -59,8 +62,12 @@ void sky() {
 			}
 		}
 		// the moon and the light round it
-		c += moonlight * (0.20 * exp(-apart * 13.0) + 0.10 * exp(-apart * 4.2));
-		float face = smoothstep(moon_size, moon_size * 0.94, apart);
+		c += moonlight * (0.20 * exp(-apart * 13.0) + 0.10 * exp(-apart * 4.2)) * (1.0 - 0.8 * day);
+		// where the sun will come up: a pale place low down, and rose to both sides of it
+		vec2 away = vec2(atan(EYEDIR.x, -EYEDIR.z) - atan(m.x, -m.z), h);
+		c = mix(c, rose, day * 0.75 * exp(-max(h, 0.0) * 13.0) * exp(-away.x * away.x * 2.2));
+		c = mix(c, straw, day * 0.9 * exp(-max(h, 0.0) * 24.0) * exp(-away.x * away.x * 14.0));
+		float face = smoothstep(moon_size, moon_size * 0.94, apart) * (1.0 - 0.94 * day);
 		vec2 on = vec2(EYEDIR.x - m.x, EYEDIR.y - m.y) / moon_size;
 		float seas = noise(on * 1.7 + 4.0) * 0.6 + noise(on * 4.3 + 1.0) * 0.4;
 		vec3 disc = moonlight * vec3(1.75, 1.72, 1.58) * (1.0 - 0.28 * smoothstep(0.42, 0.70, seas)) * (1.0 - 0.18 * dot(on, on));
@@ -69,6 +76,7 @@ void sky() {
 		float thin = 1.0 - smoothstep(edge + 0.02, edge + 0.32, thick);
 		vec3 body = mix(low * 0.92, top * 1.5, smoothstep(0.0, 0.14, h));
 		vec3 lit = body + moonlight * (0.10 + 0.55 * thin) * (exp(-apart * 9.0) * 0.8 + exp(-apart * 2.6) * 0.14);
+		lit = mix(lit, mix(rose * 1.02, top * 1.9, smoothstep(0.02, 0.16, h)), day * 0.75);
 		c = mix(c, lit, cover * mix(0.62, 0.86, clouds) * mix(1.0, mix(0.6, 1.05, clouds), face));
 		COLOR = c;
 	}

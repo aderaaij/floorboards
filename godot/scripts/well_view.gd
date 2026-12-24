@@ -41,6 +41,7 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
 	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0)
 	audio.night("yard")
+	has_dawn = true
 	scenery.life.startled.connect(func(who: String) -> void: audio.cue(who))
 	scenery.buried.found.connect(func(key: String) -> void: audio.cue("coin" if key in ["coin", "spoon", "key", "horseshoe"] else "cloth"))
 
@@ -49,7 +50,7 @@ func begin_night(s: GameState) -> void:
 	super(s)
 	scenery.set_night(s.minutes_total)
 	scenery.set_people(2 if s.night >= 5 and s.visit == 0 else 1)
-	world.set_weather(Weather.of_night(s.night))
+	_night_again()
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
@@ -185,10 +186,46 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
 
 
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var _morning: WellMorning
+var _light := 0.0
+
+
+func _night_again() -> void:
+	if _morning:
+		_morning.queue_free()
+		_morning = null
+	hider.visible = true
+	_light = 0.0
+	world.set_weather(Weather.of_night(state.night))
+
+
+func first_light(k: float) -> void:
+	if absf(k - _light) > 0.01:
+		_light = k
+		var night := Weather.of_night(state.night)
+		world.set_weather(Weather.mix(night, Weather.grey(night), k))
+
+
+func begin_dawn(at_end: bool) -> void:
+	if _morning == null:
+		_morning = WellMorning.new()
+		add_child(_morning)
+		_morning.begin(self, 1.0)
+	if at_end:
+		_morning.finish()
+
+
+func dawn(dt: float) -> bool:
+	return _morning.go(dt) if _morning else true
+
+
 # --- The search --------------------------------------------------------------------------------------------------
 
 func start_search(r: SearchResult) -> void:
 	super(r)
+	_night_again() # it was growing light, before they asked to see it once more
 	world.start_search()
 	_show_bushes(state.bushes)
 	_was = -1

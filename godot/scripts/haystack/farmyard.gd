@@ -67,6 +67,7 @@ func set_weather(w: Weather) -> void:
 	for r in _ridges.size():
 		_ridges[r].albedo_color = w.haze.lerp(w.sky_low, 0.25 + r * 0.28)
 	_rain.visible = w.rain > 0.0
+	_rain.transparency = 1.0 - minf(1.0, w.rain)
 	_leaves.visible = w.leaves > 0.0
 	life.wind = w.wind
 

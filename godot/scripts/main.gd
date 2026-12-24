@@ -11,7 +11,7 @@ var kept: Dictionary = {} ## For each place that was played: {now, start, evenin
 var state: GameState
 var night_start: GameState ## Where undo and restart end: the evening, or the gap between two patrols.
 var evening: GameState ## Where the whole night began.
-var phase := "brief" ## brief, build, arriving, search, found, survived, end
+var phase := "brief" ## brief, build, arriving, search, found, survived, dawn, end
 var job := 0
 var layer := 0
 var history: Array[Dictionary] = [] ## {state, spent}
@@ -120,7 +120,7 @@ func open_title() -> void:
 	hud.pause.visible = false
 	_show_front()
 	var n := place.night_info(state.night, state.visit)
-	front.open_title("%s, night %d: %s" % [place.title(), state.night, n.title] if phase != "end" else "%s, never found" % place.title(), first)
+	front.open_title("%s, night %d: %s" % [place.title(), state.night, n.title] if not phase in ["dawn", "end"] else "%s, never found" % place.title(), first)
 
 
 ## Back to the game, wherever it was.
@@ -228,6 +228,7 @@ func _enter(id: String) -> void:
 		NightBook.begin(id, evening)
 	hud.set_place(jobs, state.depth, view)
 	if was.get("phase", "") == "end":
+		view.begin_dawn(true)
 		_ending()
 	elif not _untouched():
 		phase = "build"
@@ -469,6 +470,27 @@ func _seat_card() -> void:
 	hud.lay_card(at < 0.45)
 
 
+## What becomes of the player after the last night. It counts as finished from here, whoever looks at it to the end.
+func _dawn() -> void:
+	view.end_search()
+	feel.leave()
+	if not view.has_dawn:
+		_show()
+		_ending()
+		return
+	phase = "dawn"
+	_over_for = 0.0
+	_own_view = false
+	NightBook.finish(place.id())
+	_show()
+	view.begin_dawn(false)
+	hud.caption.text = ""
+	hud.fast.text = "Go on"
+	refresh()
+	hud.fast.grab_focus(true)
+	_save()
+
+
 func _ending() -> void:
 	Progress.together(func() -> void:
 		phase = "end"
@@ -545,8 +567,9 @@ func _following() -> GameState:
 
 ## Draws the tiles as they are now, for building or for the search.
 func _show() -> void:
-	var open_view := phase in ["search", "found", "survived"] and not _own_view
-	view.show_state(state, layer, open_view, phase in ["build", "brief", "arriving", "end"])
+	var morning := phase == "dawn" or (phase == "end" and view.has_dawn)
+	var open_view := (phase in ["search", "found", "survived"] and not _own_view) or morning
+	view.show_state(state, layer, open_view, phase in ["build", "brief", "arriving", "end"] and not morning)
 	view.seat_player(state, history.is_empty() or phase == "search")
 
 
@@ -625,6 +648,11 @@ func watch() -> void:
 
 
 func set_fast(on: bool) -> void:
+	if phase == "dawn": # the same button, for whoever has seen enough
+		if _over_for > 0.8:
+			view.begin_dawn(true)
+			_ending()
+		return
 	fast = on
 	hud.fast.text = "Normal speed" if on else "Fast-forward"
 
@@ -643,6 +671,9 @@ func _hurry() -> bool:
 		return true
 	if phase == "search" and feel.cinema.held:
 		feel.cinema.held = false
+		return true
+	if phase == "dawn":
+		set_fast(true)
 		return true
 	return phase == "search" and feel.hurry(playhead)
 
@@ -741,9 +772,7 @@ func _onward() -> void:
 			_brief()
 			_leave_search()
 		else:
-			view.end_search()
-			_show()
-			_ending()
+			_dawn()
 
 
 func _leave_search() -> void:
@@ -822,26 +851,27 @@ func refresh() -> void:
 	for v in place.visit_count(state.night):
 		patrols.append(place.night_info(state.night, v))
 	hud.checks.show_patrols(patrols, state.visit)
-	hud.checks.visible = phase != "brief" and phase != "end"
+	hud.checks.visible = not phase in ["brief", "dawn", "end"]
 	if building or phase == "arriving":
 		hud.checks.follow(-1, -1, -1, phase)
-	hud.dock_search.visible = phase in ["arriving", "search"]
+	hud.dock_search.visible = phase in ["arriving", "search", "dawn"]
 	hud.air_box.visible = hud.air_box.visible and phase == "search"
-	hud.fast.visible = phase == "search"
+	hud.fast.visible = phase in ["search", "dawn"]
+	hud.alone = phase == "dawn"
 	hud.dock_result.visible = phase in ["found", "survived"]
 	var fresh := state.night > 1 and place.fresh_night(state.night) != null
 	hud.fresh.text = view.fresh_words
 	hud.fresh.visible = fresh and phase == "found" and state.visit == 0
-	var again := state.visit > 0 and evening.visit == 0 and phase != "end"
+	var again := state.visit > 0 and evening.visit == 0 and not phase in ["dawn", "end"]
 	hud.evening.visible = again and phase == "found"
 	hud.pause_evening.visible = again
 	hud.pause_other.visible = phase in ["brief", "build", "found"] and NightBook.others(place.id(), state.night) > 0
 	hud.pause_fresh.text = view.fresh_words
-	hud.pause_fresh.visible = fresh and phase != "end"
+	hud.pause_fresh.visible = fresh and not phase in ["dawn", "end"]
 	hud.undo.disabled = history.is_empty()
 	hud.restart.disabled = _untouched()
 	hud.restart.text = "Restart night" if state.visit == 0 else "Restart gap"
-	hud.layers.visible = phase != "brief" and phase != "end" and state.depth > 1
+	hud.layers.visible = not phase in ["brief", "dawn", "end"] and state.depth > 1
 	hud.picker.layer = -1 if phase in ["search", "found", "survived"] and not _own_view else layer
 	hud.go_in.disabled = layer >= state.depth - 1 and hud.picker.layer >= 0
 	hud.go_out.disabled = layer <= 0 and hud.picker.layer >= 0
@@ -1157,7 +1187,7 @@ func _save() -> void:
 	elif how == "survived" and _following():
 		now = _following()
 		start = now
-	var done := how == "end" or (how == "survived" and _following() == null)
+	var done := how in ["dawn", "end"] or (how == "survived" and _following() == null)
 	kept[place.id()] = {"now": now, "start": start, "evening": evening if start.visit > 0 else start, "phase": "end" if done else "build"}
 	Progress.save(place.id(), kept, Settings.all())
 
@@ -1169,7 +1199,7 @@ func _process(dt: float) -> void:
 		if _save_in <= 0.0:
 			_save()
 	if not front.visible:
-		audio.follow(phase, place.id(), state.night, state.minutes_left / state.minutes_total)
+		audio.follow(phase if phase != "dawn" else "end", place.id(), state.night, state.minutes_left / state.minutes_total)
 	if hud.pause.visible or front.visible:
 		return
 	match phase:
@@ -1184,14 +1214,20 @@ func _process(dt: float) -> void:
 			_approach = lerpf(_arrive_from, 1.0, k * k * (3.0 - 2.0 * k))
 			if k >= 1.0:
 				watch()
-		"found", "survived":
+		"found", "survived", "dawn":
 			_over_for += dt
 	if phase in ["search", "found", "survived"]:
 		_play(dt)
 		if phase == "survived": # he goes back the way he came
 			view.set_clock(1.0 - smoothstep(0.0, 7.0, _over_for), -1.0, true)
+			if _following() == null or _following().visit == 0:
+				view.first_light(smoothstep(1.5, 10.0, _over_for))
 		else:
 			view.set_clock(1.0, -1.0, false)
+	elif phase in ["dawn", "end"] and view.has_dawn: # nobody is on the road any more
+		view.set_clock(0.0, -1.0, false)
+		if view.dawn(dt) and phase == "dawn":
+			_ending()
 	else:
 		view.set_clock(_approach, -1.0, true)
 		view.idle(dt)
