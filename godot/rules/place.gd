@@ -3,7 +3,7 @@ extends RefCounted
 ## Somewhere to hide: its nights, its jobs and its search. No state of its own, so everything takes a GameState.
 
 ## The first seven have the same values as Sim.Job.
-enum Job { DIG, BOARDS, CLAY, PIPE, REMOVE, MOVE, SCATTER, WALL, BAIL, HOSE, PULL, STUFF, BOARD, COMB }
+enum Job { DIG, BOARDS, CLAY, PIPE, REMOVE, MOVE, SCATTER, WALL, BAIL, HOSE, PULL, STUFF, BOARD, COMB, STONE, STRAW, BRACE }
 
 
 static func by_id(place_id: String) -> Place:
@@ -14,11 +14,13 @@ static func by_id(place_id: String) -> Place:
 			return BarrelPlace.new()
 		"haystack":
 			return HaystackPlace.new()
+		"horse":
+			return HorsePlace.new()
 	return null
 
 
 static func all_ids() -> Array[String]:
-	return ["well", "barrel", "haystack"]
+	return ["well", "barrel", "haystack", "horse"]
 
 
 func id() -> String:

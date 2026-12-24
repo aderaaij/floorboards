@@ -252,7 +252,7 @@ func _places() -> void:
 		for night in range(1, place.night_count() + 1):
 			var info := place.night_info(night)
 			ok(info.has_all(["title", "briefing", "minutes", "checks"]) and info.checks.size() > 0, "night %d is complete" % night)
-		ok(place.new_game().night == 1 and place.air_info(place.new_game()).vented, "a new game")
+		ok(place.new_game().night == 1 and (place.air_info(place.new_game()).vented or name == "horse"), "a new game") # The horse shows how far it leans there.
 	for job: String in Sim.Job.keys():
 		ok(Sim.Job[job] == Place.Job[job], "%s has the same value" % job)
 	var well := Place.by_id("well")

@@ -26,6 +26,7 @@ var _ropes: MeshInstance3D
 var _dome_of := PackedByteArray() ## The outside it was made for.
 var _boards: MeshInstance3D
 var _tiles: ImageTexture
+var _rim: ImageTexture
 var _grid := PackedByteArray()
 var _was_out := PackedByteArray()
 var _now := PackedFloat32Array()
@@ -58,8 +59,10 @@ func build(w: int, h: int, untouched: PackedByteArray) -> void:
 	var middle := Vector2(w * 0.5, 7.0 - floor_row)
 	_now.resize((w + 2) * (h + 2) * 4)
 	_tiles = ImageTexture.create_from_image(Image.create_empty(w + 2, h + 2, false, Image.FORMAT_RGBA8))
+	_rim = ImageTexture.create_from_image(Image.create_empty((w + 2) * FINE, (h + 2) * FINE, false, Image.FORMAT_RF))
 	for m: ShaderMaterial in [material, straw]:
 		m.set_shader_parameter("tiles", _tiles)
+		m.set_shader_parameter("rim", _rim)
 		m.set_shader_parameter("tiles_size", Vector2(w + 2, h + 2))
 		m.set_shader_parameter("middle", middle)
 	_faces()
@@ -133,6 +136,7 @@ func show_hay(grid: PackedByteArray, loose: PackedByteArray, marks: PackedByteAr
 		if outside != _dome_of:
 			_dome_of = outside.duplicate()
 			_draw_dome()
+			_draw_rim()
 		_draw_boards()
 	var w := width + 2
 	_to.resize(_now.size())
@@ -158,6 +162,52 @@ func show_hay(grid: PackedByteArray, loose: PackedByteArray, marks: PackedByteAr
 	if at_once:
 		_now = _to.duplicate()
 	_moving = true
+
+
+const FINE := 4 ## Points of the soft edge for each tile.
+const SOFT := 0.62 ## How far it is blurred, in tiles. Enough to lose the steps.
+
+
+## How much open air there is round every place, blurred until the steps of the tiles are gone from it.
+func _draw_rim() -> void:
+	var w := width + 2
+	var h := height + 2
+	var share: Array[PackedFloat32Array] = [] # what each tile from two before to two after adds, for each point in a tile
+	for f in FINE:
+		var all := PackedFloat32Array()
+		var sum := 0.0
+		for d in range(-2, 3):
+			var part := 0.0
+			for n in 4:
+				var far := d + (n + 0.5) / 4.0 - (f + 0.5) / FINE
+				part += exp(-far * far / (2.0 * SOFT * SOFT))
+			all.append(part)
+			sum += part
+		for d in 5:
+			all[d] /= sum
+		share.append(all)
+	var rows := PackedFloat32Array()
+	rows.resize(w * FINE * h)
+	for y in h:
+		for x in w * FINE:
+			var part := share[x % FINE]
+			@warning_ignore("integer_division")
+			var tile := x / FINE - 1
+			for d in 5:
+				if _is_out(tile + d - 2, y - 1):
+					rows[y * w * FINE + x] += part[d]
+	var out := PackedFloat32Array()
+	out.resize(w * FINE * h * FINE)
+	for y in h * FINE:
+		var part := share[y % FINE]
+		@warning_ignore("integer_division")
+		var row := y / FINE
+		for x in w * FINE:
+			var sum := 0.0
+			for d in 5:
+				sum += rows[clampi(row + d - 2, 0, h - 1) * w * FINE + x] * part[d]
+			out[y * w * FINE + x] = sum
+	_rim.update(Image.create_from_data(w * FINE, h * FINE, false, Image.FORMAT_RF, out.to_byte_array()))
 
 
 func _process(dt: float) -> void:
@@ -448,9 +498,9 @@ func _plant() -> void:
 		for side in [1, 2, 3, 4]:
 			var n: Vector3 = [Vector3.UP, Vector3.LEFT, Vector3.RIGHT, Vector3.DOWN][side - 1]
 			var along := Vector3.RIGHT if n.x == 0.0 else Vector3.UP
-			for k in 6 if side != 4 else 9:
+			for k in [16, 9, 9, 10][side - 1]: # most of it in the bed
 				var at := mid + n * 0.46 + along * _r(i, k, side + 40) + Vector3(0, 0, -MeshKit.rnd(i, k, side + 44) * HOLLOW)
-				sets[4].append([at, _point(n * 0.5 + along * _r(i, k, side + 48) * 1.6 + Vector3(0, 0, _r(i, k, side + 52)) + Vector3(0, -0.3, 0)), 4 + 8 * side, tile])
+				sets[4].append([at, _point(n * (0.22 if side == 1 else 0.5) + along * _r(i, k, side + 48) * 1.8 + Vector3(0, 0, _r(i, k, side + 52)) + Vector3(0, -0.3, 0)), 4 + 8 * side, tile])
 	var kinds: Array[ArrayMesh] = [_stalks(3, 0.62, 0.012, 0.16, 0.12, 1), _stalks(4, 0.46, 0.015, 0.8, 0.35, 2), _stalks(5, 0.52, 0.016, 0.3, -0.15, 3),
 		_stalks(6, 0.62, 0.017, 0.75, 0.4, 4), _stalks(3, 0.34, 0.013, 0.6, 0.4, 5)]
 	for s in 5:

@@ -1670,6 +1670,7 @@ func set_paused(on: bool) -> void:
 
 
 func quit() -> void:
+	Settings.write()
 	_drop_seats()
 	audio.stop()
 	await get_tree().create_timer(0.25).timeout # the goodbye goes out, and the sound thread lets go

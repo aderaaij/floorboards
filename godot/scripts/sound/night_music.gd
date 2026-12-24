@@ -26,6 +26,7 @@ class Track extends RefCounted:
 	var wait := 0.0
 	var played := 0.0
 	var length := 0.0
+	var deck := -1 ## Which row of faders it is on, while it plays.
 
 
 var playing := "" ## The track that is on, or coming.
@@ -59,7 +60,6 @@ func go(track: String, slow: float = 3.0, wait: float = 0.0) -> void:
 		for file: String in TRACKS[track]:
 			var p := AudioStreamPlayer.new()
 			p.stream = _stream(file, not track in ONCE)
-			p.bus = "Music"
 			add_child(p)
 			t.players.append(p)
 			t.wants.append(1.0)
@@ -94,6 +94,7 @@ func round_of(track: String) -> int:
 
 ## A short phrase over everything else, which steps back for it.
 func say(phrase: String, bus: String = "Effects", db: float = 0.0) -> void:
+	_phrase.stop()
 	_phrase.stream = _stream(phrase, false)
 	_phrase.bus = bus
 	_phrase.volume_db = db
@@ -134,24 +135,55 @@ func _process(dt: float) -> void:
 		t.played += dt
 		t.fade = move_toward(t.fade, t.fade_to, dt / maxf(0.05, t.slow))
 		if t.fade == 0.0 and t.fade_to == 0.0:
-			for p in t.players:
-				p.stop()
+			_halt(t)
 			continue
 		var stepped := _duck if _duck_for > 0.0 else 1.0
 		for i in t.players.size():
 			t.gains[i] = lerpf(t.gains[i], t.wants[i] * stepped, 1.0 - exp(-dt * (2.6 if t.wants[i] * stepped < t.gains[i] else 1.1)))
-			t.players[i].volume_db = linear_to_db(maxf(0.0001, t.gains[i] * sin(t.fade * PI / 2.0)))
+			AudioBuses.fade(AudioBuses.deck(t.deck, i), linear_to_db(maxf(0.0001, t.gains[i] * sin(t.fade * PI / 2.0))))
 
 
-## All layers in the same instant: the sound thread waits until every one of them has begun.
+## All layers in the same instant. They are made ready while they stand still, and the sound thread waits only for the moment
+## in which they are let go, too short for it to miss anything.
 func _start(t: Track) -> void:
 	t.played = 0.0
-	AudioServer.lock()
+	t.deck = _free_deck()
 	for i in t.players.size():
+		var p := t.players[i]
 		t.gains[i] = t.wants[i]
-		t.players[i].volume_db = -80.0
-		t.players[i].play()
+		AudioBuses.fade(AudioBuses.deck(t.deck, i), AudioBuses.SILENT)
+		p.bus = AudioBuses.deck(t.deck, i) # it is not playing: this is the only time that it may change
+		p.process_mode = Node.PROCESS_MODE_DISABLED
+		p.play()
+		p.process_mode = Node.PROCESS_MODE_INHERIT
+	AudioServer.lock()
+	for p in t.players:
+		p.stream_paused = false
 	AudioServer.unlock()
+
+
+func _halt(t: Track) -> void:
+	for p in t.players:
+		p.stop()
+	t.deck = -1
+
+
+## A row of faders that nobody is on, or else that of the track that has faded furthest.
+func _free_deck() -> int:
+	var quietest: Track = null
+	var taken: Array[int] = []
+	for name_ in _tracks:
+		var t := _tracks[name_]
+		if t.deck >= 0 and t.players[0].playing:
+			taken.append(t.deck)
+			if name_ != playing and (quietest == null or t.fade < quietest.fade):
+				quietest = t
+	for i in AudioBuses.DECKS:
+		if not i in taken:
+			return i
+	var deck := quietest.deck
+	_halt(quietest)
+	return deck
 
 
 func stop() -> void:

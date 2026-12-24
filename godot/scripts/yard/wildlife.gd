@@ -133,26 +133,36 @@ func _make_rabbit(scenery: Scenery) -> void:
 
 
 func _make_flies(scenery: Scenery) -> void:
+	var places := PackedVector3Array()
+	for i in 54:
+		var x := -4.0 + MeshKit.rnd(i, 81) * 48.0
+		var z := -5.5 - pow(MeshKit.rnd(i, 82), 1.5) * 17.0
+		places.append(Vector3(x, scenery.ground(x, z) + 0.5 + MeshKit.rnd(i, 83) * 1.1, z))
+	_flies = flies(places)
+	_flies_mat = _flies.material_override
+	add_child(_flies)
+
+
+## A firefly at each place, round which it flies. Its material has "awake".
+static func flies(places: PackedVector3Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.55, 0.55)
 	mm.mesh = quad
-	mm.instance_count = 54
+	mm.instance_count = places.size()
 	for i in mm.instance_count:
-		var x := -4.0 + MeshKit.rnd(i, 81) * 48.0
-		var z := -5.5 - pow(MeshKit.rnd(i, 82), 1.5) * 17.0
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, scenery.ground(x, z) + 0.5 + MeshKit.rnd(i, 83) * 1.1, z)))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, places[i]))
 		mm.set_instance_custom_data(i, Color(MeshKit.rnd(i, 84), MeshKit.rnd(i, 85), MeshKit.rnd(i, 86), MeshKit.rnd(i, 87) * 0.9))
-	_flies = MultiMeshInstance3D.new()
-	_flies.multimesh = mm
-	_flies_mat = ShaderMaterial.new()
-	_flies_mat.shader = preload("res://shaders/firefly.gdshader")
-	_flies.material_override = _flies_mat
-	_flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flies.custom_aabb = AABB(Vector3(-10, -2, -30), Vector3(60, 8, 30))
-	add_child(_flies)
+	var all := MultiMeshInstance3D.new()
+	all.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/firefly.gdshader")
+	all.material_override = mat
+	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	all.custom_aabb = AABB(Vector3(-40, -5, -50), Vector3(110, 12, 55))
+	return all
 
 
 func _process(dt: float) -> void:

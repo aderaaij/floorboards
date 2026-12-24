@@ -1,0 +1,78 @@
+# Windows, Linux and Mac
+
+Everything here was made and tried on one Mac (M5 Pro, macOS 27). **The Windows and Linux versions have never been
+started.** What could be checked without those systems was; the rest is in the list at the end.
+
+## Building
+
+    bun godot/build.ts               tests, three exports, three zips in godot/build/<version>/, and checks
+    bun godot/build.ts --no-tests windows
+
+The checks: kind of file, what is in the package (no tests, tools or notes), icon and version in the exe, and a search for the
+user name, home folder and git name of whoever builds it, also inside the packed scripts. The finished Mac app then
+plays the thousand duels below. A new version number goes in project.godot and, four times, in export_presets.cfg.
+
+Nothing is signed for Apple or Microsoft, so both systems warn the first time; README.txt in each zip says what to click.
+Smart App Control and many company computers refuse unknown programs altogether. The data is inside the exe, which some virus
+scanners distrust. If that happens, set binary_format/embed_pck to false: then a .pck lies beside it.
+
+## Picture
+
+Settings "quality": auto, low, medium, high (scripts/graphics.gd). Auto guesses from the card and scripts/platform/keeper.gd
+corrects it: down after two slow looks at the start or four in a row later, up once and only at the start.
+
+Graphics time in milliseconds on this Mac, merged game, 1440x900, with other work on the same card, so good for comparing
+levels and not as absolute numbers:
+
+| | low | medium | high |
+|---|---|---|---|
+| well, building / search | 3.0 / 4.6 | 5.6 / 9.0 | 6.5 / 10.4 |
+| barrel | 3.2 / 3.3 | 5.2 / 5.0 | 5.8 / 7.2 |
+| haystack | 4.0 / 5.2 | 7.5 / 7.3 | 9.1 / 8.8 |
+| textures, MB | 83 to 94 | 197 to 213 | 239 to 280 |
+
+Low draws fewer lines (three quarters of the window at the most), smooths edges in a cheaper way, and has one shadow map for
+the moon, no ambient shadow or glow and less grass. The number of draw calls is the same at every level (190 to 320), so a slow
+processor gains little.
+
+The first run ever makes the shaders fit for the card. With shaders this Mac had never seen, opening the three places lost
+about 7 s in all; preparing them during the title brings that to about 4 s (OpenGL: 8 s to 2 to 5 s). Later runs lose about
+0.1 s per place.
+
+Windows and Linux use Vulkan; Windows falls back to Direct3D 12 and then OpenGL by itself. Vulkan was kept because Direct3D 12
+is reported to crash Godot 4.8 on Intel graphics (godot issue 126680). OpenGL works here, with shaders that are rewritten at
+the start (scripts/platform/old_shaders.gd). To try it: `--rendering-method gl_compatibility`.
+
+## The same duel on every computer
+
+tests/test_duel_same.gd plays 1000 duels from fixed seeds and compares fingerprints. The Godot editor and the finished Mac
+app agree, both on arm64. **An Intel or AMD processor was not compared**: Rosetta is not installed here. From reading the
+rules nothing looks at risk: whole minutes, wine in whole units, only adding and dividing, no sin, pow or random numbers, and
+ordered dictionaries. To compare, start the game on the other computer with `-- --check`: it says whether the answers are the same.
+
+## Window, keys, files
+
+- The window takes most of the screen the first time and comes back where it was, unless that screen is gone.
+- In the background: 20 frames a second and softer sound. Not silent, for the bell in an online duel.
+- Started twice: the second copy keeps nothing and says so in its title.
+- 1 to 9, Q and E go by place on the keyboard, other letters by what is printed on them. F11 or Alt + Enter fills the screen.
+- Progress: `%APPDATA%\Godot\app_userdata\Hiding`, `~/.local/share/godot/app_userdata/Hiding`,
+  `~/Library/Application Support/Godot/app_userdata/Hiding`.
+
+## To try on real computers
+
+Windows and Linux, best on a laptop without a graphics card of its own:
+
+1. Unpack the zip and start it as README.txt says. Is the warning as described? Does a virus scanner object?
+2. Icon in the folder, the taskbar and the title bar. Properties, Details: Hiding, 0.6.0.
+3. Start with `-- --check` and wait a minute or two. It should say the answers are the same.
+4. Every place, one search each, and the duel: black or missing things, stutter the second time a place is opened.
+5. Settings: low, medium, high while playing. Then auto for five minutes: does it settle?
+6. F11 and Alt + Enter, twice. Move the window to another screen, close, start again.
+7. A screen scaled to 125 or 150 percent: are the words sharp and the window inside the screen?
+8. Another window in front: softer sound, less fan. Start the game a second time: the title says it keeps nothing.
+9. Close with the cross, start again: is the progress there?
+10. Touchpad: two fingers turn, pinch zooms. A French or German keyboard: numbers, Q and E, Ctrl + Z.
+11. Start with `--rendering-method gl_compatibility`: the same picture, a little brighter.
+12. Linux: under Wayland and under X11, full screen and scaling. X11 with fractional scaling is a known weak spot of Godot.
+13. An online duel between Windows and a Mac.

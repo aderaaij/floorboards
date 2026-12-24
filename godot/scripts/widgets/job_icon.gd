@@ -127,6 +127,21 @@ static func draw(on: CanvasItem, job: int, at: Vector2, faded: float, spoil: int
 			for i in 5:
 				var at_ := Vector2(1.5, 13.5).lerp(Vector2(9, -0.5), i / 4.0)
 				on.draw_line(at_, at_ + Vector2(-4.2, -2.2), f.call(STONE_LIGHT), 1.6, true)
+		Place.Job.STONE:
+			on.draw_colored_polygon([Vector2(-15, 9), Vector2(-13, -4), Vector2(-5, -13), Vector2(7, -12), Vector2(15, -2), Vector2(14, 10), Vector2(4, 15), Vector2(-9, 15)], f.call(STONE_DARK))
+			on.draw_colored_polygon([Vector2(-13, -4), Vector2(-5, -13), Vector2(7, -12), Vector2(3, -1), Vector2(-6, 2)], f.call(STONE_LIGHT))
+			on.draw_colored_polygon([Vector2(7, -12), Vector2(15, -2), Vector2(14, 10), Vector2(3, -1)], f.call(STONE_LIGHT.lerp(STONE_DARK, 0.5)))
+		Place.Job.STRAW: # A bale, tied up twice.
+			_hay(on, Rect2(-16, -11, 32, 24), f, HAY, 0.3, 30, 9)
+			for x: float in [-7.0, 7.0]:
+				on.draw_line(Vector2(x, -12), Vector2(x, 14), f.call(HAY_DARK * 0.6), 2.2, true)
+		Place.Job.BRACE: # Planks, and the two that hold them.
+			for i in 3:
+				on.draw_rect(Rect2(-16, -14 + i * 10, 32, 8.8), f.call(WOOD * (0.8 + 0.2 * MeshKit.rnd(i, 6))))
+			for x: float in [-12.0, 6.0]:
+				on.draw_rect(Rect2(x, -16, 6, 33), f.call(WOOD_DARK))
+				for i in 3:
+					on.draw_circle(Vector2(x + 3, -9.6 + i * 10), 1.3, f.call(STONE_LIGHT), true, -1, true)
 	on.draw_set_transform(Vector2.ZERO)
 
 

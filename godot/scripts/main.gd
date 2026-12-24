@@ -26,6 +26,7 @@ var rig: CameraRig
 var hud: Hud
 var audio: GameAudio
 var feel: Director
+var coach: Coach ## Lessons, hints, medals and the journal.
 
 var _outcome := "" ## How this search ended, kept while it is shown again.
 var _many := false ## Several tiles of one stroke at once: draw them all together.
@@ -81,6 +82,8 @@ func _ready() -> void:
 	add_child(feel)
 	_connect()
 	_connect_film()
+	coach = Coach.new()
+	coach.open(self)
 	_fit_pixels()
 
 	var saved := Progress.read()
@@ -157,6 +160,10 @@ func _on_night_wanted(id: String, night: int) -> void:
 
 ## To a night that was reached before, with the hideout of then. Work on another night is put aside, not thrown away.
 func go_to_night(id: String, night: int) -> void:
+	Progress.together(_go_to_night.bind(id, night))
+
+
+func _go_to_night(id: String, night: int) -> void:
 	_save()
 	var was: Dictionary = kept.get(id, {})
 	if was.has("now") and was.phase != "end" and was.now.night == night:
@@ -167,6 +174,7 @@ func go_to_night(id: String, night: int) -> void:
 		return
 	if was.has("now") and was.phase != "end":
 		NightBook.put_aside(id, was)
+	NightBook.taken(id, night)
 	kept[id] = page
 	_leave_front()
 	hud.pause.visible = false
@@ -175,10 +183,23 @@ func go_to_night(id: String, night: int) -> void:
 	_save()
 
 
+## Somebody came to this night twice, with two hideouts. The one is put away and the other taken up.
+func _other_hideout() -> void:
+	if phase in ["brief", "build", "found"] and NightBook.others(place.id(), state.night) > 0:
+		Progress.together(func() -> void:
+			_save()
+			kept[place.id()] = NightBook.swap(place.id(), kept[place.id()])
+			set_paused(false)
+			hud.card.visible = false
+			_enter(place.id())
+			_save())
+		hud.say("This is the other hideout you have for this night. The first one is kept.")
+
+
 # --- Places ------------------------------------------------------------------------------------------------------
 
 static func view_for(id: String) -> PlaceView:
-	return BarrelView.new() if id == "barrel" else HaystackView.new() if id == "haystack" else WellView.new()
+	return BarrelView.new() if id == "barrel" else HaystackView.new() if id == "haystack" else HorseView.new() if id == "horse" else WellView.new()
 
 
 ## Goes to a place and takes up where it was left.
@@ -238,6 +259,7 @@ func open_places() -> void:
 			open_.append((n == now and not done) or (n <= most and not NightBook.open(id, n).is_empty()))
 			survived.append(n < most or done or NightBook.is_finished(id))
 			medals.append(NightBook.medal(id, n))
+			survived[-1] = survived[-1] or medals[-1] > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
 			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "medals": medals})
 	front.open_places(list)
@@ -275,7 +297,12 @@ func _connect() -> void:
 	front.back_wanted.connect(func() -> void: Shutters.through(self, _leave_front))
 	front.duel_wanted.connect(_open_duel)
 	front.quit_wanted.connect(quit)
-	hud.card_other.pressed.connect(_start_over)
+	hud.card_other.pressed.connect(func() -> void:
+		if phase == "end":
+			_start_over()
+		else:
+			_other_hideout())
+	hud.other_wanted.connect(_other_hideout)
 	hud.undo_pressed.connect(undo)
 	hud.restart_pressed.connect(restart)
 	hud.come_pressed.connect(let_him_come)
@@ -332,6 +359,7 @@ func choose(j: int) -> void:
 	else:
 		job = j
 		audio.play("click", -8.0)
+		coach.chose(j)
 	refresh()
 
 
@@ -359,6 +387,7 @@ func _perform(j: int, at: Vector3i, n: int = 0) -> void:
 	if n < 3: # a long stroke is not a hundred spades
 		view.worked(j, at, was, state)
 	feel.did(j, at, was, state, n)
+	coach.worked(j, at, was)
 	if state.minutes_left <= 0.0 and not pressure:
 		hud.say("No minutes left. You can still move, undo, or let him come.")
 	if not _many:
@@ -370,6 +399,7 @@ func _perform(j: int, at: Vector3i, n: int = 0) -> void:
 func undo() -> void:
 	if phase != "build" or history.is_empty():
 		return
+	_end_stroke() # dragging on would be new work that no undo knows of
 	var h: Dictionary = history.pop_back()
 	var was := state
 	state = place.spend_minutes(h.state, spent - float(h.spent))
@@ -384,6 +414,7 @@ func undo() -> void:
 func restart() -> void:
 	if phase != "build" or _untouched():
 		return
+	_end_stroke()
 	_remember()
 	feel.undone(state, night_start)
 	state = night_start
@@ -404,6 +435,7 @@ func _begin_night(s: GameState) -> void:
 	night_start = s
 	if s.visit == 0:
 		evening = s
+		NightBook.begin(place.id(), s)
 	history.clear()
 	_tick = 0.0
 	_zero_for = 0.0
@@ -416,15 +448,18 @@ func _begin_night(s: GameState) -> void:
 	view.end_search()
 	view.begin_night(s)
 	audio.hush(0.0)
+	coach.began()
 
 
 func _brief() -> void:
 	phase = "brief"
 	var n := place.night_info(state.night, state.visit)
-	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", "",
+	var other := "Take the other hideout you have for this night" if NightBook.others(place.id(), state.night) > 0 else ""
+	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", other,
 		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else 1, "checks": n.checks})
 	_seat_card.call_deferred()
 	audio.cue("card_open")
+	coach.brief()
 	refresh()
 
 
@@ -435,12 +470,13 @@ func _seat_card() -> void:
 
 
 func _ending() -> void:
-	phase = "end"
-	hud.lay_card(false)
-	NightBook.finish(place.id())
-	hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
-	refresh()
-	_save()
+	Progress.together(func() -> void:
+		phase = "end"
+		hud.lay_card(false)
+		NightBook.finish(place.id())
+		hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
+		refresh()
+		_save())
 
 
 func _card_done() -> void:
@@ -456,33 +492,45 @@ func _card_done() -> void:
 	refresh()
 
 
-func _start_over() -> void:
-	set_paused(false)
-	_begin_night(place.new_game())
-	_show()
-	rig.standard(layer)
-	_brief()
+## Whatever begins now, the hideout of this night can be found again.
+func _put_aside() -> void:
 	_save()
+	if kept.has(place.id()) and kept[place.id()].phase != "end":
+		NightBook.put_aside(place.id(), kept[place.id()])
+
+
+func _start_over() -> void:
+	Progress.together(func() -> void:
+		_put_aside()
+		set_paused(false)
+		_begin_night(place.new_game())
+		_show()
+		rig.standard(layer)
+		_brief()
+		_save())
 
 
 ## The same night in an untouched place, for a hideout that has gone wrong beyond repair.
 func _start_fresh() -> void:
-	hud.card.visible = false
-	set_paused(false)
-	_begin_night(place.fresh_night(state.night))
-	phase = "build"
-	audio.play("undo")
-	_leave_search()
+	Progress.together(func() -> void:
+		_put_aside()
+		hud.card.visible = false
+		set_paused(false)
+		_begin_night(place.fresh_night(state.night))
+		phase = "build"
+		audio.play("undo")
+		_leave_search())
 
 
 ## The whole night again, for when the gap is too short to put things right.
 func _start_evening() -> void:
-	hud.card.visible = false
-	set_paused(false)
-	_begin_night(evening)
-	phase = "build"
-	audio.play("undo")
-	_leave_search()
+	Progress.together(func() -> void:
+		hud.card.visible = false
+		set_paused(false)
+		_begin_night(evening)
+		phase = "build"
+		audio.play("undo")
+		_leave_search())
 
 
 ## What follows when this patrol is survived: the gap before the next, or the next night. Null after the last night.
@@ -671,10 +719,16 @@ func _finish() -> void:
 	if rig.guided:
 		view.frame_result()
 	hud.onward.grab_focus(true)
-	_save()
+	Progress.together(func() -> void: # the night, its buttons and its page belong together
+		_save()
+		coach.finished())
 
 
 func onward() -> void:
+	Progress.together(_onward)
+
+
+func _onward() -> void:
 	if phase == "found":
 		var s := night_start
 		_begin_night(s)
@@ -781,6 +835,7 @@ func refresh() -> void:
 	var again := state.visit > 0 and evening.visit == 0 and phase != "end"
 	hud.evening.visible = again and phase == "found"
 	hud.pause_evening.visible = again
+	hud.pause_other.visible = phase in ["brief", "build", "found"] and NightBook.others(place.id(), state.night) > 0
 	hud.pause_fresh.text = view.fresh_words
 	hud.pause_fresh.visible = fresh and phase != "end"
 	hud.undo.disabled = history.is_empty()
@@ -980,7 +1035,9 @@ func _input(e: InputEvent) -> void:
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
-		if not front.visible:
+		if hud.journal.visible:
+			coach.screen.close()
+		elif not front.visible:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
 	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
@@ -1077,6 +1134,7 @@ func set_paused(on: bool) -> void:
 
 func quit() -> void:
 	_save()
+	Settings.write()
 	audio.stop()
 	await get_tree().create_timer(0.12).timeout # the sound thread lets go of the loops
 	get_tree().quit()
@@ -1093,8 +1151,8 @@ func _save_soon() -> void:
 
 func _save() -> void:
 	_save_in = -1.0
-	if state == null:
-		return
+	if state == null or (kept.is_empty() and state.night == 1 and state.visit == 0 and _untouched()):
+		return # nothing was played yet
 	var now := state
 	var start := night_start
 	var how := _outcome if phase == "search" and _outcome else phase # what happened stays so while it is shown again

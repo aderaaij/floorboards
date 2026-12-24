@@ -46,7 +46,6 @@ var _grass_on: MultiMeshInstance3D
 var _fringe: MultiMeshInstance3D
 var _tufts: Array[MultiMeshInstance3D] = []
 var _window: MeshInstance3D
-var _window_glow: Sprite3D
 var _window_light := 1.0
 var _house := Vector3.ZERO
 var _weather := Weather.new()
@@ -293,23 +292,35 @@ func _banks() -> void:
 	for at: Array in [[-17.0, 2.4, 0.55], [-36.0, 3.8, 0.8], [-62.0, 5.0, 1.0], [-95.0, 6.5, 1.0], [-138.0, 8.5, 1.0], [-172.0, 12.0, 1.0]]:
 		var z: float = at[0]
 		var high: float = at[1]
-		var quad := QuadMesh.new()
-		quad.size = Vector2(330.0, high)
-		var m := MeshInstance3D.new()
-		m.mesh = quad
+		var m := bank(Vector2(330.0, high), at[2])
 		m.position = Vector3(20.0, ground(20.0, z) + high * 0.36, z)
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/mist.gdshader")
-		m.material_override = mat
-		m.transparency = 1.0 - float(at[2])
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_mist.append(m)
-		_mist_mats.append(mat)
+		_mist_mats.append(m.material_override)
+
+
+## One bank of mist, for any landscape.
+static func bank(size: Vector2, thick: float) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/mist.gdshader")
+	m.material_override = mat
+	m.transparency = 1.0 - thick
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
 
 
 ## Rain or leaves: a box full of them above the yard, moved by the shader alone.
 func _carried(count: int, size: Vector2, colour: Color, speed: Vector3, tumble: float) -> MultiMeshInstance3D:
+	var inst := carried(count, size, colour, speed, tumble)
+	add_child(inst)
+	return inst
+
+
+static func carried(count: int, size: Vector2, colour: Color, speed: Vector3, tumble: float) -> MultiMeshInstance3D:
 	var quad := QuadMesh.new()
 	quad.size = size
 	var mm := MultiMesh.new()
@@ -330,7 +341,6 @@ func _carried(count: int, size: Vector2, colour: Color, speed: Vector3, tumble: 
 	inst.material_override = mat
 	inst.custom_aabb = AABB(Vector3(-10, 0, -24), Vector3(60, 9, 24))
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(inst)
 	return inst
 
 
@@ -340,6 +350,17 @@ func _farm() -> void:
 	var z := on.z - 6.0
 	var x := on.x + 3.0
 	_house = Vector3(x, ground(x, z) - 0.1, z)
+	var m := _add(farm_kit().mesh(), Color.WHITE, 0)
+	m.position = _house
+	m.scale = Vector3.ONE * 0.78
+	m.rotation.y = 0.28
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_window = farm_window()
+	m.add_child(_window)
+
+
+## A house and its shed, with the front along z.
+static func farm_kit() -> MeshKit:
 	var kit := MeshKit.new()
 	var wall := Color("6f757c")
 	var roof := Color("3f4350")
@@ -351,26 +372,32 @@ func _farm() -> void:
 	kit.box(Transform3D(Basis.IDENTITY, Vector3(-0.4, 0.8, 1.62)), Vector3(0.8, 1.6, 0.1), Color("353a44"))
 	kit.box(Transform3D(Basis.IDENTITY, Vector3(-4.6, 0.8, 0.3)), Vector3(3.2, 1.6, 2.6), wall * 0.75) # the shed
 	kit.quad(Vector3(-6.4, 1.5, 1.9), Vector3(-2.7, 1.5, 1.9), Vector3(-2.7, 2.5, -1.2), Vector3(-6.4, 2.5, -1.2), Vector3(0, 1, 0.4), roof * 0.9)
-	var m := _add(kit.mesh(), Color.WHITE, 0)
-	m.position = _house
-	m.scale = Vector3.ONE * 0.78
-	m.rotation.y = 0.28
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return kit
+
+
+static func farm_window() -> MeshInstance3D:
 	var pane := QuadMesh.new()
 	pane.size = Vector2(0.85, 0.85)
-	_window = MeshInstance3D.new()
-	_window.mesh = pane
+	var window := MeshInstance3D.new()
+	window.mesh = pane
 	var lit := StandardMaterial3D.new()
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.disable_fog = true
-	_window.material_override = lit
-	_window.position = Vector3(1.35, 1.25, 1.66)
-	_window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.add_child(_window)
-	_window_glow = glow_sprite(5.0)
-	(_window_glow.material_override as StandardMaterial3D).no_depth_test = false
-	_window_glow.position = Vector3(1.35, 1.25, 1.9)
-	m.add_child(_window_glow)
+	window.material_override = lit
+	window.position = Vector3(1.35, 1.25, 1.66)
+	window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var glow := glow_sprite(5.0)
+	(glow.material_override as StandardMaterial3D).no_depth_test = false
+	glow.position.z = 0.24
+	window.add_child(glow)
+	return window
+
+
+## on: how much of the candle is left, 0 to 1.
+static func light_window(window: MeshInstance3D, on: float) -> void:
+	var f := on * (0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.005))
+	(window.material_override as StandardMaterial3D).albedo_color = Color(0.10, 0.12, 0.16).lerp(Color(1.05, 0.93, 0.74), f)
+	(window.get_child(0) as Sprite3D).modulate = Color(1.0, 0.95, 0.85, 0.34 * f)
 
 
 static func model(path: String) -> Mesh:
@@ -643,9 +670,7 @@ func _process(dt: float) -> void:
 	# somebody at the farm blows the candle out in time, and does not light it again while they are about
 	var up := _way < HOUSE_WAY - 0.16 and not _hush
 	_window_light = move_toward(_window_light, 1.0 if up else 0.0, dt * (3.0 if not up else 0.5))
-	var f := _window_light * (0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.005))
-	(_window.material_override as StandardMaterial3D).albedo_color = Color(0.10, 0.12, 0.16).lerp(Color(1.05, 0.93, 0.74), f)
-	_window_glow.modulate = Color(1.0, 0.95, 0.85, 0.34 * f)
+	light_window(_window, _window_light)
 
 
 ## z is the front of what is left of the block. The turf in front of it is gone, and so is the front of the ring.

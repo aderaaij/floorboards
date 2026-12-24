@@ -26,17 +26,21 @@ class Bus extends RefCounted:
 static var bus := Bus.new()
 static var _values: Dictionary = {}
 static var _read := false
+static var _late: Dictionary = {} ## Changed and not written yet.
 
 
 static func get_value(key: String) -> Variant:
 	if not _read:
 		_read = true
-		Progress.start()
 		var kept: Dictionary = Progress.read().settings
 		for k: String in DEFAULTS:
 			var v: Variant = kept.get(k)
 			if v is int and DEFAULTS[k] is float:
 				v = float(v)
+			if v is float:
+				v = clampf(v, 0.0, 1.0) if is_finite(v) else DEFAULTS[k]
+			if k == "quality" and not v in ["auto", "low", "medium", "high"]:
+				continue
 			if typeof(v) == typeof(DEFAULTS[k]):
 				_values[k] = v
 	return _values.get(key, DEFAULTS[key])
@@ -50,10 +54,20 @@ static func all() -> Dictionary:
 	return out
 
 
-static func put(key: String, value: Variant) -> void:
+## soon: it holds at once, and whoever says so calls write() when the hand comes to rest.
+static func put(key: String, value: Variant, soon: bool = false) -> void:
 	assert(DEFAULTS.has(key))
 	if get_value(key) == value:
 		return
 	_values[key] = value
-	Progress.save_settings({key: value})
+	_late[key] = value
+	if not soon:
+		write()
 	bus.changed.emit(key)
+
+
+## Writes what was changed with soon.
+static func write() -> void:
+	if not _late.is_empty():
+		Progress.save_settings(_late)
+		_late = {}

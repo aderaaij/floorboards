@@ -14,6 +14,7 @@ var cellar: Cellar
 var body: BarrelBody
 var wine: Wine
 var tap: BarrelTap
+var friends: Comrades
 
 var _walls: MeshInstance3D
 var _hoses: MeshInstance3D
@@ -75,6 +76,8 @@ func _ready() -> void:
 	soldier.over_reach = Vector3(0.1, -0.62, (HATCH_Z - STAND_Z) / SIZE)
 	soldier.visible = false
 	soldier.shine(0.0)
+	friends = Comrades.new()
+	add_child(friends)
 	marks = Marks.new()
 	add_child(marks)
 	_dust = Dust.new()
@@ -381,6 +384,7 @@ func start_search(r: SearchResult) -> void:
 	soldier.shine(1.0)
 	_was_at = _spot(r.frames[0])
 	soldier.place(_was_at)
+	friends.come(soldier.who == Cast.SERGEANT) # the third night: He brought friends
 	hover(0, null, false)
 	rig.standard(0)
 
@@ -390,6 +394,7 @@ func end_search() -> void:
 	_drawn = null
 	soldier.visible = false
 	soldier.shine(0.0)
+	friends.come(false)
 	cellar.show_visitor(CellarLife.NOBODY, CellarLife.NOBODY)
 	_rod.visible = false
 	tap.turn(false)
@@ -482,6 +487,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		soldier.hold(BarrelTap.KEY)
 	soldier.act(dt, at, "found" if a.pose == "found" and not _rod.visible else _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
 	cellar.show_visitor(soldier.lantern.global_position, at)
+	friends.act(dt, at, a.pose == "found", soldier.going, 1.0 if not fast else 2.5)
 	_push_rod(a, b, part, phase)
 	_run_tap(a, i, phase)
 	if a.pose == "found" and not _knocked:

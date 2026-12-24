@@ -30,9 +30,9 @@ var _yard := 1.0
 
 
 func _ready() -> void:
-	_crickets = _bed("crickets")
-	_wind = _bed("wind")
-	_vault = _bed("vault")
+	_crickets = _bed("crickets", "Crickets")
+	_wind = _bed("wind", "Wind")
+	_vault = _bed("vault", "Vault")
 	for i in 3:
 		_far.append(_player())
 	_bell = _player()
@@ -48,12 +48,13 @@ func _player() -> AudioStreamPlayer:
 	return p
 
 
-func _bed(file: String) -> AudioStreamPlayer:
+func _bed(file: String, fader: String) -> AudioStreamPlayer:
 	var p := _player()
+	p.bus = fader
+	AudioBuses.fade(fader, AudioBuses.SILENT)
 	var s: AudioStreamOggVorbis = load(DIR + file + ".ogg")
 	s.loop = true
 	p.stream = s
-	p.volume_db = -80.0
 	p.play()
 	return p
 
@@ -78,9 +79,9 @@ func _process(dt: float) -> void:
 	_clock += dt
 	_yard = move_toward(_yard, 1.0 if where == "yard" else 0.0, dt / 1.5)
 	var breeze := 0.5 + 0.28 * sin(_clock * 0.21) + 0.22 * sin(_clock * 0.083 + 1.0) # never the same for long
-	_crickets.volume_db = linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-12.5, -44.0, hushed))))
-	_wind.volume_db = linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-22.0, -13.0, breeze) + hushed * 3.0)))
-	_vault.volume_db = linear_to_db(maxf(0.0001, (1.0 - _yard) * db_to_linear(-7.0 - hushed * 3.0)))
+	AudioBuses.fade("Crickets", linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-12.5, -44.0, hushed)))))
+	AudioBuses.fade("Wind", linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-22.0, -13.0, breeze) + hushed * 3.0))))
+	AudioBuses.fade("Vault", linear_to_db(maxf(0.0001, (1.0 - _yard) * db_to_linear(-7.0 - hushed * 3.0))))
 	if _strokes > 0:
 		_stroke_in -= dt
 		if _stroke_in <= 0.0:
