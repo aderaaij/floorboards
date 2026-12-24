@@ -47,10 +47,10 @@ var _drag := 0 ## The mouse button that is moving the view.
 var _swipe := 0.0
 var _save_in := -1.0
 var _own_view := false ## The player chose a layer during the search.
-var _fullscreen := false
 var _tip_time := 0.0
 var _coming: GameState ## What follows when this patrol is survived, and the state it was worked out for.
 var _coming_after: GameState
+var front: FrontScreen
 
 
 func _ready() -> void:
@@ -66,18 +66,103 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = Hud.new()
 	canvas.add_child(hud)
+	front = FrontScreen.new()
+	front.audio = audio
+	canvas.add_child(front)
+	hud.front = front
+	hud.places = front.places
+	hud.sound.visible = false # it is among the settings
 	_connect()
 	_fit_pixels()
 
 	var saved := Progress.read()
-	var set_: Dictionary = saved.settings
 	kept = saved.places
-	_set_sound(bool(set_.get("sound", true)))
-	pressure = bool(set_.get("pressure", false))
+	audio.set_on(bool(Settings.get_value("sound")))
+	pressure = bool(Settings.get_value("pressure"))
 	hud.pressure.set_pressed_no_signal(pressure)
-	if bool(set_.get("fullscreen", false)):
-		_set_fullscreen(true)
+	SettingsPanel.apply_fullscreen()
+	Settings.bus.changed.connect(_on_setting)
 	_enter(saved.place)
+	if not "--no-title" in OS.get_cmdline_user_args():
+		open_title()
+
+
+# --- The title and the choice of a place -------------------------------------------------------------------------
+
+## While the front screen is there the place behind it does not draw and does not move.
+func _show_front() -> void:
+	_end_stroke()
+	_drag = 0
+	get_viewport().disable_3d = true
+	view.process_mode = PROCESS_MODE_DISABLED
+	hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	hud.visible = false
+	audio.night("yard")
+	audio.hush(0.0)
+
+
+func open_title() -> void:
+	var first := kept.is_empty()
+	if not first: # nothing is written before something was played
+		_save()
+	hud.pause.visible = false
+	_show_front()
+	var n := place.night_info(state.night, state.visit)
+	front.open_title("%s, night %d: %s" % [place.title(), state.night, n.title] if phase != "end" else "%s, never found" % place.title(), first)
+
+
+## Back to the game, wherever it was.
+func _leave_front() -> void:
+	if not front.visible:
+		return
+	front.close()
+	get_viewport().disable_3d = false
+	view.process_mode = PROCESS_MODE_INHERIT
+	hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	hud.visible = true
+	audio.night("cellar" if place.id() == "barrel" else "yard")
+	if hud.pause.visible:
+		hud.pause_go.grab_focus(true)
+	elif hud.card.visible:
+		hud.card_go.grab_focus(true)
+	else:
+		hud.release_focus_now()
+
+
+func _on_places_wanted() -> void:
+	if front.visible:
+		open_places()
+	else:
+		Shutters.through(self, open_places)
+
+
+func _on_night_wanted(id: String, night: int) -> void:
+	audio.cue("menu_open")
+	Shutters.through(self, func() -> void:
+		if night == 0:
+			_choose_place(id)
+		else:
+			go_to_night(id, night))
+
+
+## To a night that was reached before, with the hideout of then. Work on another night is put aside, not thrown away.
+func go_to_night(id: String, night: int) -> void:
+	_save()
+	var was: Dictionary = kept.get(id, {})
+	if was.has("now") and was.phase != "end" and was.now.night == night:
+		_choose_place(id)
+		return
+	var page := NightBook.open(id, night)
+	if page.is_empty():
+		return
+	if was.has("now") and was.phase != "end":
+		NightBook.put_aside(id, was)
+	kept[id] = page
+	_leave_front()
+	hud.pause.visible = false
+	hud.card.visible = false
+	_enter(id)
+	_save()
 
 
 # --- Places ------------------------------------------------------------------------------------------------------
@@ -106,6 +191,8 @@ func _enter(id: String) -> void:
 		layer = state.player.z
 	else:
 		_begin_night(place.new_game())
+	if evening.visit == 0:
+		NightBook.begin(id, evening)
 	hud.set_place(jobs, state.depth, view)
 	if was.get("phase", "") == "end":
 		_ending()
@@ -122,17 +209,31 @@ func _enter(id: String) -> void:
 
 func open_places() -> void:
 	_save()
+	_show_front()
 	var list: Array[Dictionary] = []
 	for id in Place.all_ids():
 		var p := Place.by_id(id)
 		var was: Dictionary = kept.get(id, {})
-		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": was.now.night if was.has("now") else 1,
-			"done": was.get("phase", "") == "end", "begun": was.has("now"), "here": id == place.id()})
-	hud.open_places(list)
+		var now: int = was.now.night if was.has("now") else 1
+		var most := NightBook.reached(id, now)
+		var done: bool = was.get("phase", "") == "end"
+		var titles: Array[String] = []
+		var open_: Array[bool] = []
+		var survived: Array[bool] = []
+		var medals: Array[int] = []
+		for n in range(1, p.night_count() + 1):
+			titles.append(p.night_info(n).title)
+			open_.append((n == now and not done) or (n <= most and not NightBook.open(id, n).is_empty()))
+			survived.append(n < most or done or NightBook.is_finished(id))
+			medals.append(NightBook.medal(id, n))
+		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
+			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "medals": medals})
+	front.open_places(list)
 
 
 func _choose_place(id: String) -> void:
-	hud.close_places(false)
+	_leave_front()
+	hud.pause.visible = false
 	audio.play("click", -4.0)
 	if id != place.id():
 		_enter(id)
@@ -143,23 +244,31 @@ func _choose_place(id: String) -> void:
 
 func _open_duel() -> void:
 	_save()
-	audio.stop()
-	SceneSwap.swap(self, "res://scenes/duel.tscn")
+	Shutters.through(self, func() -> void:
+		audio.stop()
+		get_viewport().disable_3d = false
+		get_window().content_scale_factor = 1.0
+		SceneSwap.swap(self, "res://scenes/duel.tscn"))
 
 
 func _connect() -> void:
 	hud.job_picked.connect(choose)
 	hud.job_hovered.connect(func(j: int) -> void: _at_once = j)
 	hud.check_hovered.connect(_point_check)
-	hud.places_wanted.connect(open_places)
-	hud.place_picked.connect(_choose_place)
-	hud.duel_wanted.connect(_open_duel)
+	hud.places_wanted.connect(_on_places_wanted)
+	hud.title_wanted.connect(func() -> void: Shutters.through(self, open_title))
+	front.continue_wanted.connect(func() -> void: Shutters.through(self, _leave_front))
+	front.places_wanted.connect(_on_places_wanted)
+	front.night_wanted.connect(_on_night_wanted)
+	front.back_wanted.connect(func() -> void: Shutters.through(self, _leave_front))
+	front.duel_wanted.connect(_open_duel)
+	front.quit_wanted.connect(quit)
 	hud.card_other.pressed.connect(_start_over)
 	hud.undo_pressed.connect(undo)
 	hud.restart_pressed.connect(restart)
 	hud.come_pressed.connect(let_him_come)
-	hud.pressure_toggled.connect(_on_pressure)
-	hud.sound_toggled.connect(_set_sound)
+	hud.pressure_toggled.connect(func(on: bool) -> void: Settings.put("pressure", on))
+	hud.sound_toggled.connect(func(on: bool) -> void: Settings.put("sound", on))
 	hud.layer_picked.connect(set_layer)
 	hud.layer_stepped.connect(func(by: int) -> void: set_layer(layer + by))
 	hud.view_reset.connect(reset_view)
@@ -169,7 +278,7 @@ func _connect() -> void:
 	hud.card_done.connect(_card_done)
 	hud.pause_wanted.connect(func() -> void: set_paused(true))
 	hud.resumed.connect(func() -> void: set_paused(false))
-	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not _fullscreen))
+	hud.fullscreen_toggled.connect(_toggle_fullscreen)
 	hud.start_over.connect(_start_over)
 	hud.fresh_wanted.connect(_start_fresh)
 	hud.evening_wanted.connect(_start_evening)
@@ -179,6 +288,7 @@ func _connect() -> void:
 ## Very large windows are drawn at about 1600 lines and scaled up. The interface stays sharp.
 func _fit_pixels() -> void:
 	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+	get_window().content_scale_factor = 1.1 if get_window().size.x < 1200 else 1.0 # the small words stay readable
 
 
 # --- Building ----------------------------------------------------------------------------------------------------
@@ -282,12 +392,23 @@ func _begin_night(s: GameState) -> void:
 func _brief() -> void:
 	phase = "brief"
 	var n := place.night_info(state.night, state.visit)
-	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work")
+	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", "",
+		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else 1, "checks": n.checks})
+	_seat_card.call_deferred()
+	audio.cue("card_open")
 	refresh()
+
+
+## The sheet lies on the side where it does not cover whoever has to hide.
+func _seat_card() -> void:
+	var at := rig.unproject_position(view.hider.global_position).x / hud.size.x
+	hud.lay_card(at < 0.45)
 
 
 func _ending() -> void:
 	phase = "end"
+	hud.lay_card(false)
+	NightBook.finish(place.id())
 	hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
 	refresh()
 	_save()
@@ -296,8 +417,9 @@ func _ending() -> void:
 func _card_done() -> void:
 	audio.play("click", -4.0)
 	if phase == "end":
-		open_places()
+		_on_places_wanted()
 		return
+	_leave_front()
 	hud.card.visible = false
 	phase = "build"
 	if state.night == 1 and state.visit == 0 and history.is_empty() and view.first_words:
@@ -467,6 +589,7 @@ func onward() -> void:
 
 
 func _leave_search() -> void:
+	_leave_front()
 	_own_view = false
 	hud.release_focus_now()
 	_show()
@@ -516,7 +639,7 @@ func _play(dt: float) -> void:
 func refresh() -> void:
 	var n := place.night_info(state.night, state.visit)
 	var building := phase in ["build", "brief", "end"]
-	hud.minutes.text = str(ceili(state.minutes_left))
+	hud.show_minutes(ceili(state.minutes_left))
 	hud.minutes_label.text = ("minute" if state.minutes_left == 1.0 else "minutes") + (view.clock_words if state.visit == 0 else " until\nthe next patrol")
 	hud.clock.visible = building
 	var heat := maxf(0.0, 1.0 - state.minutes_left / (state.minutes_total * 0.4))
@@ -711,12 +834,10 @@ func _input(e: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
-		_set_fullscreen(not _fullscreen)
+		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
-		if hud.places.visible:
-			hud.close_places(true)
-		else:
+		if not front.visible:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
 	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
@@ -763,32 +884,29 @@ func _on_pressure(on: bool) -> void:
 	pressure = on
 	_tick = 0.0
 	_zero_for = 0.0
-	if phase == "build":
+	hud.pressure.set_pressed_no_signal(on)
+	hud.pressure.queue_redraw()
+	if phase == "build" and not hud.covered():
 		hud.say("The clock runs while you think. A minute every four seconds." if on else "The clock waits for you again.")
-	_save_soon()
 
 
-func _set_sound(on: bool) -> void:
-	audio.set_on(on)
-	hud.sound.set_pressed_no_signal(on)
-	hud.pause_sound.set_pressed_no_signal(on)
-	hud.sound.queue_redraw()
-	hud.pause_sound.queue_redraw()
-	_save_soon()
+func _on_setting(key: String) -> void:
+	if key == "sound":
+		audio.set_on(bool(Settings.get_value("sound")))
+	elif key == "pressure":
+		_on_pressure(bool(Settings.get_value("pressure")))
 
 
-func _set_fullscreen(on: bool) -> void:
-	_fullscreen = on
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
-	hud.pause_full.set_pressed_no_signal(on)
-	hud.pause_full.queue_redraw()
-	_save_soon()
+func _toggle_fullscreen() -> void:
+	Settings.put("fullscreen", DisplayServer.window_get_mode() < DisplayServer.WINDOW_MODE_FULLSCREEN)
+	SettingsPanel.apply_fullscreen()
 
 
 func set_paused(on: bool) -> void:
 	if on == hud.pause.visible:
 		return
 	hud.open_pause(on)
+	audio.cue("menu_open" if on else "menu_close")
 	_end_stroke()
 	_drag = 0
 	if not on:
@@ -827,7 +945,7 @@ func _save() -> void:
 		start = now
 	var done := phase == "end" or (phase == "survived" and _following() == null)
 	kept[place.id()] = {"now": now, "start": start, "evening": evening if start.visit > 0 else start, "phase": "end" if done else "build"}
-	Progress.save(place.id(), kept, {"sound": audio.on, "pressure": pressure, "fullscreen": _fullscreen})
+	Progress.save(place.id(), kept, Settings.all())
 
 
 func _process(dt: float) -> void:
@@ -836,7 +954,7 @@ func _process(dt: float) -> void:
 		_save_in -= dt
 		if _save_in <= 0.0:
 			_save()
-	if hud.pause.visible or hud.places.visible:
+	if hud.pause.visible or front.visible:
 		return
 	match phase:
 		"build":

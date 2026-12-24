@@ -9,8 +9,12 @@ const WORD: Array[String] = ["H", "i", "d", "i", "n", "g"]
 const CAPS := 3.0 ## How tall the H is.
 const LIFT := 0.96 ## How far the letters stand above the grass: room for the tail of the g.
 const DEEP := 0.42
-const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-12.5, 0, -15), "barrel": Vector3(-0.4, 0, -20.5), "haystack": Vector3(12.0, 0, -14.5)}
-const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack": 5.4}
+const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-12.5, 0, -15), "barrel": Vector3(-0.4, 0, -20.5), "haystack": Vector3(12.0, 0, -14.5), "horse": Vector3(4.6, 0, -12.6)}
+const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack": 5.4, "horse": 5.0}
+## For a place this picture has never heard of: something under a cloth, here.
+const SPARE: Array[Vector3] = [Vector3(-6.2, 0, -12.8), Vector3(-19.0, 0, -12.6), Vector3(18.5, 0, -12.0)]
+
+static var more: Array[String] = [] ## Places to show besides those of Place, for trying them out.
 const PACE := 1.75
 ## Round the letters: before them to the right, behind them to the left.
 const ROUND: Array[Vector3] = [Vector3(-15.5, 0, 2.7), Vector3(7.4, 0, 2.7), Vector3(8.6, 0, 1.2), Vector3(8.6, 0, -1.6), Vector3(7.4, 0, -2.9), Vector3(-15.5, 0, -2.9)]
@@ -24,6 +28,8 @@ var soldier: SoldierFigure
 var hider: HiderFigure
 var above := false ## Looking down on the village.
 var spot := 0 ## Which letter they are hiding at.
+
+var spots: Dictionary[String, Vector3] = {} ## Where each place stands.
 
 var _moon: DirectionalLight3D
 var _env: Environment
@@ -46,6 +52,13 @@ var _time := 0.0
 
 
 func _ready() -> void:
+	var spare := 0
+	for id: String in Place.all_ids() + more:
+		if PLACES.has(id):
+			spots[id] = PLACES[id]
+		else:
+			spots[id] = SPARE[spare % SPARE.size()]
+			spare += 1
 	_sky()
 	_ground()
 	_houses()
@@ -80,6 +93,7 @@ static func _flat(tint: Color = Color.WHITE) -> ShaderMaterial:
 	m.shader = preload("res://shaders/matte.gdshader")
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("mask_mode", 0)
+	m.set_shader_parameter("cut_z", 1000.0) # nothing is cut open here
 	return m
 
 
@@ -227,6 +241,11 @@ func _houses() -> void:
 		[Vector3(9.8, 0, -23.0), 0.2, Vector3(5.6, 4.9, 4.2)], [Vector3(-15.4, 0, -26.5), 0.25, Vector3(5, 4.6, 4)],
 		[Vector3(3.6, 0, -29.5), 0.05, Vector3(5.4, 4.8, 4)], [Vector3(-3.8, 0, -31.0), -0.3, Vector3(4.6, 4.6, 4)], [Vector3(18.4, 0, -24.8), -0.35, Vector3(5, 4.6, 4)]]
 	for i in list.size():
+		var taken := false # a place may want the ground of a house
+		for id in spots:
+			taken = taken or (spots[id] - (list[i][0] as Vector3)).length() < 3.6
+		if taken:
+			continue
 		_house(kit, list[i][0], list[i][1], list[i][2], i * 3 + 1)
 	_house(kit, Vector3(18.6, 0, -16.6), -0.55, Vector3(8.0, 7.0, 5.6), 40, true)
 	_house(kit, Vector3(1.6, 0, -24.0), 0.0, Vector3(8.4, 6.4, 5.0), 50) # the inn, behind its barrel
@@ -236,7 +255,7 @@ func _houses() -> void:
 func _landmarks() -> void:
 	# the well
 	var kit := MeshKit.new()
-	var mid := PLACES.well
+	var mid := spots.well
 	var stone := Color("8b9aa4")
 	for row in 3:
 		for k in 12:
@@ -255,7 +274,7 @@ func _landmarks() -> void:
 				kit.box(Transform3D(Basis(Vector3.RIGHT, s * 0.62), mid + Vector3(-1.65 + k * 0.66, 4.35 - row * 0.35, s * (0.3 + row * 0.5))), Vector3(0.63, 0.08, 0.7),
 					wood * (0.72 + 0.28 * MeshKit.rnd(k, row, int(s) + 4)), 0.05, k * 9 + row)
 	# the barrel, as tall as the inn's door is not
-	mid = PLACES.barrel
+	mid = spots.barrel
 	var profile := PackedVector2Array()
 	for i in 9:
 		var t := i / 4.0 - 1.0
@@ -281,22 +300,75 @@ func _landmarks() -> void:
 		kit.lathe(Transform3D(Basis.IDENTITY, b), [Vector2(0.36, 0.0), Vector2(0.48, 0.55), Vector2(0.36, 1.1), Vector2(0.01, 1.1)], 10, Color("77593f"), 1.0, 0.15)
 	_add(kit)
 	# the stack
-	mid = PLACES.haystack
+	mid = spots.haystack
+	var straw := HayProps.hay(0.02)
+	straw.set_shader_parameter("hay", Color(0.72, 0.65, 0.47))
 	for part: Array in [[Vector3(3.0, 2.6, 2.4), Vector3(0, -0.1, 0), 3, 150], [Vector3(2.2, 3.2, 1.8), Vector3(0.1, 1.5, 0), 8, 110], [Vector3(1.2, 1.0, 1.0), Vector3(-3.1, -0.1, 1.1), 5, 50]]:
-		var m := HayProps.instance(HayProps.mound(part[0], part[2], part[3]), HayProps.hay(), self)
+		var m := HayProps.instance(HayProps.mound(part[0], part[2], part[3]), straw, self)
 		m.position = mid + part[1]
 	var pole := MeshKit.new()
 	pole.bar(mid + Vector3(0.1, 4.2, 0), mid + Vector3(0.2, 5.6, 0), 0.07, 0.05, 6, Color("65594b"))
 	pole.bar(mid + Vector3(3.6, 0.0, 1.6), mid + Vector3(2.5, 3.0, 1.0), 0.06, 0.05, 6, wood) # a fork, left where it was
 	_add(pole)
-	for id in PLACES:
+	if spots.has("horse"):
+		_horse(spots.horse)
+	for id in spots:
+		if not PLACES.has(id):
+			_covered(spots[id])
+	for id in spots:
 		var l := OmniLight3D.new()
 		l.light_color = Color("a9cdf2")
 		l.omni_range = 9.0
 		l.light_energy = 0.0
-		l.position = PLACES[id] + Vector3(-1.5, 6.0, 5.0)
+		l.position = spots[id] + Vector3(-1.5, 6.0, 5.0)
 		add_child(l)
 		_lamps[id] = l
+
+
+## A horse of planks on wheels, before a gate that is just too low for it.
+func _horse(mid: Vector3) -> void:
+	var kit := MeshKit.new()
+	var wood := Color("a3835f")
+	var dark := Color("6a5645")
+	var t := Transform3D(Basis(Vector3.UP, 0.22), mid)
+	var part := func(at: Vector3, size: Vector3, lean: float, tone: Color, seed_: int) -> void:
+		kit.box(t * Transform3D(Basis(Vector3.BACK, lean), at), size, tone * (0.84 + 0.22 * MeshKit.rnd(seed_, 3)), 0.05, seed_)
+	part.call(Vector3(0, 0.62, 0), Vector3(4.0, 0.2, 1.7), 0.0, dark, 1) # what it stands on
+	for x: float in [-1.45, 1.45]:
+		for z: float in [-0.98, 0.98]:
+			kit.bar(t * Vector3(x, 0.45, z - 0.09), t * Vector3(x, 0.45, z + 0.09), 0.45, 0.45, 12, dark * 1.15)
+			kit.bar(t * Vector3(x, 0.45, z - 0.13), t * Vector3(x, 0.45, z + 0.13), 0.12, 0.12, 8, wood)
+	for i in 4:
+		var x := -1.15 if i < 2 else 1.0
+		var z := -0.42 if i % 2 else 0.42
+		part.call(Vector3(x, 1.35, z), Vector3(0.36, 1.4, 0.34), 0.06 if i < 2 else -0.05, wood, 10 + i)
+	for row in 5: # the belly, in planks around
+		for side: float in [-1.0, 1.0]:
+			var a := (row + 0.5) / 5.0 * PI
+			kit.box(t * Transform3D(Basis(Vector3.RIGHT, side * a), Vector3(-0.1, 2.55 + cos(a) * 0.78, side * sin(a) * 0.72)), Vector3(3.1, 0.09, 0.52), wood * (0.72 + 0.34 * MeshKit.rnd(row, int(side), 6)), 0.04, row * 2 + int(side))
+	for x: float in [-1.62, 1.42]:
+		part.call(Vector3(x, 2.55, 0), Vector3(0.12, 1.25, 1.15), 0.0, dark * 1.2, 20)
+	part.call(Vector3(1.75, 3.55, 0), Vector3(0.72, 1.9, 0.56), -0.5, wood, 21) # neck and head
+	part.call(Vector3(2.45, 4.3, 0), Vector3(1.25, 0.56, 0.5), -0.42, wood * 1.05, 22)
+	for z: float in [-0.16, 0.16]:
+		part.call(Vector3(2.08, 4.82, z), Vector3(0.14, 0.42, 0.12), 0.15, dark, 23)
+		kit.ball(t * Transform3D(Basis.IDENTITY, Vector3(2.4, 4.45, z * 1.7)), Vector3(0.07, 0.08, 0.04), 4, 6, Color("14181f"))
+	for i in 5: # the mane and the tail
+		part.call(Vector3(1.05 + i * 0.2, 3.15 + i * 0.38, 0), Vector3(0.34, 0.3, 0.14), -0.5, dark * 0.9, 30 + i)
+	part.call(Vector3(-1.95, 2.45, 0), Vector3(0.2, 1.3, 0.2), -0.28, dark * 0.9, 40)
+	kit.bar(t * Vector3(2.0, 0.6, 0), t * Vector3(3.6, 0.08, 0.5), 0.04, 0.04, 5, Color("b5a98e")) # the rope it was pulled by
+	for z: float in [-2.0, 2.4]: # the gate
+		kit.box(Transform3D(Basis.IDENTITY, mid + Vector3(3.9, 1.9, z)), Vector3(0.5, 3.8, 0.5), Color("6c757c"), 0.08, int(z * 3.0))
+	kit.box(Transform3D(Basis.IDENTITY, mid + Vector3(3.9, 3.9, 0.2)), Vector3(0.45, 0.34, 5.6), dark, 0.05, 9)
+	_add(kit)
+
+
+func _covered(mid: Vector3) -> void:
+	var kit := MeshKit.new()
+	kit.ball(Transform3D(Basis.IDENTITY, mid), Vector3(1.9, 2.6, 1.6), 6, 9, Color("6f7b80"), 0.22, 4)
+	for x: float in [-1.3, 0.2, 1.4]:
+		kit.box(Transform3D(Basis(Vector3.UP, x), mid + Vector3(x, 0.15, 1.5)), Vector3(0.5, 0.4, 0.4), Color("59646c"), 0.1, int(x * 5.0))
+	_add(kit)
 
 
 func _many(path: String, places: Array[Transform3D], tint: Color, texture: String) -> void:
@@ -360,13 +432,14 @@ func _grass() -> void:
 	mm.instance_count = [2500, 7000, 13000][Graphics.level]
 	for i in mm.instance_count:
 		var x := -17.0 + MeshKit.rnd(i, 51) * 32.0
-		var z := 14.0 - MeshKit.rnd(i, 52) * 21.0
+		var z := 18.6 - MeshKit.rnd(i, 52) * 25.6
 		if i % 4 == 3:
 			z = -6.0 - MeshKit.rnd(i, 54) * 24.0
 			x = -26.0 + MeshKit.rnd(i, 55) * 52.0
 		var tall := 1.1 + MeshKit.rnd(i, 56) * 1.5
 		if sin(x * 0.7) * sin(x * 0.23 + z) > 0.4:
 			tall *= 1.5
+		tall *= lerpf(1.0, 0.55, smoothstep(5.0, 11.0, z)) # not in the face of whoever looks
 		var on_road := z < -8.0 and z > -12.0
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i).scaled(Vector3.ONE * (0.001 if on_road else tall)), Vector3(x, 0, z)))
 		mm.set_instance_custom_data(i, Color(MeshKit.rnd(i, 57), 0, 0))
@@ -434,8 +507,7 @@ func _title() -> void:
 			node.add_child(dot)
 			_dots.append(dot)
 			_dot_home.append(dot.transform)
-		var legs: Array[float] = [box.get_center().x] if c == "i" else [box.position.x + 0.32, box.end.x - 0.32]
-		for x in legs:
+		for x: float in ([box.get_center().x] if c == "i" else [box.position.x + 0.32, box.end.x - 0.32]):
 			if c == "g" and x > box.get_center().x:
 				continue
 			posts.box(Transform3D(Basis.IDENTITY, Vector3(pen + x, LIFT * 0.5 + 0.2, node.position.z - 0.06)), Vector3(0.2, LIFT + 0.6, 0.18), Color("5f5a55"), 0.03, i)
@@ -508,13 +580,18 @@ func go(up: bool, at_once: bool = false) -> void:
 		_aim()
 
 
+## True when the camera has arrived.
+func settled() -> bool:
+	return _up == (1.0 if above else 0.0)
+
+
 func point_at(id: String) -> void:
 	_look_at = id
 
 
 ## Where a place is in the picture: its foot and its top.
 func where(id: String) -> Array[Vector2]:
-	return [camera.unproject_position(PLACES[id] + Vector3(0, 0, 1.8)), camera.unproject_position(PLACES[id] + Vector3(0, TALL[id], 0))]
+	return [camera.unproject_position(spots[id] + Vector3(0, 0, 1.8)), camera.unproject_position(spots[id] + Vector3(0, TALL.get(id, 3.0), 0))]
 
 
 ## True when the mouse is on whoever is hiding.
@@ -547,8 +624,8 @@ func _aim() -> void:
 	var eye := Vector3(-3.3, 2.0, 20.5 * narrow) + drift
 	var gaze := Vector3(-3.3, 2.15, 0)
 	camera.fov = lerpf(32.0, 34.0, k)
-	eye = eye.lerp(Vector3(0, 27.0 * narrow, 13.0 * narrow), k)
-	gaze = gaze.lerp(Vector3(0, 0, -15.6), k)
+	eye = eye.lerp(Vector3(0, 27.0 * narrow, 11.6 * narrow), k)
+	gaze = gaze.lerp(Vector3(0, 0, -16.2), k)
 	eye.y += sin(k * PI) * 3.0
 	camera.look_at_from_position(eye, gaze)
 
@@ -558,8 +635,8 @@ func _process(dt: float) -> void:
 	_time += dt
 	_woke = minf(1.0, _woke + dt / 4.5)
 	var light := smoothstep(0.15, 1.0, _woke)
-	_moon.light_energy = lerpf(0.1, 1.15, light)
-	_env.ambient_light_energy = lerpf(0.16, 0.42, light)
+	_moon.light_energy = lerpf(0.1, lerpf(0.62, 0.95, _up), light)
+	_env.ambient_light_energy = lerpf(0.16, lerpf(0.3, 0.42, _up), light)
 	var to := 1.0 if above else 0.0
 	_up = to if Settings.get_value("calm") else move_toward(_up, to, dt / 1.25)
 	_aim()
@@ -612,7 +689,7 @@ func _hide(dt: float) -> void:
 	var look := clampf(atan2(from.x - _at.x, maxf(0.6, from.z - _at.z + 2.0)), -1.1, 1.1)
 	hider.act(dt, 0.9 if near else 0.15, 0.5 if near else 0.1, look, "", 0.25 if near else 0.0, 0.4)
 	for d in _dots.size(): # whoever sits on an i is its dot; the real one lies in the grass
-		var is_there := spot == [1, 3][d]
+		var is_there: bool = spot == [1, 3][d]
 		var want := _dot_home[d]
 		if is_there:
 			want = Transform3D(Basis(Vector3.BACK, 1.4), Vector3(_dot_home[d].origin.x + 0.95, -LIFT + 0.36, 0.9))
@@ -630,7 +707,7 @@ func _peep(dt: float) -> void:
 	hider.visible = _peek_at != "" and _peek > 0.0
 	if not hider.visible:
 		return
-	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75)}[_peek_at]
+	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75), "horse": Vector3(-0.3, 3.0, 0.25)}.get(_peek_at, Vector3(0, 0.1, 1.9))
 	var ease_ := 1.0 - pow(1.0 - _peek, 3.0)
-	hider.place_at(PLACES[_peek_at] + out + Vector3(0, -1.1 * (1.0 - ease_), 0), true)
+	hider.place_at(spots[_peek_at] + out + Vector3(0, -1.1 * (1.0 - ease_), 0), true)
 	hider.act(dt, 0.1, 0.1, sin(_time * 1.3) * 0.6, "", 0.0, 0.7)

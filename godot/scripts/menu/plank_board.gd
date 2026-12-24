@@ -15,6 +15,7 @@ func _init() -> void:
 func _draw() -> void:
 	var rows := ceili(size.y / TALL)
 	var tall := size.y / maxf(1.0, rows)
+	draw_rect(Rect2(0, 0, size.x - ragged - 10.0, size.y), Color("10141b")) # nothing shines through
 	for i in rows:
 		var end := size.x - ragged * MeshKit.rnd(i, 21)
 		plank(self, Rect2(-4, i * tall + 1.5, end + 4, tall - 3.0), i)

@@ -62,9 +62,21 @@ func _ready() -> void:
 	done.tooltip_text = "Escape"
 	done.pressed.connect(close)
 	_box.add_child(done)
+	_chain()
 	resized.connect(_fit)
 	_fit()
 	Settings.bus.changed.connect(_on_changed)
+
+
+## Up and down go through the rows in order, whatever stands where in them.
+func _chain() -> void:
+	var rows: Array[Control] = [ticks.sound, sliders.music, sliders.effects, sliders.ambience, qualities.auto, ticks.fullscreen, ticks.pressure, ticks.calm, ticks.hints, done]
+	for i in rows.size():
+		rows[i].focus_neighbor_top = rows[i].get_path_to(rows[posmod(i - 1, rows.size())])
+		rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[(i + 1) % rows.size()])
+	for b: Control in qualities.values():
+		b.focus_neighbor_top = b.get_path_to(sliders.ambience)
+		b.focus_neighbor_bottom = b.get_path_to(ticks.fullscreen)
 
 
 ## In a low window the rows move together, and the explanations stay.

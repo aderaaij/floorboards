@@ -21,7 +21,7 @@ void fragment() {
 	float seam = smoothstep(0.0, 0.035, abs(fract(world.y / 0.42) - 0.5) * -0.84 + 0.42);
 	float grain = noise(vec2(world.x * 2.2 + row * 9.0, world.y * 34.0));
 	float worn = noise(vec2(world.x * 3.1 + row * 5.0, world.y * 9.0)) * 0.65 + noise(vec2(world.x * 11.0, world.y * 30.0)) * 0.35;
-	float gone = smoothstep(0.66, 0.74, worn + 0.16 * smoothstep(2.2, 0.6, world.y));
+	float gone = smoothstep(0.76, 0.82, worn + 0.12 * smoothstep(2.4, 0.8, world.y));
 	vec3 c = mix(paint * (0.88 + 0.12 * hash(vec2(row, 3.0))) * (0.93 + 0.07 * grain), wood * (0.7 + 0.5 * grain), gone);
 	if (abs(out_way.z) < 0.5) c *= 0.55; // the sides were never painted well
 	ALBEDO = c * mix(0.35, 1.0, seam);
