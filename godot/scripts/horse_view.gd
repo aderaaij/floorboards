@@ -484,6 +484,7 @@ func show_check(check: Dictionary) -> void:
 	_pointed = check
 	_asked = []
 	lines.clear()
+	hider.visible = true
 	if check.is_empty():
 		_lean_to = 0.0
 		if result == null and state:
@@ -562,7 +563,8 @@ func _point_out() -> void:
 			lines.show_way(HorseRide.way_out(then), Vector3(6.0, -0.5, 0))
 	var says := HorseSearch.new(s, checks).verdict(index)
 	if says.found:
-		lines.say_found(says)
+		lines.say_found(says, then.seat)
+	hider.visible = then.tile(then.seat[0]) != HorseState.Tile.HULL # gone with the end they were in
 
 
 static func _look_along(s: HorseState, from: Vector3i, dir: Vector3i, into: Array[Vector3i]) -> void:
@@ -601,6 +603,7 @@ func start_search(r: SearchResult) -> void:
 	super(r)
 	lines.clear()
 	_pointed = {}
+	hider.visible = true
 	_drawn = null
 	_draw(state as HorseState, null)
 	_sit((state as HorseState).seat, true)
@@ -1173,7 +1176,8 @@ func guide(head: float, fast: bool) -> void:
 				rig.frame(Vector3(0.0, -5.0, -2), Vector3(24.0, 7.6, -2), 0.6, 0.3, 0.14)
 		_:
 			rig.frame(Vector3(-3.0, -5.0, -1), Vector3(24.0, 8.4, -1), 0.8, 0.28, 0.12)
-	_beside_list(Vector3(-1.2, 0, -0.5) if _kind(a) == "tail" else mine - Vector3(1.4, 0, 0))
+	var kind := _kind(a) # at the tail end there is always something to see
+	_beside_list(Vector3(-1.2 if kind == "tail" else -5.4, 0, -0.5) if kind in ["tail", "spear"] and a.pose != "found" else mine - Vector3(1.4, 0, 0))
 
 
 ## The list lies over the left of the picture. Steps aside until this point is next to it.

@@ -70,8 +70,8 @@ static func _tip(kit: MeshKit, at: Vector3, way: Vector3, colour: Color) -> void
 
 
 ## This check would end it, and there is where.
-func say_found(r: SearchResult) -> void:
-	var at := MeshKit.at(r.at) + Vector3(0, 0, 1.0)
+func say_found(r: SearchResult, you: Array[Vector3i]) -> void:
+	var at := MeshKit.at(r.at if not you.has(r.at) or you[1].y == you[0].y else you[1]) + Vector3(0, 0, 1.0)
 	if r.kind == "tips": # the balance has it
 		at = Vector3(6.0, -4.45, 1.0)
 	elif r.kind != "stuck":
