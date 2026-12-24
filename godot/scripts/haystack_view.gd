@@ -86,6 +86,7 @@ func _ready() -> void:
 	add_child(soldier)
 	soldier.scale = Vector3.ONE * SIZE
 	soldier.light.omni_range = 16.0
+	soldier.light.shadow_caster_mask = 0xffffffff & ~2 # not the torn stalks: 100,000 triangles, six times over
 	soldier.power = 10.0
 	soldier.visible = false
 	soldier.shine(0.0)

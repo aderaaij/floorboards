@@ -144,7 +144,7 @@ func _sleep() -> void:
 func _fit() -> void:
 	if _port:
 		_port.size = get_window().size
-		_port.scaling_3d_scale = clampf([900.0, 1200.0, 1600.0][Graphics.level] / maxf(1.0, get_window().size.y), 0.4, 1.0)
+		_port.scaling_3d_scale = Graphics.part(get_window().size.y)
 
 
 ## From the pixels of the picture to those of the interface.

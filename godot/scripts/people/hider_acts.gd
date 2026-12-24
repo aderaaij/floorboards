@@ -6,8 +6,9 @@ const LONG := {"hands": 2.2, "nose": 1.3, "scarf": 1.6, "drum": 2.6, "neck": 2.4
 	"dig": 0.85, "press": 0.8, "wipe": 1.6, "shake": 1.2, "feet": 1.7, "sneeze": 2.4, "straw": 2.2}
 ## For when nothing asks for anything, by place: earth, wine or hay.
 const WAYS := {"well": ["hands", "up", "drum", "scarf", "nose", "nod", "neck", "shoe"], "barrel": ["feet", "hands", "up", "scarf", "drum", "neck", "nose", "nod"],
-	"haystack": ["straw", "up", "hair", "nose", "drum", "sneeze", "scarf", "nod"]}
-const AFTER := {"well": ["wipe", "shake"], "barrel": ["feet", "wipe", "shake"], "haystack": ["straw", "wipe", "sneeze"]}
+	"haystack": ["straw", "up", "hair", "nose", "drum", "sneeze", "scarf", "nod"],
+	"horse": ["hands", "up", "nose", "drum", "scarf", "neck", "hair", "nod"]}
+const AFTER := {"well": ["wipe", "shake"], "barrel": ["feet", "wipe", "shake"], "haystack": ["straw", "wipe", "sneeze"], "horse": ["wipe", "shake"]}
 
 var head := Vector3.ZERO
 var chest := Vector3.ZERO

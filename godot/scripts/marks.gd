@@ -227,7 +227,7 @@ func _tag(s: GameState, p: Vector3i) -> void:
 		var deeper := way > 0
 		var at := MeshKit.at(p) + (Vector3(0.33, 0.24, 0.5) if deeper else Vector3(-0.33, 0.34, 0.52))
 		var label := Label3D.new()
-		label.text = "E" if deeper else "Q"
+		label.text = KeyPlaces.label(KEY_E if deeper else KEY_Q)
 		label.font = _tag_font
 		label.font_size = 64
 		label.pixel_size = 0.0055

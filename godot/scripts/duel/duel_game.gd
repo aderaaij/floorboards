@@ -168,12 +168,12 @@ func _connect() -> void:
 	hud.tile_pointed.connect(func(_t: Variant) -> void: _note_tile())
 	hud.pause_wanted.connect(func() -> void: set_paused(true))
 	hud.resumed.connect(func() -> void: set_paused(false))
-	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not _fullscreen))
+	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not Graphics.fullscreen()))
 	hud.quit_wanted.connect(quit)
 
 
 func _fit_pixels() -> void:
-	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+	Graphics.fit()
 	if out and phase in ["search", "searched"]:
 		out.room = hud.free_room()
 		out.settle()
@@ -1572,8 +1572,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
-	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
-		_set_fullscreen(not _fullscreen)
+	if KeyPlaces.fullscreen(k):
+		_set_fullscreen(not Graphics.fullscreen())
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.question.visible:
@@ -1584,7 +1584,7 @@ func _input(e: InputEvent) -> void:
 			set_paused(not hud.pause.visible)
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
-	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
+	elif KeyPlaces.undo(k) and not hud.covered():
 		undo()
 		get_viewport().set_input_as_handled()
 
@@ -1593,16 +1593,17 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
-	if k.keycode == KEY_V:
+	var code := KeyPlaces.of(k)
+	if code == KEY_V:
 		reset_view()
 	elif k.keycode == KEY_N and hud.note_tab.is_visible_in_tree() and not k.echo:
 		hud.fold_notes(not hud.notes_folded)
 	elif k.keycode == KEY_SPACE and phase == "reveal" and not k.echo:
 		_set_hold(not _hold)
 		get_viewport().set_input_as_handled()
-	var n := k.keycode - KEY_1
+	var n := code - KEY_1
 	var step_: Dictionary[int, Vector3i] = {KEY_LEFT: Vector3i(-1, 0, 0), KEY_RIGHT: Vector3i(1, 0, 0), KEY_UP: Vector3i(0, -1, 0), KEY_DOWN: Vector3i(0, 1, 0)}
-	var enter := (k.keycode == KEY_ENTER or k.keycode == KEY_SPACE) and not k.echo
+	var enter := (code == KEY_ENTER or code == KEY_SPACE) and not k.echo
 	if phase == "build":
 		if n >= 0 and n < hud.tools.size() and not k.echo:
 			choose(hud.tools[n].job)

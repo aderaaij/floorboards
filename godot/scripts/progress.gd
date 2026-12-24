@@ -17,6 +17,8 @@ const VERSION := 2
 const HEAD := "; hiding-save "
 const HEAD_END := " Take this line away before changing anything by hand."
 
+static var read_only := false ## A second copy of the game reads the file, but only the first one writes it. See Keeper.
+
 enum Found { NOTHING, WHOLE, BROKEN }
 
 ## Whoever asks for one of these two has the arguments of the program read first, so --fresh and --save= always hold.
@@ -162,6 +164,8 @@ static func _all_there(f: ConfigFile) -> bool:
 
 
 static func _write(f: ConfigFile) -> bool:
+	if read_only:
+		return false
 	_unsaved = f
 	_unsaved_for = path
 	var tmp := path + ".tmp"
@@ -223,7 +227,7 @@ static func _free_name(what: String) -> String:
 
 ## kept: for each place {now, start, evening, phase}. A place in the file that this version does not know is left alone.
 static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
-	if off:
+	if off or read_only:
 		return
 	var f := current()
 	var v := _version(f)

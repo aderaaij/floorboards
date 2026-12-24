@@ -19,7 +19,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 
 uniform vec3 low = vec3(0.0, -15.0, -5.0); // the box around everything that is open
 uniform vec3 high = vec3(40.0, 5.0, 0.0);
-uniform int steps = 56;
+uniform int steps = 56; // fewer on slower computers
 uniform float drift = 0.6; // how far the wind takes it, above the grass
 
 varying vec3 world;

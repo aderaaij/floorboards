@@ -396,6 +396,7 @@ func _stubble() -> void:
 	inst.material_override = mat
 	inst.layers = 1 | Scenery.BACK_LAYER
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Graphics.thin(inst)
 	add_child(inst)
 
 

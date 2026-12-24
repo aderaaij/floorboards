@@ -537,6 +537,7 @@ func _grass() -> void:
 	inst.material_override = mat
 	inst.layers = 1 | BACK_LAYER
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Graphics.thin(inst)
 	add_child(inst)
 	_cut_materials.append(mat)
 	_windy.append(mat)
