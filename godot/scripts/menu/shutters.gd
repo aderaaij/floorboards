@@ -7,6 +7,7 @@ const IN := 0.24
 const OUT := 0.34
 const ROWS := 9
 
+static var leaving := false ## The program is on its way out: nothing new is opened any more.
 static var _running: Shutters
 
 var _face: Control
@@ -16,8 +17,20 @@ var _calm := false
 var _opening := false
 
 
+## Ends the program a moment later, once the sound thread has let go of the loops. The tree does the waiting: whoever asked may
+## be gone by then. False when it was asked before.
+static func leave(tree: SceneTree) -> bool:
+	if leaving:
+		return false
+	leaving = true
+	tree.create_timer(0.25).timeout.connect(tree.quit)
+	return true
+
+
 ## Closes, calls the change, and opens. A second wish while they close is not heard. While they open it turns them round.
 static func through(from: Node, change: Callable) -> void:
+	if leaving:
+		return
 	var s := Shutters.new()
 	if is_instance_valid(_running):
 		if not _running._opening:
@@ -48,6 +61,8 @@ func _go(change: Callable) -> void:
 	t.tween_method(_set_shut, _shut, 1.0, IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await t.finished
 	await get_tree().process_frame
+	if leaving:
+		return
 	if change.is_valid():
 		change.call()
 	for i in 3: # the first pictures of something new come late

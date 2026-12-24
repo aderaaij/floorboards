@@ -210,6 +210,8 @@ func searched(what: String) -> void:
 	if await until("the search", func() -> bool: return m.phase != "arriving"):
 		ok(focus() == m.hud.fast, "%s: the film has the keyboard at %s" % [what, name_of(m.hud.fast)])
 		await press(KEY_F)
+	if m.phase == "search":
+		await there_and_back("%s, in the search" % what, m.hud.fast)
 	await until("the end of the search", func() -> bool:
 		m._hurry()
 		return m.phase in ["found", "survived"])
@@ -217,6 +219,25 @@ func searched(what: String) -> void:
 	look()
 	ok(m.phase == "survived", "%s is survived: %s" % [what, m.result.title])
 	ok(focus() == m.hud.onward, "%s: the keyboard is at the way on" % what)
+	await there_and_back("%s, at the result" % what, m.hud.onward)
+
+
+## The menu, the journal and the title, and back again: the keyboard is where it was.
+func there_and_back(what: String, home: Control) -> void:
+	await press(KEY_ESCAPE)
+	await press(KEY_ESCAPE)
+	ok(focus() == home, "%s: back from the menu" % what)
+	await press(KEY_ESCAPE)
+	await choose("Read the journal", KEY_DOWN)
+	await press(KEY_ESCAPE)
+	await press(KEY_ESCAPE)
+	ok(focus() == home, "%s: back from the journal" % what)
+	await press(KEY_ESCAPE)
+	await choose("To the title", KEY_DOWN)
+	await curtain()
+	await choose("Continue", KEY_UP)
+	await curtain()
+	ok(focus() == home, "%s: back from the title" % what)
 
 
 func first_night(id: String, title: String) -> void:
@@ -297,7 +318,8 @@ func second_patrol() -> void:
 	await create_timer(1.5).timeout
 	look()
 	ok(focus() == m.hud.fast and m.hud.fast.label == "Go on", "the dawn can be ended")
-	await press(KEY_ENTER)
+	await there_and_back("the dawn", m.hud.fast)
+	await press(KEY_F)
 	await until("the end", func() -> bool: return m.phase == "end")
 	await frames(2)
 	look()
@@ -359,8 +381,10 @@ func duel() -> void:
 		await do(hay.tunnel(hay.line(1, 8, 6, 8)))
 		await hold(HoldButton.KEY, HoldButton.HOLD + 0.4)
 		ok(m.hud.question.visible and focus() == m.hud.question_no, "it asks first, and no is nearest")
+		ok(m.hud.question_text.text != "", "and says something about the hideout")
 		await choose("Stay here", KEY_UP)
 		await frames(3)
+		ok(m.hud.question_text.text == "", "which is gone when the other one comes")
 	for i in 2:
 		await take_turn("search")
 		await hunt()

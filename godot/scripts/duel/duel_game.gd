@@ -205,6 +205,8 @@ func _wipe() -> void:
 	_comb_for = []
 	_warned = ""
 	hud.cards.show_weak({})
+	hud.question_title.text = ""
+	hud.question_text.text = "" # it told where their hideout is weak
 	_sitting = 0.0
 	_end_stroke()
 	_drag = 0
@@ -1724,14 +1726,14 @@ func set_paused(on: bool) -> void:
 
 
 func quit() -> void:
+	if not Shutters.leave(get_tree()): # the goodbye goes out in the meantime
+		return
 	Settings.write()
 	set_process(false) # nobody sits anywhere any more
 	set_process_input(false)
 	hud.process_mode = PROCESS_MODE_DISABLED
 	_drop_seats()
 	audio.stop()
-	await get_tree().create_timer(0.25).timeout # the goodbye goes out, and the sound thread lets go
-	get_tree().quit()
 
 
 func _notification(what: int) -> void:
