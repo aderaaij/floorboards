@@ -105,7 +105,7 @@ func bring(amount: int) -> void:
 	# a block to stand it on, so the wine does not fall far
 	var block := MeshKit.new()
 	var tall := 1.45 if not _big else 0.45
-	block.box(Transform3D(Basis.IDENTITY, Vector3(0, -tall * 0.5, 0)), Vector3(size + 0.55, tall, size + 0.5), Color("6b7885"), 0.07, 4)
+	block.box(Transform3D(Basis.IDENTITY, Vector3(0, -tall * 0.5, 0)), Vector3(size + 0.55, tall, size + 0.5), Color("46505b"), 0.07, 4)
 	_add(block, 0, _vessel)
 	_vessel.position = Vector3(OUT.x, Cellar.GROUND + tall, OUT.z)
 	var disc := MeshKit.new()

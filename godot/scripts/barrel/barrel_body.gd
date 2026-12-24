@@ -13,6 +13,7 @@ const SQUASH := 0.42 ## Depth against width. A round one would be too deep to lo
 const STAVES := 30
 const HOOPS: Array[float] = [0.95, 0.62, 0.3, -0.3, -0.62, -0.95]
 const IRON := Color("39424c")
+const MARK := 5.5 ## How high the wine stands on an ordinary day.
 
 var inner: ShaderMaterial ## Everything the lantern only reaches by the rules.
 var outer: ShaderMaterial
@@ -54,13 +55,19 @@ static func material(grain := true) -> ShaderMaterial:
 	return m
 
 
+static func iron_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/iron.gdshader")
+	m.set_shader_parameter("grain_tex", preload("res://assets/textures/Rock030_1K-JPG_Color.jpg"))
+	return m
+
+
 func _ready() -> void:
 	inner = material()
+	inner.set_shader_parameter("soaked", MARK)
 	outer = material()
-	iron = ShaderMaterial.new()
-	iron.shader = preload("res://shaders/matte.gdshader")
-	iron.set_shader_parameter("mask_mode", 0)
-	iron.set_shader_parameter("rim", Color(0.55, 0.72, 0.9, 0.16))
+	outer.set_shader_parameter("polish", 1.0)
+	iron = iron_material()
 	_add(_staves(false), inner)
 	_add(_staves(true), outer)
 	_add(_sawn(), outer)

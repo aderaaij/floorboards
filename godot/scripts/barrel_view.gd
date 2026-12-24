@@ -89,6 +89,7 @@ func _ready() -> void:
 	_threat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_threat)
 	_lit_on = [body.inner, wood, rubber, wine.material()]
+	cellar.falls_on(body.outer)
 
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
@@ -130,6 +131,8 @@ func _light() -> void:
 func _set_dim(d: float) -> void:
 	_moon.light_energy = lerpf(0.92, 0.32, d)
 	_env.ambient_light_energy = lerpf(0.4, 0.2, d)
+	if wine:
+		wine.material().set_shader_parameter("room", lerpf(1.0, 0.82, d))
 	for m in _lit_on:
 		if m.shader == body.inner.shader:
 			m.set_shader_parameter("room_light", Vector3(0.42, 0.55, 0.74) * lerpf(1.0, 0.42, d))
@@ -196,6 +199,8 @@ func begin_night(s: GameState) -> void:
 		if c.kind == "pour":
 			amount = c.amount
 	tap.bring(amount)
+	cellar.company([1, 1, 3, 4][clampi(s.night, 1, 4) - 1] if s.visit == 0 else 2)
+	cellar.spill(0.0)
 	_drawn = null
 
 
@@ -383,6 +388,7 @@ func end_search() -> void:
 	_drawn = null
 	soldier.visible = false
 	soldier.shine(0.0)
+	cellar.show_visitor(CellarLife.NOBODY, CellarLife.NOBODY)
 	_rod.visible = false
 	tap.turn(false)
 	tap.run(0.0, 0.0)
@@ -466,6 +472,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 				_gaze = step.normalized()
 	soldier.set_down = Vector3(6.75 - at.x, 0.21, -1.0 - at.z) / SIZE # on the lid, beside the hatch
 	soldier.act(dt, at, _doing, _gaze, _doing == "lean", 1.0 if not fast else 2.5)
+	cellar.show_visitor(soldier.lantern.global_position, at)
 	_push_rod(a, b, part, phase)
 	_run_tap(a, i, phase)
 	if a.pose == "found" and not _knocked:
@@ -518,9 +525,12 @@ func _run_tap(a: Dictionary, i: int, phase: String) -> void:
 	tap.turn(_doing == "pour")
 	tap.run(a.pour, pours / float(BarrelSearch.POUR))
 	audio.pour(a.pour if phase == "search" else 0.0)
+	wine.stir(7.6, a.pour * 0.8, a.pour > 0.0)
+	cellar.spill(pours / float(BarrelSearch.POUR))
 
 
 func _process(dt: float) -> void:
+	body.inner.set_shader_parameter("wine_now", wine.surface(4.5))
 	var to := 1.0 if result else 0.0
 	if absf(_dim - to) > 0.001:
 		_dim = lerpf(_dim, to, 1.0 - exp(-dt * 1.8))
