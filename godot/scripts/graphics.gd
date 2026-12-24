@@ -9,14 +9,15 @@ extends RefCounted
 enum {LOW, MEDIUM, HIGH}
 
 const NAMES: Array[String] = ["low", "medium", "high"]
-## Lines: how many the 3D picture has at the most; the interface always gets all of them. Soft and spot are the
+## Lines: how many the 3D picture has at the most; the interface always gets all of them. Most: and never more
+## than this part of the window's. Splits: how many shadow maps the moon has, one near and one far. Soft and spot are the
 ## RenderingServer's shadow filters, atlas is the size of the lanterns' shadow map, share the part of the grass and straw.
 const LEVELS: Array[Dictionary] = [
-	{"lines": 800, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_2X, "moon": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		"atlas": 1024, "spot": RenderingServer.SHADOW_QUALITY_HARD, "ssao": -1, "glow": false, "share": 0.45},
-	{"lines": 1200, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_4X, "moon": 3072, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+	{"lines": 720, "most": 0.75, "splits": 1, "msaa": Viewport.MSAA_DISABLED, "msaa_2d": Viewport.MSAA_2X, "moon": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
+		"atlas": 1024, "spot": RenderingServer.SHADOW_QUALITY_HARD, "ssao": -1, "glow": false, "share": 0.4},
+	{"lines": 1200, "most": 1.0, "splits": 2, "msaa": Viewport.MSAA_2X, "msaa_2d": Viewport.MSAA_4X, "moon": 3072, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"atlas": 2048, "spot": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "glow": true, "share": 0.7},
-	{"lines": 1600, "msaa": Viewport.MSAA_4X, "msaa_2d": Viewport.MSAA_4X, "moon": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
+	{"lines": 1600, "most": 1.0, "splits": 2, "msaa": Viewport.MSAA_4X, "msaa_2d": Viewport.MSAA_4X, "moon": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"atlas": 4096, "spot": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "glow": true, "share": 1.0},
 ]
 const LEAST_PART := 0.4 ## Never fewer lines than this part of the window's.
@@ -112,7 +113,7 @@ static func share() -> float:
 
 ## The number of lines the 3D picture gets in a window of this height, as a part of it.
 static func part(height: int) -> float:
-	return clampf(LEVELS[level].lines * squeeze / maxf(1.0, height), LEAST_PART, 1.0)
+	return clampf(LEVELS[level].lines * squeeze / maxf(1.0, height), LEAST_PART, LEVELS[level].most)
 
 
 ## Very large windows are drawn at fewer lines and scaled up. The interface stays sharp. Call it when the window changes.
@@ -144,6 +145,7 @@ static func _apply() -> void:
 	var q := LEVELS[level]
 	var view := _tree.root
 	view.msaa_3d = q.msaa
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.msaa == Viewport.MSAA_DISABLED else Viewport.SCREEN_SPACE_AA_DISABLED
 	if not old_renderer():
 		view.msaa_2d = q.msaa_2d
 	view.positional_shadow_atlas_size = q.atlas
@@ -172,6 +174,12 @@ static func treat(n: Node) -> void:
 			_switch(e, "volumetric_fog_enabled", level == HIGH)
 			_switch(e, "ssr_enabled", level == HIGH)
 			_switch(e, "ssil_enabled", level == HIGH)
+		return
+	if n is DirectionalLight3D:
+		var moon := n as DirectionalLight3D
+		if not moon.has_meta("made_splits"):
+			moon.set_meta("made_splits", moon.directional_shadow_mode)
+		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if LEVELS[level].splits == 1 else moon.get_meta("made_splits")
 		return
 	if n is GeometryInstance3D:
 		var mat := (n as GeometryInstance3D).material_override

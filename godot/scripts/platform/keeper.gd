@@ -34,12 +34,12 @@ func _enter_tree() -> void:
 		return
 	if Graphics.old_renderer():
 		OldShaders.translate()
-		add_child(WarmUp.new())
 	Graphics.start(get_tree())
 	Graphics.bus.changed.connect(_fresh_look)
 	get_window().size_changed.connect(Graphics.fit)
 	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	_set_fps()
+	add_child(WarmUp.new())
 	if not _driven():
 		_place_window()
 		_take_lock()
