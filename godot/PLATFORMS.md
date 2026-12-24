@@ -55,7 +55,8 @@ ordered dictionaries. To compare, start the game on the other computer with `-- 
 
 - The window takes most of the screen the first time and comes back where it was, unless that screen is gone.
 - In the background: 20 frames a second and softer sound. Not silent, for the bell in an online duel.
-- Started twice: the second copy keeps nothing and says so in its title.
+- Started twice: the second copy keeps nothing until it is started again, also when the first one has closed, and says so in its
+  title and at the top of the screen. After a crash the next copy waits ten seconds before it writes, and then writes everything.
 - 1 to 9, Q and E go by place on the keyboard, other letters by what is printed on them. F11 or Alt + Enter fills the screen.
 - Progress: `%APPDATA%\Godot\app_userdata\Hiding`, `~/.local/share/godot/app_userdata/Hiding`,
   `~/Library/Application Support/Godot/app_userdata/Hiding`.

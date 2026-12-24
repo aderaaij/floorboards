@@ -8,6 +8,7 @@ signal opening ## The button was pressed. What is behind the card may start to b
 signal done
 
 const COUNT := 3
+const COUNT_SIZE := 256
 const BEAT := 0.62 ## Seconds for each number.
 const DARK := Color("0b1019")
 const GROUND := 0.72
@@ -314,8 +315,11 @@ func _draw_count(on: Layer) -> void:
 	if _left < 0.0 or _people.size() < 2 or _who < 0:
 		return
 	var part := fmod(_left / BEAT, 1.0)
-	var big := int(size.y * 0.3 * (0.86 + 0.14 * part))
-	on.draw_string(GameTheme.SIGN, Vector2(0, size.y * 0.27), str(number()), HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(GameTheme.MOON, clampf(0.25 + part * 1.4, 0.0, 1.0)))
+	# Every size of letters is kept for good, and large ones take megabytes. So they are made once, and the paper shrinks.
+	var by := size.y * 0.3 * (0.86 + 0.14 * part) / COUNT_SIZE
+	on.draw_set_transform(Vector2(0, size.y * 0.27), 0.0, Vector2.ONE * by)
+	on.draw_string(GameTheme.SIGN, Vector2.ZERO, str(number()), HORIZONTAL_ALIGNMENT_CENTER, size.x / by, COUNT_SIZE, Color(GameTheme.MOON, clampf(0.25 + part * 1.4, 0.0, 1.0)))
+	on.draw_set_transform(Vector2.ZERO)
 	on.draw_string(GameTheme.SIGN, Vector2(0, size.y * 0.88), "%s, eyes shut" % _people[1 - _who].title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, GameTheme.MOON)
 
 

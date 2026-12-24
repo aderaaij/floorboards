@@ -8,7 +8,6 @@ const SLOW := 1.35 ## This many times longer than a frame should take is slow.
 const PATIENCE := 4 ## So many slow looks in a row before anything changes, later on. At the start two are enough.
 const BACKGROUND_FPS := 20
 const BACKGROUND_DB := -14.0
-const LOCK_EVERY := 4.0
 
 var _headless := DisplayServer.get_name() == "headless"
 var _wait := AWAKE
@@ -19,9 +18,9 @@ var _looks := 0
 var _went_down := false
 var _away := false
 var _fps := 60
-var _lock := ""
+var _lock: CopyLock
 var _lock_in := 0.0
-var _second := 0.0 ## More than 0 while another copy of the game may be running: seconds since we noticed.
+var _twice: Label ## Over everything, in a copy that keeps nothing.
 
 
 func _enter_tree() -> void:
@@ -71,9 +70,9 @@ func _notification(what: int) -> void:
 			_set_away(false)
 		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE:
 			_keep_window()
-			if _lock != "" and _second == 0.0: # the sign of another copy stays
-				DirAccess.remove_absolute(_lock)
-			_lock = ""
+			if _lock:
+				_lock.leave()
+			_lock = null
 			_lock_in = 0.0
 
 
@@ -207,37 +206,46 @@ func _keep_window() -> void:
 
 # --- Started twice -----------------------------------------------------------------------------------------------
 
-## Two copies would write over each other's progress. The second one plays along but keeps nothing, and says so in its
-## title. The sign is a small file that the first copy touches; after a crash it is old within seconds.
+## See CopyLock. A second copy says so in its title, and on the screen for when there is no title.
 func _take_lock() -> void:
 	Progress.start()
 	if Progress.off:
 		return
-	_lock = Progress.path.get_basename() + ".open"
-	if FileAccess.file_exists(_lock) and Time.get_unix_time_from_system() - FileAccess.get_modified_time(_lock) < LOCK_EVERY * 2.5:
-		_second = 0.001
-		Progress.read_only = true
-		get_window().title = "%s (open twice: this one keeps nothing)" % ProjectSettings.get_setting("application/config/name")
-	else:
-		_touch()
-	_lock_in = LOCK_EVERY
-
-
-func _touch() -> void:
-	var f := FileAccess.open(_lock, FileAccess.WRITE)
-	if f:
-		f.store_string("open")
+	_lock = CopyLock.new()
+	_lock.take()
+	_lock_in = CopyLock.EVERY
+	_say_twice()
 
 
 func _mind_lock() -> void:
-	_lock_in = LOCK_EVERY
-	if _second == 0.0:
-		_touch()
-		return
-	_second += LOCK_EVERY
-	# Not touched since we looked: it was left behind by a crash, and we are the only one.
-	if _second < 20.0 and Time.get_unix_time_from_system() - FileAccess.get_modified_time(_lock) > LOCK_EVERY * 2.5:
-		_second = 0.0
-		Progress.read_only = false
-		get_window().title = ProjectSettings.get_setting("application/config/name")
-		_touch()
+	_lock_in = CopyLock.EVERY
+	_lock.mind()
+	_say_twice()
+
+
+func _say_twice() -> void:
+	var name_: String = ProjectSettings.get_setting("application/config/name")
+	var says := ""
+	if _lock.state != CopyLock.FIRST:
+		name_ += " (open twice: this one keeps nothing)"
+	if _lock.state == CopyLock.SECOND:
+		says = "The other game has closed, but this one still keeps nothing.\nClose it and start again." if _lock.gone else "The game is open twice.\nThis one keeps nothing."
+	if get_window().title != name_:
+		get_window().title = name_
+	if says != "" and _twice == null:
+		var above := CanvasLayer.new()
+		above.layer = 120
+		add_child(above)
+		_twice = Label.new()
+		_twice.theme = GameTheme.build()
+		_twice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_twice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_twice.add_theme_color_override("font_color", GameTheme.LANTERN)
+		_twice.add_theme_color_override("font_outline_color", GameTheme.NIGHT)
+		_twice.add_theme_constant_override("outline_size", 8)
+		_twice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_twice.offset_top = 62 # under the menu row, where every screen is empty
+		_twice.offset_right = -26
+		above.add_child(_twice)
+	if _twice:
+		_twice.text = says
