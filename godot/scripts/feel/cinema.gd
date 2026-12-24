@@ -60,7 +60,7 @@ func _init(hud: Hud) -> void:
 		button.pressed.connect(func() -> void: wanted.emit(what))
 		_bar.add_child(button)
 	_bar.visible = false
-	for n: Array in [[hud.night_title.get_parent(), 0.0], [hud.pressure.get_parent(), 0.0], [hud.layers, 0.0], [hud.fast, 0.4], [hud.checks, 0.5]]:
+	for n: Array in [[hud.night_title.get_parent(), 0.0], [hud.pressure.get_parent(), 0.0], [hud.layers, 0.0], [hud.fast, 0.4], [hud.checks, 0.38]]:
 		_quiet.append({"node": n[0], "least": n[1]})
 	hud.caption.self_modulate.a = 0.0 # said here instead
 

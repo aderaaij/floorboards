@@ -8,6 +8,8 @@ const SOUND: Dictionary[int, String] = {Place.Job.DIG: "dig", Place.Job.BOARDS: 
 
 var world: Diorama
 var scenery: Scenery
+var _opens := 0 ## The frame that the picture opens with.
+var _cut := false
 var _pot_from := -1
 var _was := -1
 var _look := 0.4
@@ -197,7 +199,12 @@ func start_search(r: SearchResult) -> void:
 		if r.frames[i].pose == "smoke":
 			_pot_from = i + FPS_POT
 			break
-	soldier.place(_spot(r.frames[0]))
+	# the picture opens when he is on his way already, or he would have to run
+	_opens = 0
+	while _opens < 14 and r.frames[_opens + 1].pose != "look" and absf(r.frames[_opens + 1].soldier.x - r.frames[_opens].soldier.x) > 0.4:
+		_opens += 1
+	_cut = true
+	soldier.place(_spot(r.frames[_opens]))
 	rig.standard(state.well.y)
 
 
@@ -234,8 +241,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		if bush.x >= 0:
 			audio.play("scatter")
 			world.dust.burst(Vector3i(bush.x, Sim.SURFACE - 1, bush.y), Color("48695f"))
-	var at := _spot(a)
-	var next := _spot(b)
+	var at := _spot(a if i >= _opens else frames[_opens])
+	var next := _spot(b if i >= _opens else frames[_opens])
 	if at.y == next.y:
 		at = at.lerp(next, part)
 	var above: bool = (a.soldier as Vector3).y <= Sim.SURFACE - 0.99
@@ -264,6 +271,19 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	return near
 
 
+## At a walk. The rules bring him in, and away again, faster than anybody goes on foot.
+func tempo(playhead: float) -> float:
+	var i := mini(int(playhead), result.frames.size() - 1)
+	if i < _opens:
+		return 8.0
+	var a := result.frames[i]
+	var p: Vector3 = a.soldier
+	if not a.pose in ["walk", "yard"] or p.x < 8.0 and i > 60: # out of the picture
+		return 1.0
+	var step := p.distance_to(result.frames[mini(i + 1, result.frames.size() - 1)].soldier)
+	return clampf(0.35 / maxf(0.01, step), 0.7, 1.0)
+
+
 func _pot_floor() -> float:
 	return Sim.SURFACE - 1.0 - Senses.shaft_bottom(state.grid, state.well)
 
@@ -274,14 +294,14 @@ func guide(head: float, fast: bool) -> void:
 	var me := MeshKit.at(state.player)
 	var well := Vector3(state.well.x + 0.5, 0, -state.well.y)
 	var aside := 0.0 if state.player.z == state.well.y else 0.1 if me.x < well.x else -0.1
-	if a.pose == "walk" and head < 14.0:
-		return
+	var him := _spot(a if head >= _opens else result.frames[_opens])
 	var low := Vector3(minf(me.x, well.x) - 0.6, minf(me.y, -4.6), well.z)
 	var high := Vector3(maxf(me.x, well.x) + 0.6, 2.6, well.z)
 	var down: bool = (a.soldier as Vector3).y > Sim.SURFACE - 0.9
 	if a.roams: # the whole yard, and the player under it
-		rig.pace = 0.8 if not fast else 1.8
-		rig.frame(Vector3(minf(me.x - 1.0, 13.0), minf(me.y, -4.6), well.z), Vector3(36.0, 2.6, well.z), 0.8, 0.0, 0.2)
+		rig.pace = 1.6 if not fast else 3.0
+		rig.frame(Vector3(minf(me.x, him.x) - 1.5, minf(me.y, -4.6), well.z), Vector3(maxf(me.x, him.x) + 1.5, 2.6, well.z), 0.9, 0.0, 0.1)
+		_open_on()
 		return
 	var low_down := 0.15
 	if down: # the picture narrows to the two of them as he comes down
@@ -293,10 +313,23 @@ func guide(head: float, fast: bool) -> void:
 	if result.kind == "pipe":
 		high.x = maxf(high.x, result.at.x + 1.0)
 		low.x = minf(low.x, result.at.x - 1.5)
-	var margin := 2.6 if a.pose == "walk" else 1.9
+	if a.pose == "walk": # with him, until he is there or out of the picture
+		low.x = minf(low.x, maxf(him.x, 12.5) - 1.0 if head > 60.0 else him.x - 1.0)
+		rig.pace = 1.5 if not fast else 3.0
+		rig.frame(low, high, 1.2, aside, 0.09)
+		_open_on()
+		return
+	var margin := 1.9
 	margin *= 1.0 - 0.3 * clampf(head / result.frames.size(), 0.0, 1.0)
 	rig.pace = 0.65 if not fast else 1.6
 	rig.frame(low, high, margin, aside, low_down)
+
+
+## A cut, from the lantern on the road to the man who carries it.
+func _open_on() -> void:
+	if _cut:
+		_cut = false
+		rig.snap()
 
 
 func frame_result() -> void:
