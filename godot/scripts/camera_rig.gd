@@ -16,6 +16,7 @@ var home_yaw := 0.3
 var home_pitch := 0.2
 var bounds := Rect2(0, -15, 40, 17)
 var closest := 19.0
+var widest := MAX_YAW ## How far it may be turned either way.
 
 var focus := Vector3.ZERO
 var distance := 48.0
@@ -44,7 +45,8 @@ func _ready() -> void:
 
 ## The standard view of a place: where it looks, half of what must fit, how far it is turned, how far it may wander, and
 ## how near the search may bring it.
-func settle(at: Vector3, half: Vector2, yaw_: float, pitch_: float, bounds_: Rect2, closest_: float) -> void:
+func settle(at: Vector3, half: Vector2, yaw_: float, pitch_: float, bounds_: Rect2, closest_: float, widest_ := MAX_YAW) -> void:
+	widest = widest_
 	home = at
 	home_half = half
 	home_yaw = yaw_
@@ -92,7 +94,7 @@ func take_over() -> void:
 
 func turn(by: Vector2) -> void:
 	take_over()
-	to_yaw = clampf(to_yaw - by.x, -MAX_YAW, MAX_YAW)
+	to_yaw = clampf(to_yaw - by.x, -widest, widest)
 	to_pitch = clampf(to_pitch + by.y, LOWEST, HIGHEST)
 
 

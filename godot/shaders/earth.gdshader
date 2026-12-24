@@ -22,6 +22,7 @@ uniform float front = 0.0;
 uniform sampler3D room : filter_linear, repeat_disable; // what is open, for the edges of the holes in the cut
 uniform float has_room = 0.0;
 uniform float grid = 0.0; // 1 while building: small crosses where four tiles meet
+uniform float beyond = 0.0; // 1 for the ground beside and under the block, which goes dark
 uniform vec3 room_light = vec3(0.42, 0.55, 0.74);
 
 varying vec3 world;
@@ -106,6 +107,11 @@ void fragment() {
 	// but some of it comes back off the floor, so that a room has a back wall and corners
 	if (within) EMISSION = c * (kind == 2 ? 0.6 : 1.0) * room_light * (0.35 + 0.4 * max(world_normal.y, 0.0) + 0.3 * max(world_normal.z, 0.0) + 0.12 * world_normal.x) * mix(1.0, 0.55, back);
 	else if (kind == 0 && world.z < front - 0.3) EMISSION = c * room_light * (0.3 + 0.25 * max(world_normal.z, 0.0) + 0.25 * max(world_normal.y, 0.0));
+	if (beyond > 0.5) {
+		float off = max(max(-world.x, world.x - 40.0), (-15.0 - world.y) * 1.3);
+		float left = pow(1.0 - smoothstep(0.0, 13.0, off), 1.6);
+		ALBEDO = c * left;
+		EMISSION = vec3(0.0070, 0.0080, 0.0130) * (1.0 - left);	}
 	vec3 n = normalize(world_normal + (vec3(bump.x, bump.y, 0.0) * w.z + vec3(bump.x, 0.0, bump.y) * w.y + vec3(0.0, bump.y, bump.x) * w.x) * 0.45);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	lit_here = max(lit_at(world + world_normal * 0.42), smoothstep(-0.35, 0.0, world.y));

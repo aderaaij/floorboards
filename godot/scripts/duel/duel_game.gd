@@ -532,14 +532,14 @@ func _open_place(id: String) -> void:
 		view = _views[id]
 		add_child(view)
 		var f := _framed[id]
-		rig.settle(f[0], f[1], f[2], f[3], f[4], f[5])
+		rig.settle(f[0], f[1], f[2], f[3], f[4], f[5], f[6])
 		audio.night("cellar" if id == "barrel" else "yard")
 	else:
 		view = BarrelView.new() if id == "barrel" else HaystackView.new()
 		add_child(view)
 		view.open(Place.by_id(id), rig, audio)
 		_views[id] = view
-		_framed[id] = [rig.home, rig.home_half, rig.home_yaw, rig.home_pitch, rig.bounds, rig.closest]
+		_framed[id] = [rig.home, rig.home_half, rig.home_yaw, rig.home_pitch, rig.bounds, rig.closest, rig.widest]
 	rig.standard(0)
 	rig.snap()
 

@@ -736,7 +736,7 @@ func _finish() -> void:
 	_outcome = phase
 	_over_for = 0.0
 	hud.result_title.text = result.title if result.found else "He did not find you"
-	hud.result_hint.text = result.hint if result.found else result.closest
+	hud.result_hint.text = result.hint if result.found else view.near_words(result)
 	if result.found:
 		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the gap again"
 	else:

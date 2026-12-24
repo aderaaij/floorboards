@@ -101,6 +101,27 @@ func next_night(s: GameState) -> GameState:
 	return Sim.next_night(s)
 
 
+## Where a pipe comes up in the grass.
+static func mouths(s: GameState) -> Array[Vector3i]:
+	var up: Array[Vector3i] = []
+	for z in s.depth:
+		for x in Sim.W:
+			var p := Vector3i(x, Sim.SURFACE, z)
+			if s.tile(p) == Sim.Tile.PIPE:
+				up.append(p)
+	return up
+
+
+## A bush hides a mouth only when it stands on the same tile: the same column and the same layer.
+static func in_bush(s: GameState, mouth: Vector3i) -> bool:
+	return s.bushes.has(Vector2i(mouth.x, mouth.z))
+
+
+## True when no mouth shows in the grass, also when there is none at all. This is what he goes by, in every check.
+static func mouth_hidden(s: GameState) -> bool:
+	return mouths(s).all(func(p: Vector3i) -> bool: return in_bush(s, p))
+
+
 func air_info(s: GameState) -> Dictionary:
 	return Sim.air_info(s)
 

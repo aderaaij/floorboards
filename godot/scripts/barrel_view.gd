@@ -97,7 +97,7 @@ func _ready() -> void:
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
-	rig.settle(Vector3(5.6, 1.6, 0), Vector2(16.8, 11.7), 0.3, 0.19, Rect2(-12, -6, 34, 16), 15.0)
+	rig.settle(Vector3(5.6, 1.6, 0), Vector2(16.8, 11.7), 0.3, 0.19, Rect2(-12, -6, 34, 16), 15.0, 0.62)
 	audio.night("cellar")
 	has_dawn = true
 	var s := place.new_game() as BarrelState
@@ -388,6 +388,15 @@ func _night_again() -> void:
 		_morning = null
 	hider.visible = true
 	let_in(0.0)
+
+
+## When the end of the hose stands in plain view of the player, it was the dark that hid it and not the wine.
+func near_words(r: SearchResult) -> String:
+	if r.closest.contains("covered your hose"):
+		for f in r.frames:
+			if f.pose == "lean" and not (f.lit as PackedInt32Array).is_empty() and Film.hose_in_dark(state as BarrelState, f).y >= 0:
+				return Film.HOSE_IN_DARK
+	return r.closest
 
 
 func first_light(k: float) -> void:

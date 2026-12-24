@@ -155,8 +155,8 @@ static func _arch(kit: MeshKit, mid: Vector2, half: float, rise: float, thick: f
 
 func _walls() -> void:
 	var kit := MeshKit.new()
-	var west := -34.0
-	var east := 46.0
+	var west := -100.0 # further than anybody can turn. The shader lets it go dark
+	var east := 110.0
 	var deep := BACK - 0.9
 	_block(kit, Vector3(west, GROUND - 1.0, deep), Vector3(TUNNEL - TUNNEL_HALF, SILL, BACK))
 	_block(kit, Vector3(TUNNEL + TUNNEL_HALF, GROUND - 1.0, deep), Vector3(DOOR.x - 1.15, SILL, BACK))
@@ -174,7 +174,7 @@ func _walls() -> void:
 		var to := window_x(i) - 1.25 if i < WINDOWS else east
 		_block(kit, Vector3(x, SILL, deep), Vector3(to, HEAD, BACK))
 		x = window_x(i) + 1.25
-	_block(kit, Vector3(west, GROUND - 1.0, BACK), Vector3(east, GROUND, 4.2), _FLAG)
+	_block(kit, Vector3(west, GROUND - 1.0, BACK), Vector3(east, GROUND, 42.0), _FLAG)
 	_add(kit, _stone)
 	var trim := MeshKit.new() # dressed stone: round the openings, the piers and the arches from one to the next
 	for i in WINDOWS:
@@ -186,7 +186,7 @@ func _walls() -> void:
 			_block(trim, Vector3(DOOR.x + side * 1.3 - 0.26, DOOR.y + k * 0.84, BACK - 0.5), Vector3(DOOR.x + side * 1.3 + 0.26, DOOR.y + k * 0.84 + 0.8, BACK + 0.14),
 				Color(0.5, 0.35 + 0.4 * MeshKit.rnd(k, int(side) + 2), 0))
 	_block(trim, Vector3(DOOR.x - 1.6, DOOR.y + 4.2, BACK - 0.5), Vector3(DOOR.x + 1.6, DOOR.y + 4.7, BACK + 0.18), Color(0.5, 0.6, 0))
-	for at in PIERS:
+	for at: float in [PIERS[0] - 40.0, PIERS[0] - 20.0, PIERS[0], PIERS[1], PIERS[1] + 20.0, PIERS[1] + 40.0]:
 		for n in 9: # drums, one on the other
 			var y0 := GROUND + 0.95 + n * 1.42
 			var r := 0.78 + 0.03 * MeshKit.rnd(n, int(at))
@@ -194,7 +194,7 @@ func _walls() -> void:
 				Color(0.5, 0.35 + 0.45 * MeshKit.rnd(n, int(at), 2), 0))
 		trim.lathe(Transform3D(Basis.IDENTITY, Vector3(at, 0, BACK + 0.45)), [Vector2(1.25, GROUND), Vector2(1.25, GROUND + 0.5), Vector2(1.05, GROUND + 0.62), Vector2(1.05, GROUND + 0.8), Vector2(0.8, GROUND + 0.98)], 14, Color(0.5, 0.5, 0))
 		trim.lathe(Transform3D(Basis.IDENTITY, Vector3(at, 0, BACK + 0.45)), [Vector2(0.8, 6.1), Vector2(0.98, 6.25), Vector2(0.86, 6.4), Vector2(1.18, 7.1), Vector2(1.26, 7.15), Vector2(1.26, 7.5), Vector2(0.01, 7.5)], 14, Color(0.5, 0.75, 0))
-	for mid: float in [-17.6, 2.4, 22.4]:
+	for mid: float in [-57.6, -37.6, -17.6, 2.4, 22.4, 42.4, 62.4]:
 		_arch(trim, Vector2(mid, 7.5), 9.15, 6.0, 0.85, BACK, BACK + 1.0, 34, 4.4)
 		_arch(trim, Vector2(mid, 7.5), 9.45, 6.3, 0.55, BACK, BACK + 1.25, 34, 4.4)
 	_arch(trim, Vector2(TUNNEL, TUNNEL_SPRING), TUNNEL_HALF, TUNNEL_HALF, 0.55, BACK - 0.5, BACK + 0.22, 15)
@@ -213,7 +213,7 @@ func _walls() -> void:
 	# the street and the sky behind the bars, and the dark beyond the door
 	var night := MeshInstance3D.new()
 	var sheet := QuadMesh.new()
-	sheet.size = Vector2(80, 8)
+	sheet.size = Vector2(130, 8)
 	night.mesh = sheet
 	night.position = Vector3(6, 11, BACK - 4.0)
 	var sky := StandardMaterial3D.new()

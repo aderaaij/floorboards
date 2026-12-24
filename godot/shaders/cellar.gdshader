@@ -74,6 +74,7 @@ void fragment() {
 	}
 	// darker towards the ends of the room
 	c *= mix(1.0, 0.55, smoothstep(13.0, 25.0, abs(world.x - 4.5)));
+	c *= mix(1.0, 0.12, max(smoothstep(24.0, 52.0, abs(world.x - 4.5)), smoothstep(2.0, 15.0, world.z)));
 
 	wet = 0.0;
 	vec3 shine = vec3(0.0);

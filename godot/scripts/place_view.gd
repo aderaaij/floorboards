@@ -177,6 +177,11 @@ func idle(dt: float) -> void:
 var has_dawn := false ## This place shows what becomes of the player after the last night.
 
 
+## How close it came, in the words of the rules, or in better ones when the picture shows more than they say.
+func near_words(r: SearchResult) -> String:
+	return r.closest
+
+
 ## The grey before the day, while they breathe out. k: 0 night, 1 as light as it gets on an ordinary morning.
 func first_light(_k: float) -> void:
 	pass
