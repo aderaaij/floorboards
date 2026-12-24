@@ -133,17 +133,25 @@ static func next_night(s: GameState) -> GameState:
 	return next
 
 
+## The hideout as this patrol leaves it for the next one, before the clock and the air are looked at.
+static func yard_after(s: GameState) -> GameState:
+	if s.visit + 1 >= visit_count(s.night):
+		return null
+	var next := s.copy()
+	next.visit = s.visit + 1
+	if "cut" in patrol(s.night, s.visit).checks:
+		next.bushes.clear()
+	return next
+
+
 ## The hideout as this patrol left it, with what is left of the air, and the minutes until the next one. Null after the
 ## last patrol of the night.
 static func next_visit(s: GameState) -> GameState:
 	if s.visit + 1 >= visit_count(s.night):
 		return null
-	var next := s.copy()
-	next.visit = s.visit + 1
+	var next := yard_after(s)
 	next.minutes_total = float(patrol(s.night, next.visit).minutes)
 	next.minutes_left = next.minutes_total
-	if "cut" in patrol(s.night, s.visit).checks:
-		next.bushes.clear()
 	var left: float = run_search(s).frames[-1].air
 	if left >= 0.0:
 		for i: int in Senses.space_at(s, s.idx(s.player)).open:

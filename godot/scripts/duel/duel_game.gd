@@ -1457,7 +1457,7 @@ func _point_build() -> void:
 		hud.show_tip("", true, Rect2())
 	else:
 		var name_ := view.job_name(job, p, hud.job_name(job))
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else view.refusal(job, p, str(c.reason)), c.ok, view.tile_rect(p))
 	var ghost := -1.0
 	if not c.is_empty() and c.ok and c.cost > 0:
 		ghost = 1.0 - (yard.minutes_left - c.cost) / yard.minutes_total
