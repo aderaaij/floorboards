@@ -12,6 +12,7 @@ const PATH := "user://progress.cfg"
 const VERSION := 2
 
 static var off := false
+static var read_only := false ## A second copy of the game reads the file, but only the first one writes it. See Keeper.
 static var path := PATH
 
 
@@ -25,7 +26,7 @@ static func start() -> void:
 
 ## kept: for each place {now, start, evening, phase}. A place in the file that this version does not know is left alone.
 static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
-	if off:
+	if off or read_only:
 		return
 	var f := ConfigFile.new()
 	if f.load(path) == OK and int(f.get_value("game", "version", 0)) != VERSION:
@@ -45,7 +46,7 @@ static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
 
 ## Writes settings only. A file from version 1 is left for save() to convert.
 static func save_settings(settings: Dictionary) -> void:
-	if off:
+	if off or read_only:
 		return
 	var f := ConfigFile.new()
 	if f.load(path) == OK and int(f.get_value("game", "version", 0)) != VERSION:

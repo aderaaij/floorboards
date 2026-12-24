@@ -169,7 +169,7 @@ func _connect() -> void:
 	hud.card_done.connect(_card_done)
 	hud.pause_wanted.connect(func() -> void: set_paused(true))
 	hud.resumed.connect(func() -> void: set_paused(false))
-	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not _fullscreen))
+	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not Graphics.fullscreen()))
 	hud.start_over.connect(_start_over)
 	hud.fresh_wanted.connect(_start_fresh)
 	hud.evening_wanted.connect(_start_evening)
@@ -178,7 +178,7 @@ func _connect() -> void:
 
 ## Very large windows are drawn at about 1600 lines and scaled up. The interface stays sharp.
 func _fit_pixels() -> void:
-	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+	Graphics.fit()
 
 
 # --- Building ----------------------------------------------------------------------------------------------------
@@ -693,7 +693,10 @@ func _mouse_button(b: InputEventMouseButton) -> void:
 				return
 			var up := b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_LEFT
 			if _modified(b): # some systems turn a wheel with shift into a sideways one
-				set_layer(layer + (1 if up else -1))
+				_swipe += (1.0 if up else -1.0) * maxf(0.05, b.factor) # a touchpad sends many small steps, and a pinch comes in as Ctrl and a wheel
+				if absf(_swipe) > 0.99:
+					set_layer(layer + (1 if _swipe > 0.0 else -1))
+					_swipe = 0.0
 			elif b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				rig.zoom(pow(0.9 if up else 1.0 / 0.9, maxf(0.2, b.factor)), b.position)
 
@@ -710,8 +713,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
-	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
-		_set_fullscreen(not _fullscreen)
+	if Keys.fullscreen(k):
+		_set_fullscreen(not Graphics.fullscreen())
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.places.visible:
@@ -719,7 +722,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
-	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
+	elif Keys.undo(k) and not hud.covered():
 		undo()
 		get_viewport().set_input_as_handled()
 
@@ -728,7 +731,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
-	match k.keycode:
+	var code := Keys.of(k)
+	match code:
 		KEY_E:
 			set_layer(layer + 1)
 		KEY_Q:
@@ -737,20 +741,20 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			reset_view()
 	if phase != "build":
 		return
-	var n := k.keycode - KEY_1
+	var n := code - KEY_1
 	if n >= 0 and n < hud.tools.size() and not k.echo:
 		choose(hud.tools[n].job)
 		return
 	var step: Dictionary[int, Vector3i] = {KEY_LEFT: Vector3i(-1, 0, 0), KEY_RIGHT: Vector3i(1, 0, 0), KEY_UP: Vector3i(0, -1, 0), KEY_DOWN: Vector3i(0, 1, 0)}
-	if step.has(k.keycode):
+	if step.has(code):
 		var from: Vector3i = _hover if _hover != null else Vector3i(state.player.x, state.player.y, layer)
-		var to := from + step[k.keycode]
+		var to := from + step[code]
 		if state.inside(to) and view.can_point(to):
 			from = to
 		_hover = from
 		_keys_hover = true
 		get_viewport().set_input_as_handled()
-	elif (k.keycode == KEY_ENTER or k.keycode == KEY_SPACE) and _hover != null and not k.echo:
+	elif (code == KEY_ENTER or code == KEY_SPACE) and _hover != null and not k.echo:
 		_struck = false
 		_try_tile(_hover, true)
 		_struck = false

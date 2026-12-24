@@ -263,7 +263,7 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 		c.queue_free()
 	var lines: Array[Array] = [["1 to %d" % jobs.size(), "choose a job"]]
 	if depth > 1:
-		lines.append(["Q  E", "one layer nearer, one further in"])
+		lines.append(["%s  %s" % [Keys.label(KEY_Q), Keys.label(KEY_E)], "one layer nearer, one further in"])
 	lines.append_array([["Right-drag", "turn the view, or swipe with two fingers"] if depth == 1 else ["Right-drag", "turn the block, or swipe with two fingers"], ["Scroll, pinch", "zoom"]])
 	if depth > 1:
 		lines.append(["Alt + scroll", "change layer"])
@@ -309,9 +309,9 @@ func _layer_box() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 122
 	layer_name = _label(box, "", "Sign", 20)
-	go_in = _key_button(box, "E", "Further in", func() -> void: layer_stepped.emit(1))
+	go_in = _key_button(box, Keys.label(KEY_E), "Further in", func() -> void: layer_stepped.emit(1))
 	go_in.tooltip_text = "Work one layer further from you"
-	go_out = _key_button(box, "Q", "Nearer", func() -> void: layer_stepped.emit(-1))
+	go_out = _key_button(box, Keys.label(KEY_Q), "Nearer", func() -> void: layer_stepped.emit(-1))
 	go_out.tooltip_text = "Work one layer closer to you"
 
 

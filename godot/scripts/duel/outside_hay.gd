@@ -148,7 +148,7 @@ func hit(from: Vector3, way: Vector3) -> Variant:
 
 func _plant(untouched: PackedByteArray) -> void:
 	for torn in 2:
-		var many := 46 if torn == 0 else 26
+		var many := roundi((46 if torn == 0 else 26) * Graphics.share())
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

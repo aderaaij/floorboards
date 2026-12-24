@@ -287,6 +287,7 @@ func _stubble() -> void:
 	inst.multimesh = mm
 	inst.material_override = mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Graphics.thin(inst)
 	add_child(inst)
 
 

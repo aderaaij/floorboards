@@ -8,6 +8,8 @@ const DEFAULTS := {
 	"sound": true, ## Everything on or off.
 	"music": 0.7, "effects": 0.9, "ambience": 0.8, ## 0 to 1. The audio buses are "Music", "Effects" and "Ambience".
 	"quality": "auto", ## auto, low, medium, high. See Graphics.
+	"auto_level": -1, "auto_card": "", ## What auto found out, and for which graphics card.
+	"window": Rect2i(), ## Where the window was when the game was closed.
 	"fullscreen": false,
 	"pressure": false,
 	"calm": false, ## Less camera movement, no shaking and no flashes.

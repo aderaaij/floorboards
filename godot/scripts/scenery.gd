@@ -335,6 +335,7 @@ func _grass() -> void:
 	mat.shader = preload("res://shaders/grass.gdshader")
 	inst.material_override = mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Graphics.thin(inst)
 	add_child(inst)
 	_cut_materials.append(mat)
 
