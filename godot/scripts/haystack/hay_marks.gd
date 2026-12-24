@@ -39,7 +39,8 @@ func _mesh(mat: Material) -> MeshInstance3D:
 	return m
 
 
-func build(w: int, h: int) -> void:
+## tiles: what the stack is made of, one texel for each tile. See stack.gdshaderinc.
+func build(w: int, h: int, tiles: Texture2D = null) -> void:
 	_size = Vector2i(w, h)
 	_scent_mat = ShaderMaterial.new()
 	_scent_mat.shader = preload("res://shaders/scent.gdshader")
@@ -47,6 +48,8 @@ func build(w: int, h: int) -> void:
 	_scent_mat.render_priority = 3
 	_scent_tex = ImageTexture.create_from_image(Image.create_empty(w, h, false, Image.FORMAT_RF))
 	_scent_mat.set_shader_parameter("scent", _scent_tex)
+	_scent_mat.set_shader_parameter("tiles", tiles)
+	_scent_mat.set_shader_parameter("tiles_size", Vector2(w + 2, h + 2))
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2(w, h)
 	_scent = _mesh(_scent_mat)

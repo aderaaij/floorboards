@@ -37,7 +37,8 @@ void vertex() {
 	if (set == 2 || set == 3) p.xy += (middle + (root.xy - middle) * shrink(root.z)) - root.xy;
 	VERTEX = p;
 	world = p;
-	vec3 c = set == 1 || set == 3 ? loose_c : set == 2 || set == 5 ? crust_c : mix(packed_c, loose_c, 0.35 + 0.5 * t.g);
+	vec3 c = set == 1 || set == 3 ? loose_c : set == 2 || set == 5 ? crust_c : mix(packed_c, loose_c, (set == 4 ? 0.65 : 0.35) + 0.35 * t.g);
+	if (set == 2) c = mix(c, mix(packed_c, loose_c, 0.45), smoothstep(-0.5, 0.0, root.z) * 0.75); // the ends that were cut are still bright
 	tone = c * (0.55 + 0.75 * fract(r * 7.31)) * mix(0.55, 1.15, UV.y);
 	if (set == 5) tone *= mix(0.62, 1.12, smoothstep(0.0, 6.0, root.y - middle.y));
 	// here and there a stalk catches the moon, and lets it go again

@@ -28,6 +28,7 @@ var over_reach := Vector3(0.05, 0.72, 0.98) ## Where he holds the lantern when h
 var power := 5.0
 var set_down := Vector3(0.62, 0.13, 0.12) ## Where the lantern stands while both hands are on the rod.
 var push := 0.0 ## How far down his hands are on the rod, 0 to 1.
+var mug := false ## He carries a cup and no lantern: he is here for the wine.
 var fork_at := 0.8 ## How high a hayfork lies in his hands, against his own size.
 
 var _rig: BodyRig
@@ -140,6 +141,9 @@ func _dress() -> void:
 		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis(Vector3.UP, side * -0.25), Vector3(side * 0.044, 0.02, 0)), Vector3(0.088, 0.115, 0.012), Color("4e3f3a"))
 			k.box(Transform3D(Basis(Vector3.UP, side * -0.25), Vector3(side * 0.042, 0.02, -0.009)), Vector3(0.076, 0.1, 0.01), Color("dfe0d6")))
+	_props.cup = _part(_rig, func(k: MeshKit) -> void:
+		k.bar(Vector3(0, -0.045, 0), Vector3(0, 0.045, 0), 0.034, 0.042, 9, Color("98a1a6"))
+		k.bar(Vector3(0, 0.045, 0), Vector3(0, 0.047, 0), 0.036, 0.036, 9, Color("4a2230")))
 	for n: Node3D in _props.values():
 		n.visible = false
 
@@ -415,7 +419,9 @@ func _stand(me: Dictionary) -> PackedVector3Array:
 	p[BodyRig.CHEST_TURN] = Vector3(s + sin(_time * 1.8) * 0.014, 0, sway)
 	p[BodyRig.HEAD_TURN] = Vector3(-s * 0.72 + 0.03, sin(_time * 0.55) * 0.12, 0)
 	p[BodyRig.HAND_L] = Vector3(-0.225, 0.505, 0.05 + s * 0.12)
-	p[BodyRig.HAND_R] = Vector3(0.235, 0.77, 0.23)
+	p[BodyRig.HAND_R] = Vector3(0.235, 0.77, 0.23) if not mug else Vector3(0.225, 0.505, 0.05 + s * 0.12)
+	if mug:
+		p[BodyRig.HAND_L] = Vector3(-0.15, 0.80, 0.24)
 	var out: float = 0.085 + 0.02 * me.girth
 	p[BodyRig.FOOT_L] = Vector3(-out, ANKLE, 0.015)
 	p[BodyRig.FOOT_R] = Vector3(out, ANKLE, -0.02)
@@ -686,12 +692,16 @@ func _make_face(d: float) -> void:
 func _show_things() -> void:
 	for name_: String in _props:
 		var n := _props[name_]
-		n.visible = _acts.prop == name_ and _acts.hand_w > 0.35
+		n.visible = _acts.prop == name_ and _acts.hand_w > 0.35 and not (mug and name_ == "flask")
+		if name_ == "cup":
+			n.visible = mug and (_acts.prop == "flask" or _acts.hand_w < 0.35)
 		if n.visible:
 			var to := _rig.hands[0].transform * Vector3(0, -0.03, 0.02)
 			var face := (_rig.head_at.origin + _rig.head_at.basis.y * 0.13 - to).normalized()
-			if name_ == "flask": # its mouth to his
-				var up := (_rig.head_at * Vector3(0, 0.075, 0.13) - to).normalized() if _acts.hand_in == "head" else Vector3.UP
+			if name_ in ["flask", "cup"]: # its mouth to his
+				var up := (_rig.head_at * Vector3(0, 0.075, 0.13) - to).normalized() if _acts.hand_in == "head" and _acts.hand_w > 0.0 else Vector3.UP
+				if name_ == "cup":
+					up = Vector3.UP.slerp(up, 0.75 * _acts.hand_w)
 				var x := up.cross(Vector3(0, 0, 1)).normalized()
 				n.transform = Transform3D(Basis(x, up, x.cross(up)), to)
 			else:

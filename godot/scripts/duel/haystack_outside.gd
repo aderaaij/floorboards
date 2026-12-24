@@ -39,7 +39,9 @@ var _sits := false
 
 
 func open(place_id: String, rig_: CameraRig, audio_: GameAudio) -> void:
-	_light()
+	var air := FarmAir.new()
+	add_child(air)
+	air.dim(0.35)
 	yard = Farmyard.new()
 	add_child(yard)
 	yard.set_clock(0.0, -1.0, false)
@@ -94,36 +96,6 @@ func _make_tools() -> void:
 	_planks = HayProps.instance(MeshKit.new(), HayProps.matte(), self)
 	for n: Node3D in [_fork, _step, _cart, _leash]:
 		n.visible = false
-
-
-func _light() -> void:
-	var env := Diorama.night_air()
-	var sky := Sky.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
-	sky.sky_material = mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.fog_enabled = true
-	env.fog_light_color = Color("2c3e50")
-	env.fog_density = 0.0024
-	env.fog_sky_affect = 0.0
-	env.ambient_light_energy = 0.34
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var moon := DirectionalLight3D.new()
-	moon.light_color = Color("c9d8ee")
-	moon.light_energy = 0.8
-	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	moon.directional_shadow_max_distance = 75.0
-	moon.shadow_blur = 1.8
-	moon.shadow_bias = 0.05
-	moon.shadow_normal_bias = 2.0
-	add_child(moon)
-	moon.look_at_from_position(Vector3(-9, 13, 12), Vector3.ZERO)
 
 
 func _stage() -> Array:

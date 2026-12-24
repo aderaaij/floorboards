@@ -5,10 +5,11 @@ extends Node3D
 
 const COAT := Color("3c4757")
 const STRAW := Color("b9ab7c")
-const SCARECROW := Vector2(-6.7, -9.6)
+const SCARECROW := Vector2(20.2, -9.4) ## Clear of the track, and of the list at the left in every close-up.
 const WASHING := Vector2(-22.5, -12.5)
-const BARROW := Vector2(20.0, -8.9)
+const BARROW := Vector2(17.5, -8.9)
 
+var wind := 0.6
 var _time := 0.0
 var _cloths: Array[Node3D] = []
 var _crow: Node3D
@@ -28,7 +29,9 @@ func _ready() -> void:
 func _add(kit: MeshKit, parent: Node, rim := 0.22) -> MeshInstance3D:
 	var m := HayProps.matte()
 	m.set_shader_parameter("rim", Color(0.55, 0.72, 0.95, rim))
-	return HayProps.instance(kit, m, parent)
+	var i := HayProps.instance(kit, m, parent)
+	i.layers = 1 | Scenery.BACK_LAYER
+	return i
 
 
 static func _on_ground(at: Vector2) -> Vector3:
@@ -40,7 +43,7 @@ func _scarecrow() -> void:
 	var man := Node3D.new()
 	add_child(man)
 	man.position = _on_ground(SCARECROW)
-	man.rotation = Vector3(0, 0.35, 0.05)
+	man.rotation = Vector3(0, -0.25, -0.05)
 	man.scale = Vector3.ONE * 1.25
 	var kit := MeshKit.new()
 	var pole := HayProps.DARK
@@ -188,9 +191,9 @@ func _donkey_in_door() -> void:
 
 func _process(dt: float) -> void:
 	_time += dt
-	for i in _cloths.size(): # hardly any wind
+	for i in _cloths.size():
 		var gust := 0.6 + 0.4 * sin(_time * 0.31 + i * 0.3)
-		_cloths[i].rotation.x = -0.05 + sin(_time * 1.1 - i * 0.8) * 0.07 * gust
+		_cloths[i].rotation.x = -0.05 - 0.22 * maxf(0.0, wind - 0.6) + sin(_time * (1.0 + wind * 0.8) - i * 0.8) * (0.03 + 0.07 * wind) * gust
 	for i in _hens.size():
 		_hens[i].scale = Vector3.ONE * (1.0 + 0.018 * sin(_time * 1.5 + i * 2.1))
 	var look := fmod(_time, 11.0)
