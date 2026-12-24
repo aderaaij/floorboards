@@ -218,6 +218,8 @@ func _process(dt: float) -> void:
 	_offer.visible = not busy and _step == 0 and _wanted()
 	if slip.visible and game.phase != "survived":
 		slip.visible = false
+	if _step > 0 and not busy and game.state != _asked:
+		_changed()
 	if _step > 0 and not busy:
 		_think(dt)
 	if busy:
@@ -396,6 +398,25 @@ func _forget() -> void:
 	hints.cancel()
 
 
+## The hideout is not the one that was asked about: work was undone, or pressure took minutes. What was said goes with it,
+## unless only the time is different and there is still enough of it.
+func _changed() -> void:
+	if not Par.same_work(game.state, _asked) or not _fits():
+		_forget()
+	else:
+		_asked = game.state
+
+
+## Can the rest of the plan still be done?
+func _fits() -> bool:
+	var s: GameState = game.state
+	for i in range(_next, _plan.get("jobs", []).size()):
+		s = game.place.apply(s, _plan.jobs[i][0], _plan.jobs[i][1])
+		if s == null:
+			return false
+	return true
+
+
 ## Shows as much as is known of the step that was asked for.
 func _think(dt: float) -> void:
 	var w := hints.work
@@ -408,7 +429,7 @@ func _think(dt: float) -> void:
 		_more.visible = w.now.found
 		return
 	if not w.over:
-		_strip_text.text = "Let me think" + ".".repeat(1 + int(_dots * 2.0) % 3)
+		_strip_text.text = (Hints.helps(w.now, {}, game.place) + " Let me think" + ".".repeat(1 + int(_dots * 2.0) % 3)).strip_edges()
 		_more.visible = false
 		return
 	if w.plan.is_empty() or w.plan_from != "":
@@ -416,6 +437,9 @@ func _think(dt: float) -> void:
 		_more.visible = false
 		return
 	_plan = w.plan
+	if not _fits():
+		_forget()
+		return
 	_plan["whole"] = game.place.visit_count(_asked.night) <= _asked.visit + 1 or not _plan.gap.is_empty()
 	_strip_text.text = Hints.helps(w.now, _plan, game.place)
 	_more.visible = true

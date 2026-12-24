@@ -36,6 +36,7 @@ class Work extends RefCounted:
 	var plan_from := "" ## Empty when the plan starts here; else the words for the earlier moment it starts from.
 	var over := false
 	var tried := 0
+	var patience := PATIENCE
 	var _solver: Solver
 	var _until := 0
 
@@ -49,7 +50,7 @@ class Work extends RefCounted:
 			over = not now.found # Nothing to help with.
 		elif _solver == null:
 			_solver = Solver.of(place, state)
-			_until = Time.get_ticks_msec() + PATIENCE
+			_until = Time.get_ticks_msec() + patience
 		else:
 			var done := _solver.step()
 			# On two patrols it goes on for a while in the hope of a plan for both.
@@ -63,7 +64,7 @@ class Work extends RefCounted:
 					plan_from = e[1]
 					_solver = Solver.of(place, e[0])
 					@warning_ignore("integer_division")
-					_until = Time.get_ticks_msec() + PATIENCE / 2
+					_until = Time.get_ticks_msec() + patience / 2
 		return over
 
 	func run() -> void:
