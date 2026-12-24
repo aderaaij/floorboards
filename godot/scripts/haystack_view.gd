@@ -11,6 +11,7 @@ const CART := Vector3(-5.4, Farmyard.GROUND, -2.4)
 const ROUND_Z := -7.0 ## How far behind the middle he passes when he walks round.
 
 var yard: Farmyard
+var _drift: StrawDrift
 var stack: HayStack
 var traces: HayMarks
 var dog: DogFigure
@@ -93,6 +94,8 @@ func _ready() -> void:
 	add_child(traces)
 	_dust = Dust.new()
 	add_child(_dust)
+	_drift = StrawDrift.new()
+	add_child(_drift)
 	dog = DogFigure.new()
 	add_child(dog)
 	dog.scale = Vector3.ONE * SIZE
@@ -307,6 +310,7 @@ func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void
 		Place.Job.PULL:
 			audio.play("hay")
 			_dust.burst(at, HayStack.HAY)
+			_drift.fall(at)
 		Place.Job.STUFF:
 			audio.play("hay", -2.0)
 			_dust.burst(at, HayStack.HAY)
@@ -333,6 +337,7 @@ func _sagged(before: PackedByteArray, after: PackedByteArray, but: Vector3i) -> 
 			var p := (state as HaystackState).pos(i)
 			if p != but or true:
 				_dust.burst(p, HayStack.HAY)
+				_drift.fall(p)
 				some = true
 	if some:
 		audio.play("sag")
@@ -804,6 +809,7 @@ func _show_hay(a: Dictionary, phase: String) -> void:
 		for i in now.grid.size():
 			if _shown_hay[i] == HaystackState.Tile.OPEN and now.grid[i] == HaystackState.Tile.HAY:
 				_dust.burst(now.pos(i), HayStack.HAY)
+				_drift.fall(now.pos(i))
 				fell = true
 		if fell and phase == "search":
 			audio.play("sag")
@@ -852,9 +858,11 @@ func _use_fork(a: Dictionary, b: Dictionary, i: int, part: float, phase: String,
 	if depth > 0.05 and _tip <= 0.05 and phase == "search":
 		audio.play("stab")
 		_dust.burst(f.from, HayStack.HAY)
+		_drift.fall(f.from)
 	elif depth < _tip and _tip > 0.4 and depth <= 0.4 and phase == "search":
 		audio.play("hay", -6.0)
 		_dust.burst(f.from, HayStack.HAY)
+		_drift.fall(f.from)
 	_tip = depth
 	var shake := 0.0
 	if a.pose == "found" and result.kind == "thunk":

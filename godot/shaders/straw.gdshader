@@ -1,13 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, world_vertex_coords;
 // Single stalks, standing where they always could and shown where the tile asks for them. INSTANCE_CUSTOM: r a random number,
-// g which set (0 cut, 1 cut and loose, 2 outside, 3 outside and torn, 4 hanging into a hollow) plus 8 for each step of the side
+// g which set (0 cut, 1 cut and loose, 2 outside, 3 outside and torn, 4 hanging into a hollow, 5 the round back) plus 8 for each step of the side
 // it is on (1 up, 2 left, 3 right, 4 down), ba the tile.
 #include "lit.gdshaderinc"
 #include "stack.gdshaderinc"
 
 varying vec3 world;
 varying vec3 tone;
+varying float glint;
 varying float lit_here;
 
 void vertex() {
@@ -28,24 +29,29 @@ void vertex() {
 	else if (set == 1) show = t.g;
 	else if (set == 2) show = open_out * (1.0 - smoothstep(r * 0.5, r * 0.5 + 0.2, upset));
 	else if (set == 3) show = open_out * smoothstep(r * 0.8, r * 0.8 + 0.15, upset);
+	else if (set == 5) show = 1.0;
 	else show = open_in * (0.55 + 0.45 * t.g);
-	show *= hay;
+	if (set != 5) show *= hay;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 p = root + (VERTEX - root) * show;
 	if (set == 2 || set == 3) p.xy += (middle + (root.xy - middle) * shrink(root.z)) - root.xy;
 	VERTEX = p;
 	world = p;
-	vec3 c = set == 1 || set == 3 ? loose_c : set == 2 ? crust_c : mix(packed_c, loose_c, 0.35 + 0.5 * t.g);
+	vec3 c = set == 1 || set == 3 ? loose_c : set == 2 || set == 5 ? crust_c : mix(packed_c, loose_c, 0.35 + 0.5 * t.g);
 	tone = c * (0.55 + 0.75 * fract(r * 7.31)) * mix(0.55, 1.15, UV.y);
-	vec3 face = set == 0 || set == 1 ? vec3(0.0, 0.0, 1.0) : set == 4 ? vec3(-dir.x * 0.3, dir.y * 0.4, 0.8) : vec3(dir.x, -dir.y, 0.25);
+	if (set == 5) tone *= mix(0.62, 1.12, smoothstep(0.0, 6.0, root.y - middle.y));
+	// here and there a stalk catches the moon, and lets it go again
+	float bright = set == 1 || set == 3 ? 0.80 : set == 2 || set == 5 ? 0.86 : 0.93;
+	glint = step(bright, fract(r * 17.7)) * UV.y * (0.65 + 0.35 * sin(TIME * (0.4 + r) + r * 40.0));
+	vec3 face = set == 0 || set == 1 ? vec3(0.0, 0.0, 1.0) : set == 5 ? normalize(vec3((root.x - middle.x) * 0.12, 0.5, 0.35)) : set == 4 ? vec3(-dir.x * 0.3, dir.y * 0.4, 0.8) : vec3(dir.x, -dir.y, 0.25);
 	NORMAL = normalize(face + NORMAL * 0.6);
-	lit_here = set == 2 || set == 3 ? 1.0 : lit_at(vec3(INSTANCE_CUSTOM.b + 0.5 + dir.x * 0.6, 6.5 - INSTANCE_CUSTOM.a - dir.y * 0.6, -0.5));
+	lit_here = set == 2 || set == 3 || set == 5 ? 1.0 : lit_at(vec3(INSTANCE_CUSTOM.b + 0.5 + dir.x * 0.6, 6.5 - INSTANCE_CUSTOM.a - dir.y * 0.6, -0.5));
 }
 
 void fragment() {
 	ALBEDO = tone;
 	ROUGHNESS = 1.0;
-	EMISSION = tone * room_light * 0.17;
+	EMISSION = tone * room_light * 0.17 + vec3(0.72, 0.86, 1.0) * room_light * glint * 0.30;
 }
 
 void light() {
