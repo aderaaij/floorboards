@@ -18,6 +18,7 @@ func run() -> bool:
 	_stories()
 	_awards()
 	_weak()
+	_combing()
 	_stand_up()
 	return true
 
@@ -449,3 +450,27 @@ func _weak() -> void:
 	notes.append("60 hideouts, found in one go by: %s" % holes)
 	w = DuelWeak.new(Duel.new_yard())
 	ok(w.ready and w.found.is_empty() and w.warning() == "", "nothing to add when anybody can see you")
+
+
+## What the label says about combing is what the searcher will see.
+func _combing() -> void:
+	var some := preload("res://tests/duel_yards.gd").new()
+	some.rng.seed = 8
+	var says := {}
+	for i in 150:
+		var y: YardState = some.any_hideout()
+		if y.here != "haystack" or y.minutes_left < 4.0:
+			continue
+		for t: Array in Duel.outside(Duel.begin_search(y), "haystack").hay:
+			var at := Vector3i(t[0], t[1], 0)
+			if not Duel.check(y, Place.Job.COMB, at).ok:
+				continue
+			var word := DuelWeak.combing(y, at)
+			says[word] = says.get(word, 0) + 1
+			var left := DuelWeak.shows(Duel.apply(y, Place.Job.COMB, at), at)
+			ok((word == "It will look untouched") == (left == 0), "%s, and then it shows %d" % [word, left])
+			ok(word.begins_with("It will not help") == (left > 0 and left >= t[2]), "%s: from %d to %d" % [word, t[2], left])
+			if word.contains("spare hay"):
+				ok((y.place() as HaystackState).carried > 0 and at.y == HaystackPlace.H - 2, "there is spare hay at the foot: %s" % at)
+	ok(says.has("It will look untouched") and says.size() >= 3, "all of it came up")
+	notes.append("combing: %s" % says)
