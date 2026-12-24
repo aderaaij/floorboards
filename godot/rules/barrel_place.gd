@@ -24,27 +24,27 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "A stick and a look", "minutes": 22,
 		"briefing": "One soldier with a rod. He has 12 minutes for this barrel.",
 		"checks": [
-			{"kind": "poke", "text": "Pushes a rod down the middle, 7 deep", "columns": [4], "depth": 7, "minutes": 6},
-			{"kind": "look", "text": "Leans in with a lantern. The barrel should be full", "level": 2, "minutes": 6},
+			{"kind": "poke", "text": "Pushes a rod down the middle, 7 tiles deep. It should hit nothing", "columns": [4], "depth": 7, "minutes": 6},
+			{"kind": "look", "text": "Leans in with a lantern. Nothing may stick out, and it should be full", "level": 2, "minutes": 6},
 		]},
 	{"title": "He is thirsty", "minutes": 24,
 		"briefing": "The barrel has been topped up. The same rod, pushed deeper. Then he wants a drink, and he will not hurry it: 26 minutes in all.",
 		"checks": [
-			{"kind": "poke", "text": "Pushes a rod down the middle, 10 deep", "columns": [4], "depth": 10, "minutes": 3},
-			{"kind": "look", "text": "Leans in with a lantern. The barrel should be full", "level": 2, "minutes": 3},
+			{"kind": "poke", "text": "Pushes a rod down the middle, 10 tiles deep. It should hit nothing", "columns": [4], "depth": 10, "minutes": 3},
+			{"kind": "look", "text": "Leans in with a lantern. Nothing may stick out, and it should be full", "level": 2, "minutes": 3},
 			{"kind": "pour", "text": "Fills a jug at the tap, and drinks it", "amount": 3, "minutes": 20},
 		]},
 	{"title": "He brought friends", "minutes": 42,
 		"briefing": "The barrel has been topped up again. They drink first, and they drink a lot. Only then do they search. They stay 34 minutes. Mind the order.",
 		"checks": [
 			{"kind": "pour", "text": "Fills a cask at the tap: more than four rows of wine", "amount": 40, "minutes": 24},
-			{"kind": "look", "text": "Leans in with a lantern. Half a barrel should be left", "level": 6, "minutes": 5},
-			{"kind": "poke", "text": "Pushes a rod down all over the hatch, 11 deep", "columns": [3, 4, 5], "depth": 11, "minutes": 5},
+			{"kind": "look", "text": "Leans in with a lantern. Nothing may stick out, and half should be left", "level": 6, "minutes": 5},
+			{"kind": "poke", "text": "Pushes a rod down all over the hatch, 11 tiles deep. It should hit nothing", "columns": [3, 4, 5], "depth": 11, "minutes": 5},
 		]},
 	{"title": "A wedding", "minutes": 30,
 		"briefing": "Two patrols tonight. The first looks, and then takes more than half the barrel for a wedding. Nobody tops it up. The second comes 14 minutes later, and searches what is left.",
 		"checks": [
-			{"kind": "look", "text": "Leans in with a lantern. The barrel should be full", "level": 2, "minutes": 4},
+			{"kind": "look", "text": "Leans in with a lantern. Nothing may stick out, and it should be full", "level": 2, "minutes": 4},
 			{"kind": "pour", "text": "Fills casks at the tap: more than five rows of wine", "amount": 50, "minutes": 26},
 		]},
 ]
@@ -53,8 +53,8 @@ const SECOND: Dictionary[int, Dictionary] = {
 	4: {"title": "They count the wine", "minutes": 14,
 		"briefing": "The wine stands low, and the next patrol knows it. What it covered may be bare now. He stays 15 minutes. Air you have breathed stays used, until you let in new.",
 		"checks": [
-			{"kind": "look", "text": "Leans in with a lantern. A third should be left", "level": 8, "minutes": 5},
-			{"kind": "poke", "text": "Pushes a rod down all over the hatch, 11 deep", "columns": [3, 4, 5], "depth": 11, "minutes": 10},
+			{"kind": "look", "text": "Leans in with a lantern. Nothing may stick out, and a third should be left", "level": 8, "minutes": 5},
+			{"kind": "poke", "text": "Pushes a rod down all over the hatch, 11 tiles deep. It should hit nothing", "columns": [3, 4, 5], "depth": 11, "minutes": 10},
 		]},
 }
 

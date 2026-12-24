@@ -348,7 +348,7 @@ function closestCall(s: GameState, minutes: number, airMinutes: number, peak: nu
     return left < 1 ? "You were on your last breath when he left." :
       `You had about ${left} ${left === 1 ? "minute" : "minutes"} of air left.`;
   }
-  if (peak >= COUGH * 0.6) return "The smoke reached you. A little thicker and you would have coughed.";
+  if (peak >= COUGH * 0.6) return "The smoke reached you. You kept the cough in.";
   const eyes: Pos[] = [];
   if (rules.climbs) for (let y = SURFACE; y <= shaftBottom(s.grid); y++) eyes.push({ x: WELL_X, y });
   const seen = new Set(eyes.length ? eyes.flatMap((e) => visibleFrom(s.grid, e)) : visibleFromRim(s.grid));

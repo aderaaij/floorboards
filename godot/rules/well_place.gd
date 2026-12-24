@@ -2,7 +2,8 @@ class_name WellPlace
 extends Place
 ## The well. Everything is decided in Sim; this only passes it on.
 
-const LOOK := {"kind": "look", "text": "Looks straight down the well"}
+const LOOK := {"kind": "look", "text": "Looks for pipes in the grass, then straight down the well", "yard": true}
+const LOOK_ONLY := {"kind": "look", "text": "Looks straight down the well"} ## After a search of the yard, which has a line of its own.
 const CLIMB := {"kind": "climb", "text": "Climbs down and looks into every opening"}
 const CHECKS: Array[Array] = [
 	[LOOK],
@@ -13,11 +14,11 @@ const CHECKS: Array[Array] = [
 		{"kind": "cut", "text": "Cuts the bushes on the way out"}],
 ]
 const SECOND: Dictionary[int, Array] = {
-	5: [{"kind": "yard", "text": "Looks over the yard for pipes"}, LOOK, CLIMB,
+	5: [{"kind": "yard", "text": "Looks over the yard for pipes"}, LOOK_ONLY, CLIMB,
 		{"kind": "smoke", "text": "Burns a smoke pot for 12 minutes", "amount": 12}],
 }
-## The yard, the look and the climb take him this long.
-const WALKS := 2
+## The yard and the look take him this long, and the climb as long again.
+const WALK := 1
 
 
 func id() -> String:
@@ -32,8 +33,7 @@ func night_count() -> int:
 	return Sim.NIGHT_COUNT
 
 
-## stay is only told on the nights with two patrols, where the same air may have to last for both. A heap that is too
-## big makes it longer.
+## stay: how long the air has to last. A heap that is too big makes it longer.
 func night_info(night: int, visit: int = 0) -> Dictionary:
 	var info := _patrol(night, visit)
 	var patrols: Array[Dictionary] = []
@@ -50,8 +50,8 @@ func _patrol(night: int, visit: int) -> Dictionary:
 	var checks: Array[Dictionary] = []
 	checks.assign(SECOND[night] if visit > 0 and SECOND.has(night) else CHECKS[clampi(night, 1, Sim.NIGHT_COUNT) - 1])
 	info["checks"] = checks
-	if visit_count(night) > 1:
-		info["stay"] = int(Sim.patrol(night, visit).smoke) + WALKS
+	var patrol := Sim.patrol(night, visit)
+	info["stay"] = int(patrol.smoke) + WALK * (2 if patrol.climbs else 1)
 	return info
 
 

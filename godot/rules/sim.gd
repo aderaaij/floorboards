@@ -39,7 +39,7 @@ const NIGHTS: Array[Dictionary] = [
 	{"title": "He's in no hurry", "minutes": 40, "climbs": true, "smoke": 25,
 		"briefing": "The same pot, but it burns for nearly half an hour. Boards only buy time, and you still have to breathe."},
 	{"title": "They come twice", "minutes": 28, "climbs": true, "smoke": 25, "pots": 4, "checks": ["look", "climb", "smoke", "cut"],
-		"briefing": "Two patrols tonight. The first burns four pots at once, too thick for any dip. On the way out, in the dark, they cut the bushes. The second comes 12 minutes later, with a better light. From now on you can also pull a pipe out again, from its end."},
+		"briefing": "Two patrols tonight. The first burns four pots at once, too thick for any dip. On the way out they cut the bushes. The second comes 12 minutes later, with a better light. You can now pull a pipe out again, from its end."},
 ]
 ## The second patrol of a night that has one. Its minutes are the gap after the first.
 const SECOND: Dictionary[int, Dictionary] = {

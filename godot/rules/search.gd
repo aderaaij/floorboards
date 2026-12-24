@@ -270,7 +270,7 @@ func _closest_call() -> String:
 			return "You were on your last breath when he left."
 		return "You had about %d %s of air left." % [left, "minute" if left == 1 else "minutes"]
 	if _peak >= SmokeField.COUGH * 0.6:
-		return "The smoke reached you. A little thicker and you would have coughed."
+		return "The smoke reached you. You kept the cough in."
 	var seen: Dictionary[int, bool] = {}
 	if _climbs:
 		for y in range(Sim.SURFACE, Senses.shaft_bottom(_s.grid, _s.well) + 1):

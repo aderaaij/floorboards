@@ -144,6 +144,7 @@ const LINES: Array[String] = ["His light stopped one step away from you.", "A li
 	"The tap had almost nothing left to give.", "There was not much wine left behind the tap.",
 	"One more push and it would have knocked on your roof.", "One more push and it would have knocked on your wall.",
 	"It slid down right beside your wall.", "Only a little wine covered your hose.", "The wine only just covered your wall.",
+	"The end of your hose stood outside his light.",
 	"One hand further and he would have touched you.", "Two hands further and he would have touched you.",
 	"One hand further and he would have struck your board.", "The fork went in right beside you.",
 	"Your scent ran out just short of the dog's nose.", "One tile of hay left on that side of you.", "Two tiles of hay left on that side of you."]
@@ -220,6 +221,16 @@ func _barrel_is_so(b: BarrelState, f: Dictionary, line: String, checks: Array[Di
 				if line.ends_with("hose.") and part <= 0.5 and b.hoses[i]:
 					return true
 				if line.ends_with("wall.") and part <= 0.35 and i + b.width < b.grid.size() and b.grid[i + b.width] == BarrelState.Tile.WALL:
+					return true
+		"The end of your hose stood outside his light.":
+			# a piece of hose that is bare from above, with nothing of its column lit
+			for i in b.hoses.size():
+				if not b.hoses[i] or f.wine[i] * 2520.0 > 50.0 or f.lit.has(i):
+					continue
+				var bare := true
+				for above in range(i - b.width, -1, -b.width):
+					bare = bare and b.grid[above] != BarrelState.Tile.WALL and f.wine[above] * 2520.0 <= 50.0
+				if bare:
 					return true
 		"The tap had almost nothing left to give.", "There was not much wine left behind the tap.":
 			# pour on, and see how long it runs

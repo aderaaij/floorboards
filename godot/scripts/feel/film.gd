@@ -6,7 +6,7 @@ extends RefCounted
 const MOST := 0.26 ## The slow moments may make a search this much longer, and never more.
 const ARRIVING := 0.7 ## What the lantern's arrival already took of that, in seconds.
 const NEAR_LIGHT := "His light stopped one step away from you."
-const HOSE_IN_DARK := "The end of your hose stood just outside his light."
+const HOSE_IN_DARK := "The end of your hose stood outside his light."
 const LEAD := 16.0 ## Frames in which the camera closes in before the moment.
 const TAIL := 9.0
 const BESIDE := 1.5 ## So many tiles from his path is still a bush that he passes.

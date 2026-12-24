@@ -39,8 +39,8 @@ func fill(best: Dictionary, par: Dictionary, fresh: Dictionary = {}, left: int =
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.size_flags_vertical = SIZE_SHRINK_CENTER
-		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_font_size_override("font_size", 16)
 		l.add_theme_constant_override("line_spacing", -1)
 		l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
-		l.add_theme_color_override("font_color", PaperSheet.INK if r[1] else PaperSheet.FAINT)
+		l.add_theme_color_override("font_color", PaperSheet.INK)
 		row.add_child(l)

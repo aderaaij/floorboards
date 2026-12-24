@@ -159,7 +159,7 @@ func show_check(check: Dictionary) -> void:
 		_pointers.remove_child(c)
 		c.queue_free()
 	var spots: Array[Vector2i] = []
-	match check.get("kind", ""):
+	match "yard" if check.get("yard", false) and state.grid.has(Sim.Tile.PIPE) else str(check.get("kind", "")):
 		"cut":
 			spots = state.bushes
 		"yard":

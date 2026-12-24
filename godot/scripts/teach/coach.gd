@@ -29,6 +29,8 @@ var _seen_result: SearchResult
 var _page := {} ## What the slip shows, for a replay.
 var _glow: OmniLight3D
 var _dots := 0.0
+var _offered := false ## The hider spoke up this evening.
+var _declined := "" ## The night they were told to keep it to themselves. The button is still there.
 var _for := [] ## What _lesson and _new were worked out for.
 var _lesson := {}
 var _new := {}
@@ -85,15 +87,17 @@ func began() -> void:
 	slip.visible = false
 	_note = {}
 	_still = 0.0
+	_offered = false
 	_forget()
 
 
-## The card for the night is open.
+## The card for the night is open. On the very first night of all there is one thing to do, and that is to hide. The buttons
+## are shown from the moment one was earned anywhere, so that later nobody is told only afterwards what they missed.
 func brief() -> void:
 	var s: GameState = game.state
 	var par := Par.of(game.place.id(), s.night)
 	var best := Journal.best(game.place.id(), s.night)
-	goals.visible = game.phase == "brief" and s.visit == 0 and not par.is_empty() and (s.night > 1 or not best.is_empty())
+	goals.visible = game.phase == "brief" and s.visit == 0 and not par.is_empty() and (s.night > 1 or not Journal.part("medals").is_empty())
 	if goals.visible:
 		goals.fill(best, par)
 
@@ -107,7 +111,7 @@ func chose(job: int) -> void:
 func worked(job: int, at: Vector3i, before: GameState) -> void:
 	_still = 0.0
 	var lesson := Lessons.first_night(game.place, before, _taught()) if before.night == 1 and before.visit == 0 else {}
-	if lesson.get("job", -1) == job and (lesson.key != "hay_pull" or Lessons.first_night(game.place, game.state, _taught()).get("key", "") != "hay_pull"):
+	if lesson.get("job", -1) == job and Lessons.first_night(game.place, game.state, _taught()).get("key", "") != lesson.key:
 		_learn(lesson.key)
 	if _step >= 3 and _next < _plan.jobs.size() and _plan.jobs[_next][0] == job and _plan.jobs[_next][1] == at and Progress.same(before, _asked):
 		_asked = game.state # Right along the plan, so it still holds.
@@ -213,12 +217,51 @@ func _say(note: Dictionary) -> void:
 	_note_for = NOTE_SECONDS
 
 
+## What the scrap of words must not lie on: the label beside the mouse and where it is going to be, the tile that is worked
+## on, whoever hides, and the list.
+func _keep_clear(target: Dictionary) -> void:
+	var out: Array[Rect2] = []
+	if game.hud.tip.visible:
+		out.append(game.hud.tip.get_global_rect())
+	var over: Variant = game._hover if game._hover != null else game._done
+	if over != null:
+		out.append(game.view.tile_rect(over))
+	if target.has("tile") and target.tile.z == game.layer and game.needs_tile(target.job):
+		var r: Rect2 = game.view.tile_rect(target.tile)
+		out.append(Rect2(r.end.x, r.get_center().y - 24.0, 190.0, 48.0))
+	for p: Vector3i in target.get("room", []):
+		out.append(game.view.tile_rect(p))
+	for p: Vector3i in target.get("walls", []):
+		out.append(game.view.tile_rect(p))
+	var hider: Vector3 = game.view.hider.global_position
+	var feet: Vector2 = game.rig.unproject_position(hider)
+	var head: Vector2 = game.rig.unproject_position(hider + Vector3(0, 0.95, 0))
+	var tall := absf(feet.y - head.y)
+	out.append(Rect2(feet.x - tall * 0.5, head.y, tall, tall))
+	if game.hud.checks.is_visible_in_tree():
+		out.append(game.hud.checks.get_global_rect().grow(8.0))
+	if _strip.visible:
+		out.append(_strip.get_global_rect())
+	pointer.avoid = out
+
+
 func _process(dt: float) -> void:
 	hints.tick()
 	var busy: bool = game.phase != "build" or game.hud.covered()
 	goals.visible = goals.visible and game.phase == "brief"
-	_strip.visible = _step > 0 and not busy
-	_offer.visible = not busy and _step == 0 and _wanted()
+	var night := "%s_%d" % [game.place.id(), game.state.night]
+	var wanted: bool = not busy and _step == 0 and _wanted()
+	var speaks := wanted and _declined != night and _still > 0.8
+	if speaks and (not _offered or not _strip.visible):
+		_strip_text.text = "I have an idea, if you want to hear it."
+		_more.text = "Tell me"
+		_enough.text = "Not now"
+		_more.visible = true
+		if not _offered:
+			game.audio.cue("hint")
+		_offered = true
+	_strip.visible = _step > 0 and not busy or speaks
+	_offer.visible = wanted and _declined == night
 	if slip.visible and game.phase != "survived":
 		slip.visible = false
 	if _step > 0 and not busy and game.state != _asked:
@@ -226,6 +269,7 @@ func _process(dt: float) -> void:
 	if _step > 0 and not busy:
 		_think(dt)
 	if busy:
+		_ghost({})
 		pointer.leave()
 		_shine(null, dt)
 		return
@@ -244,6 +288,9 @@ func _process(dt: float) -> void:
 		var new := _new
 		if not new.is_empty() and _still > 0.6:
 			_say({"key": new.key, "words": new.words, "button": new.number})
+	if not target.is_empty() or not _note.is_empty():
+		_keep_clear(target)
+	_ghost(target)
 	if not target.is_empty():
 		_point_at(target, dt)
 	elif not _note.is_empty():
@@ -271,6 +318,19 @@ func _look_up() -> void:
 	_new = Lessons.new_check(game.place, game.state.night, game.state.visit, _taught())
 
 
+## A room that is still to be built, drawn in chalk where it will be.
+func _ghost(t: Dictionary) -> void:
+	pointer.room.clear()
+	pointer.walls.clear()
+	for p: Vector3i in t.get("room", []):
+		pointer.room.append(game.view.tile_rect(p))
+	var label: Rect2 = game.hud.tip.get_global_rect() if game.hud.tip.visible else Rect2()
+	for p: Vector3i in t.get("walls", []):
+		var r: Rect2 = game.view.tile_rect(p)
+		if not r.intersects(label):
+			pointer.walls.append(r)
+
+
 func _point_at(t: Dictionary, dt: float) -> void:
 	if t.has("tile"):
 		var tile: Vector3i = t.tile
@@ -288,7 +348,8 @@ func _point_at(t: Dictionary, dt: float) -> void:
 			_shine(tile, dt)
 		return
 	_shine(null, dt)
-	var at: Rect2 = game.hud.come.get_global_rect() if t.button is String else _check_rect(t.button)
+	var button: Control = game.hud.undo if str(t.button) == "undo" else game.hud.come
+	var at: Rect2 = button.get_global_rect() if t.button is String else _check_rect(t.button)
 	if at.has_area():
 		pointer.point(at, t.words)
 	else:
@@ -362,7 +423,7 @@ func _make_strip() -> void:
 	row.add_theme_constant_override("separation", 22)
 	box.add_child(row)
 	_more = _ink_button(row, "Another hint", more)
-	_enough = _ink_button(row, "Enough", _forget)
+	_enough = _ink_button(row, "Enough", _hush)
 	_strip.visible = false
 
 
@@ -395,15 +456,26 @@ func ask() -> void:
 		earlier.append([fresh, "Starting this night afresh"])
 	hints.begin(game.place, _asked, earlier)
 	_strip_text.text = "Let me think."
+	_more.text = "Another hint"
+	_enough.text = "Enough"
 	_more.visible = false
 
 
 func more() -> void:
+	if _step == 0:
+		ask()
+		return
 	game.audio.cue("hint")
 	_step += 1
 	_think(0.0)
 	if _step == 3 and not _plan.is_empty():
 		_show_job()
+
+
+## Enough for this night. The button stays for who thinks again.
+func _hush() -> void:
+	_declined = "%s_%d" % [game.place.id(), game.state.night]
+	_forget()
 
 
 func _forget() -> void:
@@ -440,15 +512,15 @@ func _think(dt: float) -> void:
 	_dots += dt
 	var minutes: int = floori(game.state.minutes_left)
 	if _step == 1:
-		_strip_text.text = Hints.notices(w.now)
+		_strip_text.text = Hints.idea(w.now)
 		_more.visible = w.now.found
 		return
 	if not w.over:
-		_strip_text.text = (Hints.helps(w.now, {}, game.place) + " Let me think" + ".".repeat(1 + int(_dots * 2.0) % 3)).strip_edges()
+		_strip_text.text = "Let me think" + ".".repeat(1 + int(_dots * 2.0) % 3)
 		_more.visible = false
 		return
 	if w.plan.is_empty() or w.plan_from != "":
-		_strip_text.text = (Hints.helps(w.now, {}, game.place) + " " + Hints.stuck(w, minutes)).strip_edges()
+		_strip_text.text = Hints.stuck(w, minutes)
 		_more.visible = false
 		return
 	_plan = w.plan
@@ -456,7 +528,7 @@ func _think(dt: float) -> void:
 		_forget()
 		return
 	_plan["whole"] = game.place.visit_count(_asked.night) <= _asked.visit + 1 or not _plan.gap.is_empty()
-	_strip_text.text = Hints.helps(w.now, _plan, game.place)
+	_strip_text.text = Hints.way(_plan, game.place)
 	_more.visible = true
 
 

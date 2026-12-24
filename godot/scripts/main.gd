@@ -36,6 +36,7 @@ var _tick := 0.0
 var _zero_for := 0.0
 var _hover: Variant = null
 var _keys_hover := false
+var _sure_over := false ## The ending card is asking whether to start over.
 var _at_once := -1 ## The job under the mouse that needs no tile, or -1.
 var _done: Variant = null ## The tile just worked on: do not greet it with "Nothing to dig here".
 var _stroke := false
@@ -120,7 +121,7 @@ func open_title() -> void:
 	hud.pause.visible = false
 	_show_front()
 	var n := place.night_info(state.night, state.visit)
-	front.open_title("%s, night %d: %s" % [place.title(), state.night, n.title] if not phase in ["dawn", "end"] else "%s, never found" % place.title(), first)
+	front.open_title("%s, night %d: %s" % [place.title(), state.night, n.title] if not phase in ["dawn", "end"] else "%s, survived" % place.title(), first)
 
 
 ## Back to the game, wherever it was.
@@ -170,8 +171,6 @@ func _go_to_night(id: String, night: int) -> void:
 		_choose_place(id)
 		return
 	var page := NightBook.open(id, night)
-	if page.is_empty():
-		return
 	if was.has("now") and was.phase != "end":
 		NightBook.put_aside(id, was)
 	NightBook.taken(id, night)
@@ -253,16 +252,18 @@ func open_places() -> void:
 		var done: bool = was.get("phase", "") == "end"
 		var titles: Array[String] = []
 		var open_: Array[bool] = []
+		var has: Array[bool] = []
 		var survived: Array[bool] = []
 		var buttons: Array[Array] = []
 		for n in range(1, p.night_count() + 1):
 			titles.append(p.night_info(n).title)
-			open_.append((n == now and not done) or (n <= most and not NightBook.open(id, n).is_empty()))
+			open_.append((n == now and not done) or n <= most)
+			has.append((n == now and not done) or NightBook.is_kept(id, n))
 			survived.append(n < most or done or NightBook.is_finished(id))
 			buttons.append(Journal.buttons(id, n))
 			survived[-1] = survived[-1] or Journal.medal(id, n) > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
-			"here": id == place.id(), "titles": titles, "open": open_, "survived": survived, "buttons": buttons})
+			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "buttons": buttons})
 	front.open_places(list)
 
 
@@ -299,7 +300,9 @@ func _connect() -> void:
 	front.duel_wanted.connect(_open_duel)
 	front.quit_wanted.connect(quit)
 	hud.card_other.pressed.connect(func() -> void:
-		if phase == "end":
+		if phase == "end" and not _sure_over:
+			_ask_over()
+		elif phase == "end":
 			_start_over()
 		else:
 			_other_hideout())
@@ -458,7 +461,11 @@ func _brief() -> void:
 	phase = "brief"
 	var n := place.night_info(state.night, state.visit)
 	var other := "Take the other hideout you have for this night" if NightBook.others(place.id(), state.night) > 0 else ""
-	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", other,
+	var text: String = n.briefing
+	if state.night > 1 and state.visit == 0:
+		text += " Your old hideout is gone. You begin again from here." if Progress.same(evening, NightBook.scratch(place, state.night)) \
+			else " Your hideout is still here. The search has changed."
+	hud.open_card(n.title, text, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", other,
 		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else 1, "checks": n.checks})
 	_seat_card.call_deferred()
 	audio.cue("card_open")
@@ -527,6 +534,7 @@ func _dawn() -> void:
 func _ending() -> void:
 	Progress.together(func() -> void:
 		phase = "end"
+		_sure_over = false
 		_seat_card.call_deferred()
 		NightBook.finish(place.id())
 		hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
@@ -534,8 +542,18 @@ func _ending() -> void:
 		_save())
 
 
+## The ending goes nowhere before this was answered.
+func _ask_over() -> void:
+	_sure_over = true
+	audio.play("click", -4.0)
+	hud.open_card("Start over?", Hud.OVER, "No, go back", "Start over")
+
+
 func _card_done() -> void:
 	audio.play("click", -4.0)
+	if phase == "end" and _sure_over:
+		_ending()
+		return
 	if phase == "end":
 		_on_places_wanted()
 		return
@@ -556,6 +574,7 @@ func _put_aside() -> void:
 
 
 func _start_over() -> void:
+	_sure_over = false
 	Progress.together(func() -> void:
 		_put_aside()
 		set_paused(false)
@@ -948,7 +967,8 @@ func _point(dt: float) -> void:
 	else:
 		_tip_time += dt
 		var name_ := view.job_name(job, p, hud.job_name(job))
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+		var there := Foretell.there(place, state, p) if not c.ok else ""
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else str(c.reason) + ("\n" + there if there else ""), c.ok, view.tile_rect(p))
 	# the clock, and where the hovered job would put him
 	if _at_once >= 0:
 		c = place.check(state, _at_once, Vector3i.ZERO)
@@ -972,6 +992,9 @@ func _air_change(p: Vector3i) -> String:
 				_air_told = "\nLets air in" if then.vented else "\nShuts the air out"
 			elif not now.vented and absi(int(then.minutes + 0.001) - int(now.minutes + 0.001)) >= 1:
 				_air_told = "\nAir for %d minutes instead of %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]
+			var warning := Foretell.words(place, state, next, job, p)
+			if warning != "":
+				_air_told += "\n" + warning
 	return _air_told
 
 
