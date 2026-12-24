@@ -1311,6 +1311,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
 	if not local:
 		_tell() # the connection changes by itself
+	audio.follow("duel_" + phase, "duel")
 	match phase:
 		"build":
 			_approach += (1.0 - yard.minutes_left / yard.minutes_total - _approach) * (1.0 - exp(-dt / 0.16))
