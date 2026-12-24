@@ -352,8 +352,6 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 	_rig.set_back(p)
 	_hands(p, d, size)
 	_rig.set_limbs(p)
-	if _acts.kick > 0.01:
-		pass
 	_skirt.hang(_rig, Vector3(0, 0, -0.045 * minf(hurry, 2.5) * _gait) + Vector3(sin(_stride * TAU) * 0.02 * _gait, 0, 0)
 		- Vector3(angle_difference(turn_was, _turn) / maxf(dt, 0.004) * 0.012, 0, 0).limit_length(0.05), minf(dt, 0.05))
 	_make_face(d)
@@ -604,6 +602,12 @@ func _lay_over(p: PackedVector3Array, d: float) -> void:
 		pitch = clampf(-atan2(at.y, Vector2(at.x, at.z).length()), -0.5, 0.75)
 	_head_yaw = lerpf(_head_yaw, yaw, 1.0 - exp(-d * 8.0))
 	p[BodyRig.HEAD_TURN].y += _head_yaw
+	if _w.found > 0.0:
+		# the lamp goes out of his own eyes, and he turns his face a little our way: this is the moment to see it
+		p[BodyRig.HAND_R] = p[BodyRig.HAND_R].lerp(Vector3(0.24, 0.74, 0.4), _w.found * (1.0 - maxf(_w.over, _w.climb)))
+		var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if eye:
+			p[BodyRig.HEAD_TURN].y += 0.55 * _w.found * clampf(_rig.to_local(eye.global_position).normalized().x * 1.5, -1.0, 1.0)
 	if watch_for.is_finite():
 		p[BodyRig.HEAD_TURN].x = lerpf(p[BodyRig.HEAD_TURN].x, pitch - p[BodyRig.CHEST_TURN].x - p[BodyRig.PELVIS_TURN].x, 0.7)
 

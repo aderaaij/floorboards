@@ -212,7 +212,7 @@ func found(who: String, t: float, clock: float) -> void:
 			if hat_off < 0.02:
 				_to(Vector3(-0.09, 0.24, 0.08), "head", grab)
 			else:
-				_to(Vector3(-0.09, 0.24, 0.08).lerp(Vector3(0.0, 0.0, 0.2), smoothstep(1.2, 1.7, t)), "head", 1.0)
+				_to(Vector3(-0.09, 0.24, 0.08).lerp(Vector3(-0.03, -0.17, 0.15), smoothstep(1.2, 1.7, t)), "head", 1.0)
 		Cast.EAGER: # there, there, there
 			_to(Vector3(-0.14, 0.95 + 0.02 * sin(clock * 8.0), 0.42 + 0.025 * sin(clock * 16.0)), "rig", on)
 			lift = 0.028 * absf(sin(clock * 8.0)) * on

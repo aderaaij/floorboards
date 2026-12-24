@@ -29,6 +29,7 @@ var _xray: ShaderMaterial
 var _mat: ShaderMaterial
 var _tail: Array[Node3D] = [] ## Of the scarf.
 var _tail_at := Vector3.ZERO
+var _rig_swing := Vector3.ZERO
 var _tail_speed := Vector3.ZERO
 var _dirt: Array[Node3D] = [] ## What the work leaves on them, more with every job.
 var _props: Dictionary[String, Node3D] = {}
@@ -488,9 +489,6 @@ func _hang_scarf(dt: float) -> void:
 	var idle := sin(_time * 1.3) * 0.03
 	for i in 3:
 		_tail[i].rotation = Vector3(lean.x * (0.7 if i == 0 else 0.15) - 0.2 * (1 if i == 0 else 0) - _rig_swing.z * 0.6, 0, lean.z * (0.7 if i == 0 else 0.15) + _rig_swing.x * (0.5 + 0.3 * i) + idle)
-
-
-var _rig_swing := Vector3.ZERO
 
 
 func _show_things() -> void:
