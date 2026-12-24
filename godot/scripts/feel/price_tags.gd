@@ -37,7 +37,7 @@ func add(minutes: float, at: Rect2) -> void:
 	var t := Tag.new()
 	t.amount = n
 	t.back = n > 0
-	t.at = Vector2(at.end.x + 4.0, at.get_center().y + 14.0)
+	t.at = Vector2(at.end.x + 4.0, at.get_center().y + 28.0)
 	_tags.append(t)
 
 
@@ -56,7 +56,7 @@ func _draw() -> void:
 		var pop := 1.0 + 0.45 * pow(maxf(0.0, 1.0 - t.since / 0.16), 2.0)
 		var way := (1.0 - k) * (1.0 - k) if t.back else 1.0 - (1.0 - k) * (1.0 - k)
 		var fade := minf(1.0, k * 8.0) * (1.0 - smoothstep(0.55, 1.0, k))
-		draw_set_transform(t.at + Vector2(-2.0, 46.0 * way), 0.0, Vector2.ONE * pop)
+		draw_set_transform(t.at + Vector2(-2.0, 16.0 * way), 0.0, Vector2.ONE * pop)
 		var text := ("+%d" if t.amount > 0 else "−%d") % absi(t.amount)
 		draw_string_outline(GameTheme.SIGN, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, Color(0.03, 0.05, 0.08, 0.6 * fade))
 		draw_string(GameTheme.SIGN, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(GameTheme.MOON, fade))
