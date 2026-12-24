@@ -83,8 +83,9 @@ function check(good: boolean, what: string) {
 
 /** Names that must not travel along: whoever builds this, their home, and the folder the project is in. */
 async function secrets(): Promise<string[]> {
-  const git = async (key: string) => (await $`git -C ${here} config ${key}`.nothrow().quiet().text()).trim();
-  const list = [userInfo().username, homedir(), here.replace(/\/godot$/, ""), await git("user.name"), await git("user.email")];
+  const git = async (key: string) => (await $`git config --global ${key}`.nothrow().quiet().text()).trim();
+  const full = process.platform === "darwin" ? (await $`id -F`.nothrow().quiet().text()).trim() : "";
+  const list = [userInfo().username, homedir(), here.replace(/\/godot$/, ""), full, await git("user.name"), await git("user.email")];
   return [...new Set(list)].filter(s => s.length > 3);
 }
 
