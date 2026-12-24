@@ -17,11 +17,8 @@ const VERSION := 2
 const HEAD := "; hiding-save "
 const HEAD_END := " Take this line away before changing anything by hand."
 
-<<<<<<< HEAD
-static var off := false
 static var read_only := false ## A second copy of the game reads the file, but only the first one writes it. See Keeper.
-static var path := PATH
-=======
+
 enum Found { NOTHING, WHOLE, BROKEN }
 
 ## Whoever asks for one of these two has the arguments of the program read first, so --fresh and --save= always hold.
@@ -50,7 +47,6 @@ static var _batch: ConfigFile ## What together() has gathered so far.
 static var _touched := false
 static var _unsaved: ConfigFile ## What could not be written. The next change goes on from here.
 static var _unsaved_for := ""
->>>>>>> main
 
 
 static func start() -> void:
@@ -168,6 +164,8 @@ static func _all_there(f: ConfigFile) -> bool:
 
 
 static func _write(f: ConfigFile) -> bool:
+	if read_only:
+		return false
 	_unsaved = f
 	_unsaved_for = path
 	var tmp := path + ".tmp"
@@ -250,17 +248,6 @@ static func save(place: String, kept: Dictionary, settings: Dictionary) -> void:
 
 
 static func save_settings(settings: Dictionary) -> void:
-<<<<<<< HEAD
-	if off or read_only:
-		return
-	var f := ConfigFile.new()
-	if f.load(path) == OK and int(f.get_value("game", "version", 0)) != VERSION:
-		return
-	f.set_value("game", "version", VERSION)
-	for k: String in settings:
-		f.set_value("settings", k, settings[k])
-	f.save(path)
-=======
 	change(func(f: ConfigFile) -> void:
 		for k: String in settings:
 			f.set_value("settings", k, settings[k]))
@@ -288,7 +275,6 @@ static func read_parts(sections: Array[String]) -> Dictionary:
 			for k in f.get_section_keys(s):
 				out[s][k] = f.get_value(s, k)
 	return out
->>>>>>> main
 
 
 ## {places: {id: {now, start, evening, phase}}, place, settings}. start is where the building time now running began, and
