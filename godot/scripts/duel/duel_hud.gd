@@ -482,22 +482,24 @@ func _make_pause() -> void:
 		sheet.visibility_changed.connect(_fence)
 
 
-## While boards are up, Tab stays on them, and nobody counts down behind them.
+## Nobody counts down behind the boards. That Tab stays on them is up to the TopLayer.
 func _fence() -> void:
-	var up := pause.visible or question.visible or (settings != null and settings.visible)
-	for c: Control in [cover, panel, signs, banner]:
-		if c:
-			c.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED if up else FOCUS_BEHAVIOR_INHERITED
-	if cover:
-		cover.held = up
-		if not up and cover.is_visible_in_tree():
-			cover.go.grab_focus(true)
+	cover.held = pause.visible or question.visible or (settings != null and settings.visible)
+
+
+## This menu has nothing to be sure about, so there is only the one sheet.
+func open_pause(on: bool) -> void:
+	pause.visible = on
+	if on:
+		pause_go.grab_focus(true)
 
 
 func open_settings() -> void:
 	var first := settings == null
 	super()
 	if first:
+		for key: String in ["pressure", "hints"]: # they are about the nights of the single player
+			settings.ticks[key].visible = false
 		settings.visibility_changed.connect(_fence)
 		_fence()
 

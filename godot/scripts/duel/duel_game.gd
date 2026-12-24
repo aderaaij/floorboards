@@ -76,6 +76,8 @@ var _lesson := "" ## The method whose reach is shown while building.
 var _lesson_for := 0.0
 var _lesson_at := -1
 var _lesson_book: SearchBook
+var _comb_for := [] ## The yard and the tile that _comb_says is about.
+var _comb_says := ""
 var _weak: DuelWeak ## The holes in the hideout that is being built.
 var _weak_shown := false
 var _warned := ""
@@ -200,6 +202,7 @@ func _wipe() -> void:
 	_lesson = ""
 	_lesson_book = null
 	_weak = null
+	_comb_for = []
 	_warned = ""
 	hud.cards.show_weak({})
 	_sitting = 0.0
@@ -1457,7 +1460,13 @@ func _point_build() -> void:
 		hud.show_tip("", true, Rect2())
 	else:
 		var name_ := view.job_name(job, p, hud.job_name(job))
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+		var says := name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason)
+		if c.ok and job == Place.Job.COMB:
+			if _comb_for != [yard, p]:
+				_comb_for = [yard, p]
+				_comb_says = DuelWeak.combing(yard, p)
+			says += ". " + _comb_says
+		hud.show_tip(says, c.ok, view.tile_rect(p))
 	var ghost := -1.0
 	if not c.is_empty() and c.ok and c.cost > 0:
 		ghost = 1.0 - (yard.minutes_left - c.cost) / yard.minutes_total
@@ -1620,7 +1629,8 @@ func _input(e: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	if KeyPlaces.fullscreen(k):
-		_set_fullscreen(not Graphics.fullscreen())
+		Settings.put("fullscreen", not Graphics.fullscreen())
+		SettingsPanel.apply_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.question.visible:

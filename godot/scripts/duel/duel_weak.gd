@@ -39,6 +39,35 @@ func step(usec: int) -> bool:
 	return true
 
 
+## What combing this tile will do, for beside the mouse, before it is paid for. The rules let the hider comb whatever is loose, but
+## the hay left over from their arms and a hollow close behind show through all the same: then the searcher sees what this says.
+static func combing(yard: YardState, at: Vector3i) -> String:
+	var after := Duel.apply(yard, Place.Job.COMB, at)
+	if after == null:
+		return ""
+	var left := shows(after, at)
+	if left == 0:
+		return "It will look untouched"
+	var start := "It will still show" if left < shows(yard, at) else "It will not help"
+	var h := after.place() as HaystackState
+	if h.carried > 0:
+		var bare := after.copy()
+		var hay := h.copy() as HaystackState
+		hay.carried = 0
+		bare.places["haystack"] = hay
+		if shows(bare, at) < left:
+			return start + ": your spare hay lies in front of it"
+	return start + ": there is a hollow close behind it"
+
+
+## How disturbed the searcher sees this tile: 0 not, 1 a little, 2 clearly.
+static func shows(yard: YardState, at: Vector3i) -> int:
+	for t: Array in Duel.outside(Duel.begin_search(yard), "haystack").hay:
+		if t[0] == at.x and t[1] == at.y:
+			return t[2]
+	return 0
+
+
 ## The cheap ones, as something to say while there is time to mend it. "" when there are none.
 func warning() -> String:
 	for m in WHY:
