@@ -585,7 +585,7 @@ func watch() -> void:
 
 func set_fast(on: bool) -> void:
 	fast = on
-	hud.fast.text = "Normal speed" if on else "Fast-forward"
+	hud.fast.rename("Normal speed" if on else "Fast-forward")
 
 
 # --- The film: pausing, skipping, going back ---------------------------------------------------------------------
@@ -712,9 +712,12 @@ func _leave_search() -> void:
 
 func _play(dt: float) -> void:
 	var frames := result.frames
-	var speed := FAST if fast else 1.0
+	var again := phase == "search" and not fast and feel.film.is_known(playhead)
+	var quick := fast or again # what he did last time goes by quickly
+	var speed := FAST if fast else Film.KNOWN_SPEED if again else 1.0
+	feel.cinema.same_again(again)
 	if phase == "search":
-		playhead = minf(frames.size() - 1.0, feel.advance(dt, playhead, dt * FPS * speed * view.tempo(playhead), fast))
+		playhead = minf(frames.size() - 1.0, feel.advance(dt, playhead, dt * FPS * speed * view.tempo(playhead), quick))
 	var i := int(playhead)
 	var a := frames[i]
 	for n in range(_said + 1, i + 1):
@@ -727,7 +730,7 @@ func _play(dt: float) -> void:
 	_said = maxi(_said, i)
 	hud.set_air_left(a.air)
 
-	var near := view.play(0.0 if feel.cinema.held else dt, playhead, phase, fast)
+	var near := view.play(0.0 if feel.cinema.held else dt, playhead, phase, quick)
 	audio.nearness(near, (view.soldier.global_position.x - view.hider.global_position.x) / 7.0)
 	feel.watch(dt, playhead, near, a, phase != "search")
 	var check := feel.film.check_at(i)
@@ -746,8 +749,8 @@ func _play(dt: float) -> void:
 			audio.play("creak" if climb else "step", lerpf(-14.0, 0.0, near), view.muffled)
 			_step_in = 0.65 if climb else 0.43
 		if rig.guided:
-			view.guide(playhead, fast)
-			feel.direct(playhead, near, fast)
+			view.guide(playhead, quick)
+			feel.direct(playhead, near, quick)
 		if playhead >= frames.size() - 1:
 			_finish()
 
@@ -1003,6 +1006,9 @@ func _film_input(k: InputEventKey) -> bool:
 		return false
 	if k.keycode == KEY_SPACE:
 		return _hurry()
+	if k.keycode == KEY_F and phase == "search":
+		set_fast(not fast)
+		return true
 	var film_keys: Dictionary[int, String] = {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_P: "hold", KEY_END: "end"}
 	if _outcome != "" and phase == "search" and film_keys.has(k.keycode):
 		_film_key(film_keys[k.keycode])

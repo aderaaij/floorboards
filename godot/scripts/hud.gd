@@ -56,7 +56,7 @@ var dock_result: Control
 var caption: Label
 var air_box: Control
 var air_bar: Control
-var fast: Button
+var fast: KeyButton
 var result_title: Label
 var result_hint: Label
 var replay: Button
@@ -384,7 +384,9 @@ func _dock() -> void:
 	air_bar.mouse_filter = MOUSE_FILTER_IGNORE
 	air_bar.draw.connect(_draw_air)
 	air_box.add_child(air_bar)
-	fast = _button(dock_search, "Fast-forward", "PlainButton", func() -> void: fast_toggled.emit())
+	fast = _key_button(dock_search, "F", "Fast-forward", func() -> void: fast_toggled.emit())
+	fast.size_flags_vertical = SIZE_SHRINK_CENTER
+	fast.tooltip_text = "Runs the search four times as fast. Press again for normal speed"
 
 	_room_search = _room(dock_search, 1)
 

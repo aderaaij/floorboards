@@ -10,6 +10,7 @@ var world: Diorama
 var scenery: Scenery
 var _opens := 0 ## The frame that the picture opens with.
 var _cut := false
+var _rope := 3.4 ## How far down the rope hangs.
 var _pot_from := -1
 var _was := -1
 var _look := 0.4
@@ -211,6 +212,9 @@ func start_search(r: SearchResult) -> void:
 func end_search() -> void:
 	super()
 	world.end_search()
+	if _rope != 3.4:
+		_rope = 3.4
+		scenery.set_rope(_rope)
 
 
 ## Where his feet are. He stands beside a hole he looks into, not over it.
@@ -256,7 +260,12 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			gaze = gaze.normalized() * 0.7 + Vector3(0, 0, 0.9) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
 	soldier.set_pot(_pot_from >= 0 and i >= _pot_from, Vector3(state.well.x + 0.5, _pot_floor(), -state.well.y - 0.2))
 	_direct(a, i, phase)
-	soldier.act(dt, at, a.pose, gaze, over, 1.0 if not fast else 2.5)
+	var pose: String = a.pose
+	if pose == "found" and at.y < -0.5 and at.y > _pot_floor() + 0.35: # he has no floor there, so he stays on the rope
+		pose = "climb"
+	if not above and state.depth > 1:
+		_let_down(dt, maxf(3.4, -_pot_floor() - 0.15))
+	soldier.act(dt, at, pose, gaze, over, 1.0 if not fast else 2.5)
 	world.show_frame(a, b, i, part)
 
 	var near := maxf(0.0, 1.0 - (a.soldier as Vector3).distance_to(Vector3(state.player)) / 16.0)
@@ -269,6 +278,20 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	_look = clampf((at.x - me.x) * 0.22, -1.1, 1.1) if absf(at.x - me.x) > 0.4 else 0.3
 	hider.act(dt, near, breath * breath, _look, mood_of(result.kind) if gone else "", me_lit, 0.3)
 	return near
+
+
+func _let_down(dt: float, to: float) -> void:
+	if is_equal_approx(_rope, to):
+		return
+	_rope = move_toward(_rope, to, dt * 9.0)
+	scenery.set_rope(_rope)
+
+
+## Smoke that came in through an open mouth leaves nothing there to look at, so then the ring goes to the one who coughs.
+func show_giveaway() -> void:
+	super()
+	if result.kind == "smoke" and state.tile(result.at) == Sim.Tile.OPEN:
+		marks.ring_at(me())
 
 
 ## At a walk. The rules bring him in, and away again, faster than anybody goes on foot.
@@ -353,7 +376,9 @@ func frame_result() -> void:
 	var layers := {}
 	for p in result.path:
 		layers[p.z] = true
-	rig.frame(low, high, 2.6, (0.16 if me.x < 20.5 else -0.16) if layers.size() > 1 else rig.to_yaw, 0.2 if layers.size() > 1 else 0.15)
+	var aside := state.player.x - state.well.x
+	var behind := state.player.z > state.well.y and absi(aside) <= 1 # the shaft would hide the player
+	rig.frame(low, high, 2.6, [-0.26, 0.5, 0.26][aside + 1] if behind else (0.16 if me.x < 20.5 else -0.16) if layers.size() > 1 else rig.to_yaw, 0.2 if layers.size() > 1 else 0.15)
 
 
 ## On the nights with one patrol the rules of the well only tell for the smoke.

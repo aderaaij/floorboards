@@ -154,9 +154,7 @@ func show_stabs(stabs: Array[Dictionary]) -> void:
 		var tip := from + along * 0.1
 		kit.tri(tip, tip - along * 0.32 + across * 0.2, tip - along * 0.32 - across * 0.2, Vector3.BACK, Color.WHITE)
 		if s.bad:
-			for turn: float in [PI / 4, -PI / 4]:
-				var x := along.rotated(Vector3.BACK, turn) * 0.3
-				_bar(kit, end - along * 0.45 - x, end - along * 0.45 + x, 0.1, Color.WHITE)
+			FoundMark.put(_tags, end - along * minf(1.75 if along.y == 0.0 else 1.4, float(s.length) * 0.5), WARM)
 		_tag(str(i + 1), start + along * 0.08)
 	_show(kit, WARM)
 
@@ -242,9 +240,7 @@ func show_scent(scent: PackedFloat32Array, noses: Array[Dictionary]) -> void:
 			if n.reached or k % 2:
 				kit.quad(m + p * 0.33, m + q * 0.33, m + q * 0.42, m + p * 0.42, Vector3.BACK, Color(1, 1, 1, 1.0 if n.reached else 0.6))
 		if n.reached:
-			for turn: float in [PI / 4, -PI / 4]:
-				var x := Vector3(cos(turn), sin(turn), 0) * 0.2
-				_bar(kit, m - x, m + x, 0.09, Color.WHITE)
+			FoundMark.put(_tags, m + Vector3(0, 0.72, 0), SCENT)
 	_show(kit, SCENT)
 
 

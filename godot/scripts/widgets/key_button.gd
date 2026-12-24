@@ -18,6 +18,13 @@ func _init(key_: String = "", label_: String = "") -> void:
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
+## Says something else from now on, in the same place.
+func rename(label_: String) -> void:
+	label = label_
+	accessibility_name = label_
+	queue_redraw()
+
+
 func _draw() -> void:
 	var ink := GameTheme.MOON if is_hovered() and not disabled else GameTheme.MOON_DIM
 	if disabled:

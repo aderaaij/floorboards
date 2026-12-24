@@ -9,6 +9,7 @@ var failures: PackedStringArray = PackedStringArray()
 var notes: PackedStringArray = PackedStringArray()
 
 var _dice := RandomNumberGenerator.new()
+var _known := 0
 var _said: Dictionary[String, int] = {}
 
 
@@ -30,6 +31,8 @@ func run() -> bool:
 			var s := _changed(place, known[n % known.size()], visits[_dice.randi() % visits.size()])
 			var r := place.run_search(s)
 			var film := Film.new(place, s, r, func(_i: float) -> float: return 1.0)
+			if n % 5 == 0:
+				_same_again(place, film, r, s)
 			for m in film.all:
 				var line: String = m.line
 				_said[line] = _said.get(line, 0) + 1
@@ -40,8 +43,32 @@ func run() -> bool:
 	var count := 0
 	for line in _said:
 		count += _said[line]
+	_ok(_known > 1000, "a second try has something that is known")
 	notes.append("%d searches, %d lines said, %d different" % [SEARCHES * 3, count, _said.size()])
 	return true
+
+
+## On a second try only that may go by quickly which he did in just that way before, and without a near miss that is new.
+func _same_again(place: Place, was: Film, before: SearchResult, s: GameState) -> void:
+	var next := _changed(place, s, Vector2i(s.night, s.visit))
+	var r := place.run_search(next)
+	var film := Film.new(place, next, r, func(_i: float) -> float: return 1.0)
+	film.recall(was.memory())
+	var old: Dictionary[Array, bool] = {}
+	for i in before.frames.size() if was.caught < 0 else was.caught:
+		old[_doing(before.frames[i])] = true
+	var good := true
+	for i in r.frames.size():
+		if film.is_known(i):
+			good = good and old.has(_doing(r.frames[i])) and (film.caught < 0 or i < film.caught - 4)
+			_known += 1
+	for m in film.misses:
+		good = good and (not film.is_known(m.frame) or was.misses.any(func(o: Dictionary) -> bool: return o.line == m.line))
+	_ok(good, "%s %d.%d: only what is known goes by quickly" % [place.id(), s.night, s.visit])
+
+
+func _doing(f: Dictionary) -> Array:
+	return [f.soldier, f.pose, f.check, f.get("fork"), f.get("rod"), f.get("dog")]
 
 
 func _ok(good: bool, what: String) -> void:

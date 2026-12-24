@@ -30,6 +30,7 @@ var set_down := Vector3(0.62, 0.13, 0.12) ## Where the lantern stands while both
 var push := 0.0 ## How far down his hands are on the rod, 0 to 1.
 var mug := false ## He carries a cup and no lantern: he is here for the wine.
 var fork_at := 0.8 ## How high a hayfork lies in his hands, against his own size.
+var on_rung := false ## He stabs from a ladder.
 
 var _rig: BodyRig
 var _skirt: Skirt
@@ -349,6 +350,9 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 	p = BodyRig.mix(p, _climbs(), _w.climb)
 	p = BodyRig.mix(p, _leans(), _w.over * (1.0 - 0.8 * _w.wait)) # one who waits straightens his back
 	p = BodyRig.mix(p, _stabs(), _w.stab)
+	if on_rung: # no room for a wide stance there
+		p[BodyRig.FOOT_L] = p[BodyRig.FOOT_L].lerp(Vector3(-0.07, p[BodyRig.FOOT_L].y, 0.13), _w.stab)
+		p[BodyRig.FOOT_R] = p[BodyRig.FOOT_R].lerp(Vector3(0.07, p[BodyRig.FOOT_L].y, 0.13), _w.stab)
 	p = BodyRig.mix(p, _kneels(pose), _w.kneel)
 	p = BodyRig.mix(p, _pokes(), _w.poke)
 	p = BodyRig.mix(p, _pours(), _w.pour)

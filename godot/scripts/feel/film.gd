@@ -9,6 +9,8 @@ const NEAR_LIGHT := "His light stopped one step away from you."
 const LEAD := 16.0 ## Frames in which the camera closes in before the moment.
 const TAIL := 9.0
 const BESIDE := 1.5 ## So many tiles from his path is still a bush that he passes.
+const KNOWN_SPEED := 2.5 ## How fast that goes by which he did last time in just the same way.
+const SENSED := ["lit", "smoke", "air", "wine", "hay", "loose", "holes", "scent", "minute"] ## In a frame, what is not his doing.
 const WAIT := [0.04, 0.08, 0.12, 0.14, 0.12] ## How a pause is spread over the frames before a moment. The rest of it is a full stop.
 
 var starts: Array[int] = [] ## For each check the frame it begins with, or -1 when he never got to it.
@@ -24,6 +26,7 @@ var _result: SearchResult
 var _state: GameState
 var _checks: Array = []
 var _slow := PackedFloat32Array() ## For each frame, the part of its normal speed.
+var _known := PackedByteArray() ## 1 for each frame that the player saw last time. Empty the first time.
 var _stops: Dictionary[int, float] = {} ## Frames where everything holds its breath, and for how many seconds.
 
 
@@ -411,6 +414,82 @@ func stop_for(frame: int) -> float:
 ## The part of normal speed at which the film runs here.
 func pace(playhead: float) -> float:
 	return _slow[clampi(int(playhead), 0, _slow.size() - 1)]
+
+
+## His doings cut into short scenes, each with something to know it by, whenever it comes: {from, to, act}.
+func scenes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var doing: Array = []
+	var from := 0
+	for i in _frames.size() + 1:
+		var last := i == _frames.size()
+		if last or i > 0 and (_target(_frames[i]) != _target(_frames[i - 1]) or i == caught):
+			out.append({"from": from, "to": i, "act": hash(doing)})
+			doing = []
+			from = i
+		if not last:
+			var f := _frames[i].duplicate()
+			for key: String in SENSED:
+				f.erase(key)
+			doing.append(f)
+	return out
+
+
+## What he is at: a check, and within it the one stab or push.
+static func _target(f: Dictionary) -> Array:
+	var fork: Dictionary = f.get("fork", {})
+	var rod: Dictionary = f.get("rod", {})
+	return [f.check, f.pose if f.has("roams") else "", fork.get("from"), fork.get("dir"), rod.get("column")]
+
+
+## What there is to remember of this search for the next try. A near miss belongs to its scene.
+func memory() -> Dictionary[int, PackedStringArray]:
+	var out: Dictionary[int, PackedStringArray] = {}
+	for s in scenes():
+		if caught >= 0 and s.to >= caught:
+			break
+		out[s.act] = _lines_in(s)
+	return out
+
+
+func _lines_in(scene: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for m in misses:
+		if m.frame >= scene.from and m.frame < scene.to:
+			out.append(m.line)
+	return out
+
+
+## Lets go by quickly what he did last time in the same way, and missed. Whatever is new keeps its time, and so does the
+## way to a near miss that is new, and to being found.
+func recall(last: Dictionary[int, PackedStringArray]) -> void:
+	_known.resize(_frames.size())
+	for s in scenes():
+		if not last.has(s.act):
+			continue
+		var fresh := false
+		for line in _lines_in(s):
+			fresh = fresh or not last[s.act].has(line)
+		if not fresh:
+			for i in range(s.from, s.to):
+				_known[i] = 1
+	var lead: Dictionary[int, int] = {}
+	for i in range(1, _frames.size()): # a moment to arrive at what is new, and a longer one at what comes near
+		if _known[i - 1] == 1 and _known[i] == 0:
+			lead[i] = 4
+	for m in misses:
+		if _known[m.frame] == 0:
+			lead[m.frame] = 10
+	if caught >= 0:
+		lead[caught] = 10
+	for at in lead:
+		for i in range(maxi(0, at - lead[at]), at):
+			_known[i] = 0
+
+
+func is_known(playhead: float) -> bool:
+	var i := int(playhead)
+	return i < _known.size() and _known[i] == 1
 
 
 ## The player has seen enough of this moment.

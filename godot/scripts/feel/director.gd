@@ -17,6 +17,8 @@ var _tags: PriceTags
 var _chips: Chips
 var _ghost: JobGhost
 var _cracks: Cracks
+var _seen_night := "" ## Which patrol was watched last, and what he did there.
+var _seen: Dictionary[int, PackedStringArray] = {}
 var _frozen := 0.0
 var _near := 0.0
 var _close := 0.0 ## How much of the picture is a close look.
@@ -154,6 +156,12 @@ func arrive(again: bool) -> void:
 
 func begin(place: Place, state: GameState, result: SearchResult, again: bool) -> void:
 	film = Film.new(place, state, result, _view.tempo)
+	var night := "%s %d %d" % [place.id(), state.night, state.visit]
+	if not again:
+		if night == _seen_night:
+			film.recall(_seen)
+		_seen_night = night
+		_seen = film.memory()
 	cinema.on = true
 	cinema.replaying = again
 	cinema.held = false
