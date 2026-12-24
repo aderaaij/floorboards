@@ -21,7 +21,7 @@ const NIGHTS: Dictionary[String, Array] = {
 		{"leave": 2, "dare": "under_rod", "words": "Sit right under his rod"},
 		{"leave": 10, "dare": "no_bailing", "words": "He is thirsty. Do not bail out a drop tonight"},
 		{"leave": 14, "dare": "at_tap", "words": "Sit behind the tap while they drink"},
-		{"leave": 24, "dare": "idle_evening", "words": "Leave the evening alone. Do all your work in the gap"},
+		{"leave": 24, "dare": "idle_evening", "words": "Leave the evening alone. Do all your work between the two patrols"},
 	],
 	"haystack": [
 		{"leave": 8, "dare": "no_trace", "words": "Give him nothing to look at. Let him stab at random"},

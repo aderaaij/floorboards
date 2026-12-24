@@ -66,7 +66,7 @@ func show_patrols(patrols: Array[Dictionary], now: int) -> void:
 			var head := _heading(_who(patrols[v], v), 0 if v == 0 else 8)
 			head.add_theme_color_override("font_color", PaperSheet.INK)
 			_all.append(head)
-		_add_rows(list[v + 1], v)
+		_add_rows(list[v + 1], v, Timetable.minutes(patrols[v]))
 		if v != now:
 			for c in _all.slice(from):
 				c.modulate.a = WAITING
@@ -77,14 +77,15 @@ static func _who(p: Dictionary, v: int) -> String:
 	var text := "%s patrol" % ORDER[mini(v, ORDER.size() - 1)]
 	if v > 0:
 		text += ", %d minutes later" % p.minutes
-	return text + (". Stays %d" % p.stay if p.has("stay") else "")
+	return text + (". Stays %d min" % p.stay if p.has("stay") else "")
 
 
-func _add_rows(list: Array, v: int) -> void:
+func _add_rows(list: Array, v: int, takes: PackedInt32Array) -> void:
 	for i in list.size():
 		var c: Dictionary = list[i]
 		var r := CheckRow.new(i + 1, c.text)
 		r.paper = true
+		r.minutes = takes[i] if i < takes.size() else 0
 		for s: Signal in [r.mouse_entered, r.focus_entered]:
 			s.connect(func() -> void: pointed.emit(c))
 		for s: Signal in [r.mouse_exited, r.focus_exited]:
@@ -96,6 +97,13 @@ func _add_rows(list: Array, v: int) -> void:
 			r.pressed.connect(func() -> void: chosen.emit(i))
 		elif v < _now:
 			r.how = CheckRow.PASSED
+
+
+## takes: how long each of the coming checks lasts, or empty where that does not matter. ends: the one at which the air is gone.
+func show_times(takes: PackedInt32Array, ends: int) -> void:
+	for i in _rows.size():
+		_rows[i].minutes = takes[i] if i < takes.size() else 0
+		_rows[i].breathless = i == ends
 
 
 ## running: the check he is at, or -1. begun: the last one he started. failed: the one that gave the player away, or -1.

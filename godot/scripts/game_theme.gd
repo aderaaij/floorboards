@@ -67,6 +67,13 @@ static func build() -> Theme:
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 		t.set_color(c, "MainButton", INK)
 
+	# the same, with room for a key on the left
+	t.set_type_variation("HoldButton", "MainButton")
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var b := t.get_stylebox(state, "MainButton").duplicate() as StyleBoxFlat
+		b.content_margin_left = 51
+		t.set_stylebox(state, "HoldButton", b)
+
 	# drawn by themselves; the theme only gives them their focus ring
 	for type: String in ["JobButton", "SwitchButton", "KeyButton"]:
 		t.set_type_variation(type, "Button")

@@ -76,6 +76,8 @@ var _lesson := "" ## The method whose reach is shown while building.
 var _lesson_for := 0.0
 var _lesson_at := -1
 var _lesson_book: SearchBook
+var _comb_for := [] ## The yard and the tile that _comb_says is about.
+var _comb_says := ""
 var _weak: DuelWeak ## The holes in the hideout that is being built.
 var _weak_shown := false
 var _warned := ""
@@ -200,8 +202,11 @@ func _wipe() -> void:
 	_lesson = ""
 	_lesson_book = null
 	_weak = null
+	_comb_for = []
 	_warned = ""
 	hud.cards.show_weak({})
+	hud.question_title.text = ""
+	hud.question_text.text = "" # it told where their hideout is weak
 	_sitting = 0.0
 	_end_stroke()
 	_drag = 0
@@ -1457,7 +1462,13 @@ func _point_build() -> void:
 		hud.show_tip("", true, Rect2())
 	else:
 		var name_ := view.job_name(job, p, hud.job_name(job))
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+		var says := name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else view.refusal(job, p, str(c.reason))
+		if c.ok and job == Place.Job.COMB:
+			if _comb_for != [yard, p]:
+				_comb_for = [yard, p]
+				_comb_says = DuelWeak.combing(yard, p)
+			says += ". " + _comb_says
+		hud.show_tip(says, c.ok, view.tile_rect(p))
 	var ghost := -1.0
 	if not c.is_empty() and c.ok and c.cost > 0:
 		ghost = 1.0 - (yard.minutes_left - c.cost) / yard.minutes_total
@@ -1619,8 +1630,10 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
+	if phase in ["build", "search"]:
+		hud.arrows_back(k)
 	if KeyPlaces.fullscreen(k):
-		Settings.put("fullscreen", DisplayServer.window_get_mode() < DisplayServer.WINDOW_MODE_FULLSCREEN)
+		Settings.put("fullscreen", not Graphics.fullscreen())
 		SettingsPanel.apply_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
@@ -1642,6 +1655,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
 	var code := KeyPlaces.of(k)
+	if code == KEY_TAB and hud.tab_in():
+		get_viewport().set_input_as_handled()
+		return
 	if code == KEY_V:
 		reset_view()
 	elif k.keycode == KEY_N and hud.note_tab.is_visible_in_tree() and not k.echo:
@@ -1710,14 +1726,14 @@ func set_paused(on: bool) -> void:
 
 
 func quit() -> void:
+	if not Shutters.leave(get_tree()): # the goodbye goes out in the meantime
+		return
 	Settings.write()
 	set_process(false) # nobody sits anywhere any more
 	set_process_input(false)
 	hud.process_mode = PROCESS_MODE_DISABLED
 	_drop_seats()
 	audio.stop()
-	await get_tree().create_timer(0.25).timeout # the goodbye goes out, and the sound thread lets go
-	get_tree().quit()
 
 
 func _notification(what: int) -> void:

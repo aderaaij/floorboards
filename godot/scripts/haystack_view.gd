@@ -250,6 +250,15 @@ func hover(job: int, at: Variant, ok: bool) -> void:
 				traces.show_cart([], fallen, 0)
 
 
+## Up a shaft they slide back to where they sat. The rules only see that nothing changed; the player saw room higher up.
+func refusal(job: int, at: Vector3i, reason: String) -> String:
+	var b := state as HaystackState
+	if job != Place.Job.MOVE or b.outside or b.seat.has(at) or place.check(b, job, at).ok or b.tile(at) != HaystackState.Tile.OPEN \
+			or not b.stack[b.idx(at)] or not b.in_reach(at) or (place as HaystackPlace).seat_at(b, at) != b.seat:
+		return reason
+	return "You would slide back down.\nPull out the hay beside it, and you can lie there"
+
+
 func job_name(job: int, _at: Vector3i, name_: String) -> String:
 	var b := state as HaystackState
 	match job:

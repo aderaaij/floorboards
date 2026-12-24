@@ -140,6 +140,16 @@ func _leave_front() -> void:
 	elif hud.card.visible:
 		hud.card_go.grab_focus(true)
 	else:
+		_focus_back()
+
+
+## After something that lay over the game: to the button of the moment, or to the ground.
+func _focus_back() -> void:
+	if phase in ["search", "dawn"]:
+		hud.fast.grab_focus(true)
+	elif phase in ["found", "survived"]:
+		hud.onward.grab_focus(true)
+	else:
 		hud.release_focus_now()
 
 
@@ -467,7 +477,8 @@ func _brief() -> void:
 		text += " Your old hideout is gone. You begin again from here." if Progress.same(evening, NightBook.scratch(place, state.night)) \
 			else " Your hideout is still here. The search has changed."
 	hud.open_card(n.title, text, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", other,
-		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else view.men, "checks": n.checks})
+		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else view.men, "checks": n.checks}.merged(
+		{"takes": Timetable.minutes(n, Timetable.longer(place, state))} if Timetable.counts(n) else {}))
 	_seat_card.call_deferred()
 	audio.cue("card_open")
 	coach.brief()
@@ -562,8 +573,9 @@ func _card_done() -> void:
 	hud.card.visible = false
 	rig.standard(layer)
 	phase = "build"
-	if state.night == 1 and state.visit == 0 and history.is_empty() and view.first_words:
-		hud.say(view.first_words)
+	var opening := coach.opening()
+	if opening:
+		hud.say(opening)
 	refresh()
 
 
@@ -695,6 +707,7 @@ func watch() -> void:
 	view.end_search()
 	view.start_search(result)
 	feel.begin(place, state, result, again)
+	coach.watching(again)
 	rig.guided = true
 	audio.hush(1.0)
 	_show()
@@ -792,6 +805,11 @@ func _finish() -> void:
 	_over_for = 0.0
 	hud.result_title.text = result.title if result.found else "They did not find you" if view.they else "He did not find you"
 	hud.result_hint.text = result.hint if result.found else view.near_words(result)
+	if result.found and result.kind == "air":
+		var takes := Timetable.minutes(place.night_info(state.night, state.visit), Timetable.longer(place, state))
+		if not takes.is_empty():
+			hud.result_hint.text = Timetable.lost(int(result.frames[feel.film.caught].minute), Timetable.stays(takes), view.they) + " " \
+				+ result.hint.trim_prefix("He stayed longer than your air did. ")
 	if result.found:
 		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the second patrol again"
 	else:
@@ -857,6 +875,7 @@ func _play(dt: float) -> void:
 				audio.play("cough")
 	if i > _said:
 		feel.passed(_said, i, frames, result)
+		coach.passed(_said, i)
 	_said = maxi(_said, i)
 	hud.set_air_left(a.air)
 
@@ -901,6 +920,13 @@ func refresh() -> void:
 	hud.air_number.visible = not air.vented
 	hud.air_number.text = str(int(air.minutes + 0.001)) if not air.vented else ""
 	hud.air_text.text = view.vented_words if air.vented else view.air_words(state, n)
+	var takes := Timetable.minutes(n, Timetable.longer(place, state))
+	var ends := Timetable.runs_out(takes, air) if building else -1
+	if ends >= 0:
+		hud.air_text.text = Timetable.short(int(air.minutes + 0.001), ends, Timetable.stays(takes), view.they)
+	if hud.air_number.text == "1":
+		hud.air_text.text = hud.air_text.text.replace("minutes of air", "minute of air")
+	hud.air_number.add_theme_color_override("font_color", GameTheme.LANTERN if ends >= 0 else GameTheme.MOON)
 	hud.night_title.text = "Night %d: %s" % [state.night, n.title]
 	hud.night_brief.text = n.briefing
 	hud.night_brief.visible = building
@@ -910,6 +936,7 @@ func refresh() -> void:
 	for v in place.visit_count(state.night):
 		patrols.append(place.night_info(state.night, v))
 	hud.checks.show_patrols(patrols, state.visit)
+	hud.checks.show_times(takes, ends)
 	hud.checks.visible = not phase in ["brief", "dawn", "end"]
 	if building or phase == "arriving":
 		hud.checks.follow(-1, -1, -1, phase)
@@ -929,7 +956,7 @@ func refresh() -> void:
 	hud.pause_fresh.visible = fresh and not phase in ["dawn", "end"]
 	hud.undo.disabled = history.is_empty()
 	hud.restart.disabled = _untouched()
-	hud.restart.text = "Restart night" if state.visit == 0 else "Restart second patrol"
+	hud.restart.text = "Restart night" if state.visit == 0 else "Undo everything"
 	hud.layers.visible = not phase in ["brief", "dawn", "end"] and state.depth > 1
 	hud.picker.layer = -1 if phase in ["search", "found", "survived"] and not _own_view else layer
 	hud.go_in.disabled = layer >= state.depth - 1 and hud.picker.layer >= 0
@@ -937,13 +964,16 @@ func refresh() -> void:
 	hud.picker.well_layer = state.well.y
 	hud.picker.you = state.player.z
 	hud.picker.depth = state.depth
-	hud.layer_name.text = "All cut open" if phase in ["search", "found", "survived"] and not _own_view else "Layer %d of %d" % [layer + 1, state.depth]
+	hud.layer_name.text = "All layers" if phase in ["search", "found", "survived"] and not _own_view else "Layer %d of %d" % [layer + 1, state.depth]
+	for c: CanvasItem in hud.layers.get_children(): # the row itself fades with the rest of the hud
+		c.modulate.a = 0.4 if building and layer == state.player.z and coach.first_ever() else 1.0
 	if not building:
 		hud.hush()
 	for b in hud.tools:
 		b.set_pressed_no_signal(b.job == job)
 		b.short_of_time = price(b.job) > state.minutes_left
 		b.spoil = state.spoil
+		b.quiet = coach.is_quiet(b.job)
 		b.tooltip_text = view.job_hint(b.job)
 		b.queue_redraw()
 
@@ -971,7 +1001,7 @@ func _point(dt: float) -> void:
 		_tip_time += dt
 		var name_ := view.job_name(job, p, hud.job_name(job))
 		var there := Foretell.there(place, state, p) if not c.ok else ""
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else str(c.reason) + ("\n" + there if there else ""), c.ok, view.tile_rect(p))
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else view.refusal(job, p, str(c.reason)) + ("\n" + there if there else ""), c.ok, view.tile_rect(p))
 	# the clock, and where the hovered job would put him
 	if _at_once >= 0:
 		c = place.check(state, _at_once, Vector3i.ZERO)
@@ -996,7 +1026,8 @@ func _air_change(p: Vector3i) -> String:
 			elif now.vented != then.vented:
 				_air_told = "\nLets air in" if then.vented else "\nShuts the air out"
 			elif not now.vented and absi(int(then.minutes + 0.001) - int(now.minutes + 0.001)) >= 1:
-				_air_told = "\nAir for %d minutes instead of %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]
+				_air_told = "\n" + Timetable.change(int(now.minutes + 0.001), int(then.minutes + 0.001),
+					Timetable.stays(Timetable.minutes(place.night_info(next.night, next.visit), Timetable.longer(place, next))), view.they)
 			var warning := Foretell.words(place, state, next, job, p)
 			if warning != "":
 				_air_told += "\n" + warning
@@ -1153,6 +1184,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
+	if phase == "build":
+		hud.arrows_back(k)
 	if KeyPlaces.fullscreen(k):
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
@@ -1162,7 +1195,7 @@ func _input(e: InputEvent) -> void:
 		elif not front.visible:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
-	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
+	elif phase in ["arriving", "search", "dawn"] and not hud.covered() and _film_input(k):
 		get_viewport().set_input_as_handled()
 	elif KeyPlaces.undo(k) and not hud.covered():
 		undo()
@@ -1175,7 +1208,7 @@ func _film_input(k: InputEventKey) -> bool:
 		return false
 	if k.keycode == KEY_SPACE:
 		return _hurry()
-	if k.keycode == KEY_F and phase == "search":
+	if k.keycode == KEY_F and phase in ["search", "dawn"]:
 		set_fast(not fast)
 		return true
 	var film_keys: Dictionary[int, String] = {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_P: "hold", KEY_END: "end"}
@@ -1190,6 +1223,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
 	var code := KeyPlaces.of(k)
+	if code == KEY_TAB and hud.tab_in():
+		get_viewport().set_input_as_handled()
+		return
 	match code:
 		KEY_E:
 			set_layer(layer + 1)
@@ -1257,16 +1293,16 @@ func set_paused(on: bool) -> void:
 		if hud.card.visible:
 			hud.card_go.grab_focus(true)
 		else:
-			hud.release_focus_now()
+			_focus_back()
 
 
 func quit() -> void:
+	if not Shutters.leave(get_tree()):
+		return
 	_save()
 	Settings.write()
 	process_mode = PROCESS_MODE_DISABLED # or the search goes on and makes new sounds
 	audio.stop()
-	await get_tree().create_timer(0.25).timeout # the sound thread lets go of the loops
-	get_tree().quit()
 
 
 func _notification(what: int) -> void:

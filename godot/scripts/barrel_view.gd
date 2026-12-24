@@ -238,7 +238,8 @@ func _draw_works(b: BarrelState) -> void:
 static func _hose_ends(b: BarrelState) -> Array:
 	var out := []
 	for line in b.hose_lines():
-		out.append([BarrelWorks.end_of(b, line[0]), BarrelWorks.end_of(b, line[-1])])
+		for i: int in [line[0], line[-1]]:
+			out.append([BarrelWorks.end_of(b, i), snappedf(BarrelWorks.droop(b, i), 0.04)])
 	return out
 
 

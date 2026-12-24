@@ -55,6 +55,11 @@ func seat_player(s: GameState, at_once: bool) -> void:
 
 # --- Pointing and working ----------------------------------------------------------------------------------------
 
+## Why a job cannot be done here, in the words of the rules, or in better ones when the picture shows what was meant.
+func refusal(_job: int, _at: Vector3i, reason: String) -> String:
+	return reason
+
+
 func tile_under(mouse: Vector2, layer: int) -> Variant:
 	var hit: Variant = rig.on_layer(mouse, layer)
 	if hit == null:
@@ -179,10 +184,13 @@ func show_check(_check: Dictionary) -> void:
 	pass
 
 
+var dreads := "" ## How the player looks while a check is pointed at that would find them. Empty when it would not.
+
+
 func idle(dt: float) -> void:
 	hider.watch_for = _pointed_at(dt)
 	var late := 1.0 - state.minutes_left / maxf(1.0, state.minutes_total) if state else 0.0
-	hider.act(dt, 0.4 * smoothstep(0.7, 1.0, late), 0.0, 0.4 + sin(Time.get_ticks_msec() * 0.0003) * 0.3, "", 0.0, 0.18)
+	hider.act(dt, 0.4 * smoothstep(0.7, 1.0, late), 0.0, 0.4 + sin(Time.get_ticks_msec() * 0.0003) * 0.3, dreads, 0.0, 0.18)
 
 
 # --- The morning -------------------------------------------------------------------------------------------------
