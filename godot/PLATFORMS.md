@@ -29,10 +29,11 @@ levels and not as absolute numbers:
 | well, building / search | 3.0 / 4.6 | 5.6 / 9.0 | 6.5 / 10.4 |
 | barrel | 3.2 / 3.3 | 5.2 / 5.0 | 5.8 / 7.2 |
 | haystack | 4.0 / 5.2 | 7.5 / 7.3 | 9.1 / 8.8 |
-| textures, MB | 83 to 94 | 197 to 213 | 239 to 280 |
+| horse | 3.0 / 2.7 | 7.3 / 3.4 | 5.9 / 10.0 |
+| textures, MB | 81 to 94 | 194 to 213 | 239 to 280 |
 
 Low draws fewer lines (three quarters of the window at the most), smooths edges in a cheaper way, and has one shadow map for
-the moon, no ambient shadow or glow and less grass. The number of draw calls is the same at every level (190 to 320), so a slow
+the moon, no ambient shadow or glow and less grass. The number of draw calls is the same at every level (180 to 520), so a slow
 processor gains little.
 
 The first run ever makes the shaders fit for the card. With shaders this Mac had never seen, opening the three places lost
@@ -41,7 +42,7 @@ about 7 s in all; preparing them during the title brings that to about 4 s (Open
 
 Windows and Linux use Vulkan; Windows falls back to Direct3D 12 and then OpenGL by itself. Vulkan was kept because Direct3D 12
 is reported to crash Godot 4.8 on Intel graphics (godot issue 126680). OpenGL works here, with shaders that are rewritten at
-the start (scripts/platform/old_shaders.gd). To try it: `--rendering-method gl_compatibility`.
+the start (scripts/platform/old_shaders.gd). It has no ambient shadow or glow. To try it: `--rendering-method gl_compatibility`.
 
 ## The same duel on every computer
 

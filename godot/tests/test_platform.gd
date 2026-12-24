@@ -78,6 +78,7 @@ func _shaders() -> void:
 			continue
 		n += 1
 		ok(not code.contains("#include") and code.count("{") == code.count("}") and code.count("(") == code.count(")"), "%s is whole" % f)
+		ok(not s.code.contains("blend_add") or not s.code.contains("ALPHA") or code.count("ALPHA = 1.0;") > 0, "%s adds its light with the alpha in it" % f)
 		ok(code.count("vec3 _out(") == 1 and code.contains("= _out("), "%s gives its colours back" % f)
 		for m in RegEx.create_from_string("uniform\\s+vec\\d\\s+(\\w+)\\s*:[^;=]*source_color").search_all(code):
 			var name := m.get_string(1)

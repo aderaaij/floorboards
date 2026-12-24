@@ -49,6 +49,9 @@ static func translated(code: String) -> String:
 		code = _at_end(code, "sky", "COLOR = _out(COLOR);")
 	else:
 		code = _at_end(code, "fragment", "ALBEDO = _out(ALBEDO);" + (" EMISSION = _out(EMISSION);" if code.contains("EMISSION") else ""))
+		if RegEx.create_from_string("render_mode[^;]*blend_add").search(code) and code.contains("ALPHA"):
+			# Its alpha can get lost there, see Graphics.treat(). So it is counted in beforehand.
+			code = _at_end(code, "fragment", "ALBEDO *= ALPHA;" + (" EMISSION *= ALPHA;" if code.contains("EMISSION") else "") + " ALPHA = 1.0;")
 	# After the lines that must come first.
 	var first := RegEx.create_from_string("(shader_type|render_mode)[^;]*;").search_all(code)
 	return code.insert(first[-1].get_end(), HELP)
