@@ -23,6 +23,7 @@ var spoil := 0:
 			queue_redraw()
 
 
+var quiet := false ## Not needed yet: it is there, and it works, but it does not ask for anything.
 var _lift := 0.0 ## The picture rises a little under the mouse, and sinks when it is pressed.
 
 
@@ -31,6 +32,9 @@ func _process(dt: float) -> void:
 	if _lift != to:
 		_lift = move_toward(_lift, to, dt * 11.0)
 		queue_redraw()
+	var strong := 0.4 if quiet and to <= 0.0 and not has_focus() else 1.0
+	if self_modulate.a != strong:
+		self_modulate.a = move_toward(self_modulate.a, strong, dt * 5.0)
 
 
 func _init() -> void:

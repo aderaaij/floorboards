@@ -115,8 +115,8 @@ func _follow(place: Place, s: GameState, jobs: Array) -> GameState:
 func _words() -> void:
 	var fine := SearchResult.new()
 	fine.found = false
-	ok(Hints.idea(fine).contains("does not find you"), "says so when there is nothing to help with")
-	ok(Hints.idea(fine, true).contains("they do not find you"), "and when there are more of them")
+	ok(Hints.idea(fine).contains("I feel ready") and not Hints.idea(fine).contains("find you"), "ready, but no promise")
+	ok(Hints.idea(fine, true).contains("their list"), "and when there are more of them")
 	for kind: String in ["noise", "tips", "sawn", "spill", "knock", "spear", "stuck"]:
 		ok(Hints.HELPS.has(kind), "the horse: something to say about %s" % kind)
 	var odd := SearchResult.new()
@@ -147,7 +147,7 @@ func _lessons() -> void:
 			if not shown.has(t.key):
 				shown.append(t.key)
 		ok(shown.size() >= 2 and s.minutes_left >= 0.0, "%s: %s" % [id, ", ".join(shown)])
-		if id != "haystack": # There the lesson ends with a choice.
+		if id != "haystack": # There it leaves them to dig on.
 			ok(not place.run_search(s).found, "%s: hidden: %s" % [id, place.run_search(s).title])
 		for night in range(2, place.night_count() + 1):
 			var known := {}

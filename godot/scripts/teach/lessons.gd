@@ -54,8 +54,31 @@ static func first_night(place: Place, s: GameState, taught: Dictionary) -> Dicti
 			steps = _horse(place, s as HorseState)
 	for step in steps:
 		if not taught.has(step.key):
+			if step.get("button") is String and step.button == "come":
+				var r := place.run_search(s)
+				if r.found:
+					return _not_yet(place, r, taught)
 			return step
 	return {}
+
+
+## Nobody is told to let him come while the rules know better. Points at what would go wrong instead, once.
+static func _not_yet(place: Place, r: SearchResult, taught: Dictionary) -> Dictionary:
+	var key := "not_yet_" + place.id()
+	if taught.has(key):
+		return {}
+	if r.kind == "air":
+		return {"key": key, "words": "Not yet. Look at your air first", "button": "air"}
+	return {"key": key, "words": "Not yet. Look at this one again", "button": r.failed_check} if r.failed_check >= 0 else {}
+
+
+## The very first night somebody plays: the jobs it takes. The others are there too, but they keep quiet.
+const FIRST: Dictionary[String, Array] = {
+	"well": [Place.Job.DIG, Place.Job.MOVE],
+	"barrel": [Place.Job.WALL, Place.Job.BAIL, Place.Job.MOVE],
+	"haystack": [Place.Job.PULL, Place.Job.STUFF, Place.Job.MOVE],
+	"horse": [Place.Job.STONE, Place.Job.STRAW, Place.Job.MOVE],
+}
 
 
 static func _well(place: Place, s: GameState) -> Array[Dictionary]:
@@ -182,7 +205,7 @@ static func _haystack(place: Place, s: HaystackState) -> Array[Dictionary]:
 				out.append({"key": "hay_stuff", "words": "Stuff the hole shut. That stops his eyes, not his fork", "job": Place.Job.STUFF, "tile": s.pos(i)})
 				return out
 	out.append({"key": "hay_check", "words": "Point here to see where he would stab now", "button": 1})
-	out.append({"key": "hay_come", "words": "Dig on, or let him come", "button": "come"})
+	out.append({"key": "hay_come", "words": "Dug in. Let him come when you are ready", "button": "come"})
 	return out
 
 
