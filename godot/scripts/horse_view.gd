@@ -10,6 +10,8 @@ const HILL_LEAN := 0.17 ## How far the horse leans when a hill is only pointed a
 const PULLERS: Array[Vector3] = [Vector3(17.6, 0, -0.5), Vector3(19.7, 0, -2.7), Vector3(21.8, 0, -0.8)]
 const BEDS: Array[Vector3] = [Vector3(17.2, 0, 1.0), Vector3(18.0, 0, -4.6), Vector3(22.6, 0, -1.0), Vector3(-3.4, 0, -1.6), Vector3(20.6, 0, -7.2)]
 const TABLE := Vector3(20.6, 0, -4.6) ## Where they drink.
+## Who pulls, by night. The doubter is the careful one every time, and the sergeant is the sergeant.
+const CREW: Array[Array] = [[Cast.THIRSTY, Cast.EAGER, Cast.TALL], [Cast.EAGER, Cast.TALL, Cast.EAGER], [Cast.TALL, Cast.THIRSTY, Cast.TALL], [Cast.EAGER, Cast.THIRSTY, Cast.EAGER]]
 const DOUBTER := 3 ## The one nobody listens to.
 const LEAD := 4 ## The place of the one with the lantern, in BEDS.
 const EXIT: Array[Vector3] = [Vector3(6.0, 1.39, -0.75), Vector3(6.4, 1.39, 0.0), Vector3(6.9, 0, 1.1), Vector3(11.5, 0, 1.3), Vector3(14.2, 0, -2.6), Vector3(18.6, 0, -2.4), Vector3(23.5, 0, -3.0), Vector3(34.0, 0, -6.5)]
@@ -24,8 +26,8 @@ var sergeant: SoldierFigure
 var walker: SmallWalker
 
 var _dust: Dust
-var _moon: DirectionalLight3D
-var _env: Environment
+var _air: FarmAir
+var _leaves: MultiMeshInstance3D ## In a gale.
 var _dim := 0.0
 var _lit_a: ImageTexture3D
 var _lit_b: ImageTexture3D
@@ -66,6 +68,8 @@ func _init() -> void:
 	clock_words = " until\nthey come for it"
 	fresh_words = "Start this night with an empty horse"
 	muffled = true
+	they = true
+	men = 4
 
 
 func _ready() -> void:
@@ -135,36 +139,17 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 
 
 func _light() -> void:
-	_env = Diorama.night_air()
-	var sky := Sky.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
-	sky.sky_material = mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	_env.background_mode = Environment.BG_SKY
-	_env.sky = sky
-	_env.fog_enabled = true
-	_env.fog_light_color = Color("2c3e50")
-	_env.fog_density = 0.0036
-	_env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new()
-	we.environment = _env
-	add_child(we)
-	_moon = DirectionalLight3D.new()
-	_moon.light_color = Color("c9d8ee")
-	_moon.shadow_enabled = true
-	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_moon.directional_shadow_max_distance = 85.0
-	_moon.shadow_blur = 1.8
-	_moon.shadow_bias = 0.05
-	_moon.shadow_normal_bias = 2.0
-	add_child(_moon)
-	_moon.look_at_from_position(Vector3(-8, 13, 12), Vector3.ZERO)
+	_air = FarmAir.new()
+	add_child(_air)
+	_air._sky.set_shader_parameter("moon_dir", null) # it hangs before the horse's nose here
+	_leaves = Scenery.carried(70, Vector2(0.1, 0.06), Color(0.5, 0.45, 0.34, 0.9), Vector3(9.0, -0.7, 0.0), 5.0)
+	_leaves.position = Vector3(-12, G, 4)
+	_leaves.custom_aabb = AABB(Vector3(-20, -2, -30), Vector3(80, 16, 34))
+	add_child(_leaves)
 
 
 func _set_dim(d: float) -> void:
-	_moon.light_energy = lerpf(1.05, 0.5, d)
-	_env.ambient_light_energy = lerpf(0.36, 0.24, d)
+	_air.dim(d)
 	for m: ShaderMaterial in [body.inner, cargo.lit_mats[1]]:
 		m.set_shader_parameter("room_light", Vector3(0.46, 0.53, 0.64) * lerpf(1.0, 0.6, d))
 
@@ -231,6 +216,15 @@ func begin_night(s: GameState) -> void:
 	road.set_journey(place.night_info(s.night, s.visit).checks)
 	road.set_night(s.minutes_total)
 	road.set_clock(0.0, -1.0, true)
+	var w := Weather.of_night(s.night)
+	_air.set_weather(w)
+	road.set_weather(w)
+	_leaves.visible = w.leaves > 0.0
+	for i in 3:
+		crew[i].dress(CREW[s.night - 1][i])
+	crew[DOUBTER].dress(Cast.CAREFUL)
+	sergeant.dress(Cast.SERGEANT)
+	hider.holding = 0.0
 	body.dress(s.night)
 	_drawn = null
 	_pointed = {}
@@ -278,6 +272,39 @@ func me() -> Vector3:
 	if walker.visible:
 		return walker.position + Vector3(0, 1.2, 0)
 	return horse.to_global(hider.position + Vector3(0, 0.45 if hider.lying else 0.9, 0))
+
+
+func in_world(at: Vector3) -> Vector3:
+	return horse.to_global(at)
+
+
+func ends_at(job: int, at: Vector3i, before: GameState) -> Vector3i:
+	if job == Place.Job.STONE or job == Place.Job.STRAW:
+		while before.tile(at + Vector3i(0, 1, 0)) == HorseState.Tile.OPEN:
+			at.y += 1
+	return at
+
+
+func stuff_at(s: GameState, p: Vector3i) -> Color:
+	match s.tile(p):
+		HorseState.Tile.STONE:
+			return Color("93a5b0")
+		HorseState.Tile.STRAW:
+			return HayStack.HAY
+	return Works.WOOD
+
+
+func weight_of(job: int, at: Vector3i, before: GameState) -> float:
+	match job:
+		Place.Job.STONE:
+			return 0.85
+		Place.Job.BRACE:
+			return 0.5
+		Place.Job.STRAW:
+			return 0.25
+		Place.Job.REMOVE:
+			return 0.6 if before.tile(at) == HorseState.Tile.STONE else 0.3
+	return 0.12
 
 
 func can_point(p: Vector3i) -> bool:
@@ -360,6 +387,8 @@ func worked(job: int, at: Vector3i, before: GameState, after: GameState) -> void
 			_dust.burst(at, HayStack.HAY if b.tile(at) == HorseState.Tile.STRAW else Works.WOOD)
 		Place.Job.MOVE:
 			audio.play("move")
+	if job != Place.Job.MOVE:
+		hider.works(MeshKit.at(ends_at(job, at, before)), job != Place.Job.REMOVE)
 	_draw(after as HorseState, at)
 
 
@@ -529,6 +558,9 @@ func end_search() -> void:
 	for i in 6:
 		_figure(i).visible = false
 	soldier.shine(0.0)
+	hider.holding = 0.0
+	hider.thrown = 0.0
+	audio.roll(0.0)
 	for n: Node3D in _ropes + [_rope_down, _saw, _ladder, _spear]:
 		n.visible = false
 	_shafts.mesh = null
@@ -578,7 +610,7 @@ func _post(i: int, f: Dictionary, asleep: float) -> Vector3:
 				return Vector3(15.6, 0, 1.9) if kind == "gate" else Vector3(-0.4 if _doing != "look" else 0.6, 0, 1.6)
 		"rider":
 			if i == 4:
-				return Vector3(9.0, 0, -5.6).lerp(Vector3(6.2, 3.75 - G - 0.85, -0.75), smoothstep(0.0, 1.0, f.rider)) + Vector3(0, sin(float(f.rider) * PI) * 1.6, 0)
+				return Vector3(9.0, 0, -5.6).lerp(Vector3(6.2, 3.75 - G, -0.75), smoothstep(0.0, 1.0, f.rider)) + Vector3(0, sin(float(f.rider) * PI) * 1.6, 0)
 		"spear":
 			if i == DOUBTER:
 				return Vector3(x if x < 0.0 else -4.6, 0, -0.6)
@@ -653,6 +685,12 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 		if (a.lit as PackedInt32Array).has((state as HorseState).idx(p)):
 			seen = 1.0
 	var found: bool = result.found and a.pose == "found"
+	var speed_now := (float(b.way) - float(a.way)) if phase == "search" and dt > 0.0 and not found else 0.0
+	audio.roll(clampf(speed_now * 1.15, 0.0, 1.0))
+	# On the road they hold on, uphill to the front and downhill to the back.
+	hider.holding = move_toward(hider.holding, 0.85 if speed_now > 0.0 else 0.0, dt * 2.5)
+	hider.thrown = lerpf(hider.thrown, clampf(-horse.rotation.z * 4.0 + (0.0 if bool(Settings.get_value("calm")) else sin(way * 1.9) * 0.35), -1.0, 1.0), 1.0 - exp(-dt * 6.0))
+	_direct(a, i, phase)
 	_look = clampf((soldier.global_position.x - me().x) * 0.12, -1.0, 1.0)
 	hider.act(dt, near, 0.0, _look, "seen" if found and result.kind != "stuck" else "", seen, 0.32)
 	return near
@@ -819,6 +857,10 @@ func _move_people(a: Dictionary, b: Dictionary, part: float, way: float, dt: flo
 		var over: bool = i == 5 and _doing == "light" and not found and absf(_was[i].x - to.x) < 2.0
 		if i == 4 and float(a.rider) > 0.95: # He goes where the horse goes.
 			at = (f.get_parent() as Node3D).to_local(horse.to_global(Vector3(to.x, to.y + G, to.z)))
+		if i != 5:
+			f.watch_for = me() if found and result.kind != "tips" else SoldierFigure.NOWHERE
+		if i == 4:
+			f.seated = smoothstep(0.8, 1.0, float(a.rider))
 		f.act(dt, at, pose, gaze, over, speed)
 		# Those who pull lean into it, and those who sleep lie down.
 		var down := clampf((asleep - 0.52 - i * 0.06) * 9.0, 0.0, 1.0) if asleep > 0.0 else 0.0
@@ -906,71 +948,88 @@ func _shine_through(lit: PackedInt32Array) -> void:
 
 # --- Sound -------------------------------------------------------------------------------------------------------
 
-## What is heard when the film gets to frame n.
+## What is heard when the film gets to frame n. The wheels are a loop, see play().
 func _heard(was: Dictionary, f: Dictionary, n: int) -> void:
 	if f.pose == "found" and was.pose != "found":
 		audio.cue("soldier_startle")
 		match result.kind:
-			"noise", "stuck", "knock":
+			"noise", "stuck":
 				audio.play("knock")
 				_dust.burst(result.at, Works.WOOD)
+			"knock":
+				audio.cue("horse_knock_full" if _dull(f, result.at) else "horse_knock_hollow", 2.0)
+				_dust.burst(result.at, Works.WOOD)
 			"tips":
+				audio.cue("horse_creak", 4.0)
+				audio.cue("horse_rattle", 4.0)
 				audio.play("give")
-				audio.cue("horse_tips")
-				audio.play("creak", 3.0)
 			"spear":
-				audio.play("stab")
-				audio.cue("hider_gasp")
+				audio.cue("horse_spear")
 			"spill":
 				audio.play("sag")
 				_dust.burst(result.at, HayStack.HAY)
 		return
 	match String(f.pose):
 		"pull", "ride":
-			if n % 8 == 0 and f.way > was.way:
-				audio.play("creak", -9.0, true)
-				audio.cue("horse_wheels")
-			if n % 5 == 0 and f.way > was.way:
+			if f.way <= was.way:
+				return
+			if n % 23 == 0 or f.check != was.check:
+				audio.cue("horse_rope", -2.0)
+			if n % 17 == 5:
+				audio.cue("horse_creak", -5.0)
+			if n % 29 == 11:
+				audio.cue("horse_rattle", -3.0)
+			if n % 5 == 0:
 				audio.play("step", -9.0, true)
+			for r in road.ruts(): # into it with the front wheels, and then with the others
+				for x: float in [HorseBody.FRONT, HorseBody.REAR]:
+					if was.way + x < r and f.way + x >= r:
+						audio.cue("horse_creak", 2.0)
+						audio.play("give", -8.0)
 			if f.ids != was.ids or f.seat != was.seat:
 				_slid(was, f)
 			if f.pose == "ride" and f.rider == 1.0 and was.rider < 1.0:
-				audio.play("give", -4.0, true)
+				audio.cue("horse_creak", 3.0)
 				audio.cue("soldier_laugh")
+			if was.way < road.gate_at() and f.way >= road.gate_at():
+				audio.cue("horse_gate")
 		"saw":
-			if n % 4 == 0:
-				audio.play("comb", 3.0, true)
+			if was.pose != "saw" or (n % 28 == 0 and f.saw < 0.7):
 				audio.cue("horse_saw")
 		"look":
-			if was.pose == "saw":
+			if was.pose == "saw": # and down it comes
+				audio.cue("horse_creak", 3.0)
 				audio.play("boards", 4.0)
-				audio.cue("horse_part_falls")
+				audio.cue("horse_rattle", 5.0)
 		"knock":
 			if f.knock >= 0 and was.knock != f.knock:
-				var p := Vector3i(f.knock, _row_knocked(f), 0)
-				var full: bool = (f.grid as PackedByteArray)[(state as HorseState).idx(p)] != HorseState.Tile.OPEN or (f.seat as Array).has(p)
-				audio.play("tap_wood" if full else "tap_hollow")
+				audio.cue("horse_knock_full" if _dull(f, Vector3i(f.knock, _row_knocked(f), 0)) else "horse_knock_hollow")
 		"aim":
 			if was.pose != "aim":
 				audio.cue("soldier_grumble")
 		"throw":
 			if was.pose != "throw":
-				audio.play("stab")
+				audio.play("whoosh_soft")
 			elif f.spear.stuck and not was.spear.stuck:
-				audio.play("knock", -4.0)
-				audio.cue("horse_spear_hums")
+				audio.cue("horse_spear")
 		"sleep":
-			if n % 9 == 0 and f.asleep < 0.45:
-				audio.cue("soldier_laugh")
+			if was.pose != "sleep":
+				audio.cue("horse_cheer_far")
+			if n % 11 == 0 and f.asleep > 0.2 and f.asleep < 0.45:
+				audio.cue("soldier_laugh", -4.0)
 			if was.asleep < 0.6 and f.asleep >= 0.6:
 				audio.cue("soldier_yawn")
-			if f.asleep >= 0.8 and n % 16 == 0:
-				audio.cue("soldier_snores")
+			if f.asleep >= 0.8 and n % 27 == 0:
+				audio.cue("horse_snore")
 			if was.escape < 0.3 and f.escape >= 0.3:
-				audio.play("creak", -4.0)
 				audio.cue("horse_hatch")
 			if was.escape < 0.43 and f.escape >= 0.43:
-				audio.play("hose", -3.0)
+				audio.cue("horse_rope")
+
+
+## Is there something behind this place in the hull, or somebody?
+func _dull(f: Dictionary, p: Vector3i) -> bool:
+	return (f.grid as PackedByteArray)[(state as HorseState).idx(p)] != HorseState.Tile.OPEN or (f.seat as Array).has(p)
 
 
 func _row_knocked(f: Dictionary) -> int:
@@ -984,10 +1043,12 @@ func _slid(was: Dictionary, f: Dictionary) -> void:
 		if f.ids[i] != was.ids[i] and f.grid[i] == HorseState.Tile.STONE:
 			stone = true
 	audio.play("stone" if stone else "hay", -9.0)
-	audio.cue("horse_slide")
+	audio.cue("horse_rattle", 2.0 if stone else -4.0)
 
 
 func _process(dt: float) -> void:
+	if rig:
+		_air.reach(rig.distance)
 	var to := 1.0 if result else 0.0
 	if absf(_dim - to) > 0.001:
 		_dim = lerpf(_dim, to, 1.0 - exp(-dt * 1.8))

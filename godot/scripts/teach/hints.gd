@@ -21,6 +21,13 @@ const HELPS: Dictionary[String, String] = {
 	"thunk": "A board has to lie where he does not stab.",
 	"scent": "Scent fades in packed hay and stops at a board.",
 	"cart": "Be further in than the cart goes, and leave no wood there.",
+	"noise": "What slides two tiles onto bare wood is heard. Give it straw to land in, or no room to slide.",
+	"tips": "Weigh it out. A thing weighs more the further it is from the middle, and so do you.",
+	"sawn": "Whoever is in the end that they saw off goes with it. Lie somewhere else by then.",
+	"spill": "The end that they saw off has to be empty of stones and straw. Braces may stay.",
+	"knock": "All hollow is fine and all full is fine. One of each is what he listens for.",
+	"spear": "A brace stops a spear. Straw only slows it.",
+	"stuck": "Keep a way open to the hatch. Straw lets you through, stones and braces do not.",
 }
 
 
@@ -116,10 +123,10 @@ func cancel() -> void:
 # --- Words -------------------------------------------------------------------------------------------------------
 
 ## The first step: what would give the player away now.
-static func notices(r: SearchResult) -> String:
+static func notices(r: SearchResult, they := false) -> String:
 	if not r.found:
-		return "I went through his whole list. As it is now, he does not find you."
-	return "If he came now, it would end with this: %s." % r.title
+		return "I went through %s whole list. As it is now, %s not find you." % ["their" if they else "his", "they do" if they else "he does"]
+	return "If %s came now, it would end with this: %s." % ["they" if they else "he", r.title]
 
 
 ## The second: what kind of thing helps, and which jobs a way that works is made of.

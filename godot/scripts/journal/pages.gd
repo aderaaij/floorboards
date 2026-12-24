@@ -36,13 +36,23 @@ const VISIT: Dictionary[String, Array] = {
 		"The dog put its nose against the hay and thought about it.", "He asks the dog where to stab. I would ask the dog too."],
 	"haystack4": ["The horses needed hay, so they took five rows of my wall.", "They loaded the left side of the house on a cart and drove off with it.",
 		"First the cart, then the dog. There is less hay between me and everybody now.", "They forked away hay for the horses. I had nothing against the horses until tonight."],
+	"horse1": ["Nobody had ordered a horse. They took it in all the same, because it was free.", "They pulled me home themselves. I have never arrived anywhere with so much help.",
+		"They dragged me uphill and quarrelled about who was not pulling.", "One of them wanted to burn it. The others said that it has kind eyes."],
+	"horse2": ["They gave the horse away, with me in it. I try not to take that personally.", "Uphill and downhill. I know every board in here by its first name.",
+		"The next ones said thank you for the horse, and did not mean it.", "The same horse, other soldiers. These ones sing when it goes downhill."],
+	"horse3": ["The gate was too low, so they sawed off the head. They did not touch the gate.", "The one nobody listens to has thrown his spear at us. He said he felt better after it.",
+		"The head came off tonight. I had got used to it looking ahead for both of us.", "They measured the gate twice, and then they sawed the horse."],
+	"horse4": ["The sergeant rode in on top of me. I think he waved.", "They have put the tail in the stove. For a present it burns well, they said.",
+		"First somebody rode it and then somebody sawed it. It is no life, being a horse.", "They knocked on the belly like good neighbours. I was not at home."],
 }
 
 ## What the rules say in `closest`, by a few of its words, and which lines belong to it.
 const NEAR: Array[Array] = [["last breath", "breath"], ["of air left", "air"], ["would have coughed", "smoke"], ["smell the smoke", "smell"],
 	["one step away", "light"], ["covered your hose", "hose_cover"], ["covered your wall", "wall_cover"], ["how little wine", "frown"],
 	["nothing left to give", "dregs"], ["above your roof", "rod_roof"], ["beside your wall", "rod_side"], ["short of you", "fork_short"],
-	["slid past", "fork_side"], ["The dog stopped", "dog"], ["When the cart", "cart"], ["never came close", "far"]]
+	["slid past", "fork_side"], ["The dog stopped", "dog"], ["When the cart", "cart"], ["never came close", "far"],
+	["would have gone over", "tipped"], ["layer of straw between", "under"], ["could have held it", "spear_side"], ["stopped in the brace", "spear_brace"], ["stopped at the stone", "spear_stone"], ["knocked right beside", "knocked"],
+	["too short to hear", "bump"], ["the straw said nothing", "slid"], ["straight at the straw", "looked_in"], ["ate a good deal", "ate"], ["one of them did", "doubter"]]
 const CLOSE: Dictionary[String, Array] = {
 	"any": ["It was close enough.", "I am still here, that is the main thing to write down.", "I did not move, and then I still did not move."],
 	"breath": ["When he left there was one breath in here and I was using it.", "The air was finished at the same moment he was.", "I had stopped feeling my fingers when the steps went away."],
@@ -62,6 +72,17 @@ const CLOSE: Dictionary[String, Array] = {
 	"dog": ["The dog stopped, and sniffed, and I thought about nothing at all.", "The dog knew. It could not make him understand, and it walked on.", "The dog looked for a long time at exactly this spot. Then it was called."],
 	"cart": ["When the cart left there was hardly any hay beside me. I could hear the yard.", "The last forkful came from right next to me.", "I can see one star now that was not there before."],
 	"far": ["He never came near.", "He did not come near, and I was still afraid. It does not listen to reason.", "I heard him from far away the whole time. I would like more of those.", "It went so quietly that I kept waiting for the rest of it."],
+	"tipped": ["The horse leaned, and thought about it, and came back.", "One loaf of bread in the wrong pocket and we would have gone over.", "I held my breath on the heavy side. I do not know if that helps."],
+	"under": ["The lantern came up between the planks, and there was one bale of straw in its way.", "There was light under the straw I lay on. It is not thick, straw.", "I could see the floor glow on both sides of me."],
+	"spear_side": ["The spear came past me. It smelled of polish.", "The spear went by where I usually keep my elbow.", "There was a spear in here with me for a while. We did not speak."],
+	"spear_brace": ["The spear stopped in the wood in front of my face, and hummed.", "I had nailed that brace there for no good reason. I have a reason now.", "I can say exactly how long his spear is, and where it ends."],
+	"spear_stone": ["The spear hit the stone in front of me and gave up. I thanked the stone.", "Iron on stone, one hand from my nose. I can still hear it.", "The stone I complained about all evening has stopped a spear for me."],
+	"knocked": ["He knocked right next to me. I nearly said come in.", "I heard the knocking come closer, and stop, and go on. I was the part where it stopped.", "He has a light hand. I felt it through the plank."],
+	"bump": ["Something slid on the hill, one plank far. I heard nothing else for an hour.", "A small thing moved, and we both pretended that it had not.", "One bump. They blamed the wheel."],
+	"slid": ["I went down the belly on my back and landed in straw. Nobody should enjoy that, and I did, a little.", "The hill put me somewhere else. I kept my arms folded.", "I have now been moved like furniture."],
+	"looked_in": ["They looked right at the straw. I was what was behind it.", "A face, a lantern, a bale, and then me, in that order.", "Somebody said that it was hollow. He said it to a heap of straw with me in it."],
+	"ate": ["I went to the hatch through my own straw, mostly by eating it.", "It took me half the night to dig through what I had built.", "There was a good deal of straw between me and the way out. There is less now."],
+	"doubter": ["Nobody suspected a thing. One of them did, but he has said so about everything since spring.", "The one who does not trust it stood there for a long time. I felt sorry for him. He was right.", "They all slept in the end, the one with the spear last."],
 }
 
 ## What the hideout was made with that night, by what used() finds.
@@ -80,6 +101,10 @@ const WITH: Dictionary[String, Array] = {
 	"board": ["I put a board in the hay. If he knocks on it I am not at home.", "One board, held up by hay, holding up hay."],
 	"comb": ["I combed the hay with my fingers until it looked like nobody.", "I tidied the outside. I have never kept a house so well."],
 	"decoy": ["I made a mess where I was not, for him to be interested in.", "I left him some untidy places to look at. It felt a little rude."],
+	"brace": ["I nailed only when the wind blew. It is slow work, waiting for wind.", "One plank from wall to wall, and I hold on to it in the bends."],
+	"stone": ["I carried stones up the rope, one by one, in a sock.", "The stone and I weigh the same. I sat across from it for a while."],
+	"straw": ["Straw is the best neighbour. It is soft and it says nothing.", "The straw is from their own stable. They will not miss it before winter.", "I have a bed again. It is somebody's breakfast, but it is a bed."],
+	"cleared": ["I took some of it out again. Less is also a plan.", "I spent the evening throwing out what I had carried in."],
 }
 
 ## What is left to say.
@@ -190,6 +215,12 @@ static func used(place: Place, evening: GameState, end: GameState) -> Array[Stri
 					out.append("decoy")
 			if b.loose.count(1) > a.loose.count(1):
 				out.append("pull")
+		"horse":
+			for k: Array in [[HorseState.Tile.BRACE, "brace"], [HorseState.Tile.STONE, "stone"], [HorseState.Tile.STRAW, "straw"]]:
+				if more.call(k[0]) > 0:
+					out.append(k[1])
+			if more.call(HorseState.Tile.OPEN) > 0 and evening.visit == end.visit: # what the road or the saw did is not their work
+				out.append("cleared")
 	if out.is_empty() and evening.visit == end.visit and Par.same_work(evening, end):
 		out.append("nothing")
 	return out

@@ -110,7 +110,7 @@ func worked(job: int, at: Vector3i, before: GameState) -> void:
 		_asked = game.state # Right along the plan, so it still holds.
 		_next += 1
 		if _next >= _plan.jobs.size():
-			_strip_text.text = "That is all of it. As it is now, he does not find you." if _plan.get("whole", true) \
+			_strip_text.text = "That is all of it. As it is now, %s not find you." % ("they do" if game.view.they else "he does") if _plan.get("whole", true) \
 				else "That is all of it for the first patrol. I have nothing yet for the second."
 			_more.visible = false
 		else:
@@ -425,7 +425,7 @@ func _think(dt: float) -> void:
 	_dots += dt
 	var minutes: int = floori(game.state.minutes_left)
 	if _step == 1:
-		_strip_text.text = Hints.notices(w.now)
+		_strip_text.text = Hints.notices(w.now, game.view.they)
 		_more.visible = w.now.found
 		return
 	if not w.over:

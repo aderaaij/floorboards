@@ -29,6 +29,12 @@ const NIGHTS: Dictionary[String, Array] = {
 		{"leave": 12, "dare": "yawn", "words": "Bore the dog until it yawns"},
 		{"leave": 16, "dare": "only_hay", "words": "Nothing but hay. No boards, no combing"},
 	],
+	"horse": [
+		{"leave": 10, "dare": "no_straw", "words": "Not one straw. It gets into everything"},
+		{"leave": 9, "dare": "balance", "words": "Over the rut in perfect balance"},
+		{"leave": 15, "dare": "spear", "words": "Let the spear stop right in front of you"},
+		{"leave": 16, "dare": "in_head", "words": "Spend the second patrol in its head, behind the teeth"},
+	],
 }
 
 
@@ -94,7 +100,31 @@ static func dared(place: Place, what: String, record: Dictionary) -> bool:
 				if s.grid.has(HaystackState.Tile.BOARD) or s.combed.has(1):
 					return false
 			return true
+		"no_straw":
+			return not first.grid.has(HorseState.Tile.STRAW)
+		"balance":
+			var then := _horse_at(place, first, "rut")
+			return then != null and HorseRide.lean(then) == 0
+		"spear":
+			var then := _horse_at(place, first, "spear")
+			if then == null:
+				return false
+			for c: Dictionary in place.night_info(first.night).checks:
+				if c.kind == "spear":
+					var t := HorseRide.throw_spear(then, c.from, c.dir, c.reach)
+					return t.wood and then.seat.has((c.from as Vector3i) + (c.dir as Vector3i) * ((t.path as Array).size() + 1))
+		"in_head":
+			return (last as HorseState).seat.all(func(p: Vector3i) -> bool: return p.y < HorsePlace.NECK)
 	return false
+
+
+## The horse as it is when the first check of this kind begins, or null.
+static func _horse_at(place: Place, s: GameState, kind: String) -> HorseState:
+	var checks: Array = place.night_info(s.night, s.visit).checks
+	for i in checks.size():
+		if checks[i].kind == kind:
+			return (place as HorsePlace).horse_at(s, i)
+	return null
 
 
 ## The same hideout with the player in the same spot, whatever time it is.

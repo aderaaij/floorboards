@@ -11,6 +11,7 @@ const WIDE := 330.0
 const ORDER: Array[String] = ["First", "Second", "Third", "Fourth"]
 const WAITING := 0.65 ## How bright a patrol is that is not the next one.
 
+var they := false ## More than one comes: "What they will do".
 var _list: Array = []
 var _now := 0 ## The patrol that is next, or here.
 var _rows: Array[CheckRow] = [] ## Of the patrol that is next.
@@ -99,7 +100,8 @@ func _add_rows(list: Array, v: int) -> void:
 
 ## running: the check he is at, or -1. begun: the last one he started. failed: the one that gave the player away, or -1.
 func follow(running: int, begun: int, failed: int, phase: String) -> void:
-	_title.text = "What he will do" if phase in ["build", "brief", "arriving"] else "What he does" if phase == "search" else "What he did"
+	_title.text = "What %s will do" if phase in ["build", "brief", "arriving"] else "What %s do" if phase == "search" and they else "What %s does" if phase == "search" else "What %s did"
+	_title.text = _title.text % ("they" if they else "he")
 	for i in _rows.size():
 		var how := CheckRow.TO_COME
 		if i == failed:

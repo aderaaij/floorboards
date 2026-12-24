@@ -50,7 +50,7 @@ const ON_AIR: Array[String] = ["owl", "fox", "bell", "thunder_far", "drip"] ## T
 const HIS: Array[String] = ["step", "creak", "sniff", "bark", "pitch", "lantern_near", "soldier_grumble", "soldier_yawn", "soldier_hum", "soldier_laugh",
 	"soldier_startle", "soldier_sneeze", "soldier_hiccup", "whistle", "dog_whine", "dog_pant", "match_strike", "coin", "horse_gate", "horse_cheer_far", "horse_snore", "horse_rattle"]
 const UNDER_HIM := {"well": "step_earth", "barrel": "step_stone", "haystack": "step_straw", "horse": "step_stone"}
-const CLOSEST := {"well": 0.68, "barrel": 0.92, "haystack": 0.84} ## About the nearest he ever comes in each place, as nearness() has it.
+const CLOSEST := {"well": 0.68, "barrel": 0.92, "haystack": 0.84, "horse": 0.95} ## About the nearest he ever comes in each place, as nearness() has it.
 const SAME_PITCH: Array[String] = ["heart", "medal", "unlock", "hint", "title_open", "night_begins", "near_miss", "reveal_step", "reveal_found", "win", "lose",
 	"duel_ready", "bell", "soldier_hum", "whistle"] ## They have a tune, and it has to fit the music.
 const QUARTERS: Array[float] = [0.75, 0.5, 0.25, 0.0] ## The bell strikes once more at each: so much of the time is left.

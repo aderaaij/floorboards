@@ -13,6 +13,7 @@ const NIGHTS := {
 	"well": [[EAGER], [TALL], [CAREFUL], [SERGEANT], [TALL, EAGER]],
 	"barrel": [[THIRSTY], [THIRSTY], [SERGEANT], [THIRSTY, CAREFUL]],
 	"haystack": [[EAGER], [CAREFUL], [TALL], [SERGEANT, TALL]],
+	"horse": [[TALL], [THIRSTY], [EAGER], [TALL, THIRSTY]], # the one with the lantern. Who else is there: HorseView.CREW
 }
 ## In the duel the searcher has one of these: the barrel and the haystack are two patrols of the same night.
 const DUEL := {"barrel": THIRSTY, "haystack": TALL}

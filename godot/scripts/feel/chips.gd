@@ -10,7 +10,8 @@ const HOLD := 0.045 ## The short stop between the blow and what comes of it.
 const LONG: Dictionary[int, float] = {CRUMBLE: 0.62, PRESS: 0.24, GATHER: 0.34, LIFT: 0.22}
 const MOST := 18 ## At a time.
 const TAKES: Array[int] = [Place.Job.DIG, Place.Job.REMOVE, Place.Job.PULL]
-const PUTS: Array[int] = [Place.Job.BOARDS, Place.Job.CLAY, Place.Job.PIPE, Place.Job.WALL, Place.Job.HOSE, Place.Job.STUFF, Place.Job.BOARD, Place.Job.COMB]
+const PUTS: Array[int] = [Place.Job.BOARDS, Place.Job.CLAY, Place.Job.PIPE, Place.Job.WALL, Place.Job.HOSE, Place.Job.STUFF, Place.Job.BOARD, Place.Job.COMB,
+	Place.Job.STONE, Place.Job.STRAW, Place.Job.BRACE]
 
 
 class Burst extends MultiMeshInstance3D:

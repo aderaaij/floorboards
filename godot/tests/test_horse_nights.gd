@@ -15,7 +15,28 @@ func run() -> bool:
 	_nothing()
 	_what_does_not_last()
 	_two_patrols()
+	_flaws()
 	return true
+
+
+## What the solver goes by says the same as the search itself.
+func _flaws() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 12
+	var found := 0
+	for d in DRAWN:
+		var s := built[d.key]
+		ok(HorseSearch.new(s, horse.night_info(d.night, d.visit).checks).flaws() == 0.0, "%s has no flaws" % d.key)
+		for i in 24:
+			var t: HorseState = rich(s)
+			var p := t.pos(dice.randi() % t.grid.size())
+			if t.tile(p) == HorseState.Tile.HULL or t.seat.has(p):
+				continue
+			t.grid[t.idx(p)] = [HorseState.Tile.OPEN, HorseState.Tile.STRAW, HorseState.Tile.BRACE][dice.randi() % 3]
+			var r := horse.run_search(t)
+			found += 1 if r.found else 0
+			ok((HorseSearch.new(t, horse.night_info(d.night, d.visit).checks).flaws() > 0.0) == r.found, "%s, changed at %s: %s" % [d.key, p, r.title])
+	ok(found > 20, "some of them are found: %d" % found)
 
 
 func _nothing() -> void:

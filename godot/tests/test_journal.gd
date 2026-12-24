@@ -42,6 +42,8 @@ func _letters() -> void:
 		for c in line.format({"air": "four", "left": "12", "tries": "three"}):
 			ok(c == " " or Hand.has(c), "the hand can write %s in: %s" % [c, line])
 		ok(not line.contains("!"), "a quiet voice: %s" % line)
+	for near: Array in Pages.NEAR:
+		ok(Pages.CLOSE.has(near[1]), "there is a line for %s" % near[0])
 	for c in "0123456789":
 		ok(Hand.has(c), "the hand can write %s" % c)
 	for id: String in Par.NIGHTS:

@@ -176,20 +176,29 @@ func _build() -> void:
 	_props.apple = _part(_rig, func(k: MeshKit) -> void:
 		k.ball(Transform3D.IDENTITY, Vector3(0.043, 0.039, 0.043), 6, 8, Color("93a86a"), 0.05, 3)
 		k.bar(Vector3(0, 0.03, 0), Vector3(0.008, 0.058, 0), 0.005, 0.004, 4, BOOT))
+	_props.toy = _part(_rig, func(k: MeshKit) -> void: # carved with a kitchen knife, and it knows its big brother
+		var wood := Color("a08a6b")
+		k.bar(Vector3(-0.035, 0.0, 0), Vector3(0.035, 0.0, 0), 0.02, 0.022, 7, wood)
+		k.bar(Vector3(0.03, 0.005, 0), Vector3(0.052, 0.05, 0), 0.015, 0.012, 6, wood)
+		k.bar(Vector3(0.046, 0.05, 0), Vector3(0.08, 0.036, 0), 0.013, 0.01, 6, wood * 1.08)
+		k.bar(Vector3(-0.034, 0.006, 0), Vector3(-0.056, -0.022, 0), 0.006, 0.004, 4, Color("4d5663"))
+		for x: float in [-0.026, 0.026]:
+			for z: float in [-0.011, 0.011]:
+				k.bar(Vector3(x, -0.01, z), Vector3(x, -0.045, z), 0.007, 0.006, 5, wood * 0.9))
 	_props.straw = _part(_rig, func(k: MeshKit) -> void: k.bar(Vector3(0, -0.02, 0), Vector3(0.02, 0.14, 0.01), 0.006, 0.004, 4, STRAW))
 	for n: Node3D in _props.values():
 		n.visible = false
 
 
-## What the work of this place leaves on them. id: well, barrel or haystack.
+## What the work of this place leaves on them. id: well, barrel, haystack or horse.
 func belong(id: String) -> void:
 	_place = id
-	_keeps = {"well": "letter", "barrel": "harmonica"}.get(id, "apple")
+	_keeps = {"well": "letter", "barrel": "harmonica", "horse": "toy"}.get(id, "apple")
 	for n in _dirt:
 		n.queue_free()
 	_dirt.clear()
 	match id:
-		"haystack":
+		"haystack", "horse":
 			for i in 5:
 				_dirt.append(_part(_rig.head if i % 2 == 0 else _rig.chest, func(k: MeshKit) -> void:
 					for n in 2:
@@ -273,6 +282,10 @@ func place_at(to: Vector3, at_once: bool) -> void:
 		_doing = ""
 
 
+var holding := 0.0 ## How hard they hold on to the walls, while the place they are in is on its way somewhere.
+var thrown := 0.0 ## To which side it throws them, -1 to 1.
+
+
 ## fear 0 to 1, breath: how hard they breathe, state: "" | "seen" | "cough" | "gasp"
 func act(dt: float, fear: float, breath: float, look: float, state: String, exposed: float, rim: float) -> void:
 	_real += dt
@@ -298,6 +311,8 @@ func act(dt: float, fear: float, breath: float, look: float, state: String, expo
 		_acts.relief(_safe_for, _real, _keeps)
 	elif _hush > 0.01:
 		_acts.hush(_hush, _real)
+	if holding > 0.01 and state == "" and _hush < 0.5:
+		_acts.hold(holding * (1.0 - _hush), thrown, _real)
 
 	var slow := 1.0 - exp(-dt * 9.0)
 	_lie = lerpf(_lie, 1.0 if lying else 0.0, slow)
@@ -503,7 +518,7 @@ func _show_things() -> void:
 		if name_ == "straw":
 			n.position = r + Vector3(0, 0.02, 0.02)
 			continue
-		var at := r if name_ == "apple" or _acts.left_w < 0.5 else (r + _rig.hands[0].position) * 0.5
+		var at := r if name_ in ["apple", "toy"] or _acts.left_w < 0.5 else (r + _rig.hands[0].position) * 0.5
 		var eyes := (_rig.head_at * Vector3(0, 0.12, 0.1) - at).normalized()
 		var x := Vector3.UP.cross(eyes).normalized()
 		n.transform = Transform3D(Basis(x, eyes.cross(x), eyes), at + Vector3(0, 0.035 if name_ != "letter" else 0.045, 0.012))

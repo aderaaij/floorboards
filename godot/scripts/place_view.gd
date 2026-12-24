@@ -21,6 +21,8 @@ var clock_words := " until\nthe patrol"
 var come_words := "Let the patrol come"
 var fresh_words := "" ## Offers an untouched place for a night that cannot be saved any more.
 var vented_words := "Air gets in\nfrom outside"
+var they := false ## It is a group that comes, not one man with a lantern.
+var men := 1 ## How many are drawn on the order.
 var muffled := true ## His steps are heard through something thick.
 
 
@@ -134,6 +136,16 @@ func weight_of(job: int, at: Vector3i, before: GameState) -> float:
 		Place.Job.SCATTER:
 			return 0.8
 	return 0.35
+
+
+## The tile where what a job puts down comes to lie.
+func ends_at(_job: int, at: Vector3i, _before: GameState) -> Vector3i:
+	return at
+
+
+## Where a point of the hideout is now, for a place that moves.
+func in_world(at: Vector3) -> Vector3:
+	return at
 
 
 ## The middle of the player, wherever they are.

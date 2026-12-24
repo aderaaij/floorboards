@@ -38,6 +38,8 @@ static func of(place_: Place, s: GameState) -> Solver:
 			solver = BarrelSolver.new()
 		"haystack":
 			solver = HaystackSolver.new()
+		"horse":
+			solver = HorseSolver.new()
 		_: # Knows nothing about this place, and says so by finding nothing.
 			solver = Solver.new()
 	solver.place = place_

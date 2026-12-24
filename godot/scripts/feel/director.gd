@@ -63,6 +63,7 @@ func set_view(view: PlaceView) -> void:
 ## A job was done. n: which one it is of those that were done at once.
 func did(job: int, at: Vector3i, before: GameState, after: GameState, n := 0) -> void:
 	var weight := _view.weight_of(job, at, before)
+	at = _view.ends_at(job, at, before)
 	if job in Chips.TAKES:
 		_chips.play(at, Chips.CRUMBLE, _view.stuff_at(before, at), n * 0.02)
 	elif job in Chips.PUTS:
@@ -88,6 +89,8 @@ func undone(from: GameState, to: GameState) -> void:
 			at = (from as BarrelState).pos(i)
 		elif from is HaystackState:
 			at = (from as HaystackState).pos(i)
+		elif from is HorseState:
+			at = (from as HorseState).pos(i)
 		var filled := _solid(to, to.grid[i]) and not _solid(from, from.grid[i])
 		_chips.play(at, Chips.GATHER if filled else Chips.LIFT, _view.stuff_at(to if filled else from, at), n * 0.025)
 		n += 1
@@ -98,6 +101,8 @@ static func _solid(s: GameState, t: int) -> bool:
 		return t == BarrelState.Tile.WALL
 	if s is HaystackState:
 		return t == HaystackState.Tile.HAY
+	if s is HorseState:
+		return t != HorseState.Tile.OPEN
 	return t == Sim.Tile.DIRT or t == Sim.Tile.STONE
 
 
@@ -242,7 +247,7 @@ func direct(playhead: float, near: float, fast: bool) -> void:
 	var m := film.moment(playhead)
 	if not m.is_empty():
 		var by: float = m.by * CLOSE
-		_rig.lean_in(me, m.at, by)
+		_rig.lean_in(me, _view.in_world(m.at), by)
 		_rig.to_pitch = lerpf(_rig.to_pitch, 0.05, by * 0.8)
 		_rig.pace = lerpf(_rig.pace, 3.0 if fast else 1.9, by)
 	elif film.leaves < 0 or playhead < film.leaves:
@@ -251,7 +256,7 @@ func direct(playhead: float, near: float, fast: bool) -> void:
 
 ## The end of what gave the player away that is worth a close look.
 func _why_at() -> Vector3:
-	var at := MeshKit.at(_view.result.at)
+	var at := _view.in_world(MeshKit.at(_view.result.at))
 	return at if at.distance_to(_view.me()) < 9.0 else _view.me()
 
 
@@ -276,7 +281,7 @@ func watch(dt: float, playhead: float, near: float, frame: Dictionary, over: boo
 	var him := _view.soldier.global_position + Vector3(0, _view.soldier.scale.y, 0)
 	var look := him.lerp(me, 1.0 if over else smoothstep(0.7, 2.6, _since_check) * 0.8)
 	if by > 0.0:
-		look = look.lerp(((m.at as Vector3) + me) * 0.5, by)
+		look = look.lerp((_view.in_world(m.at) + me) * 0.5, by)
 	lens.centre = _on_screen(look)
 
 

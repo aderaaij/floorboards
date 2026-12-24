@@ -11,7 +11,7 @@ var _elsewhere := 0
 
 func run() -> bool:
 	_dice.seed = 1943
-	for id: String in ["well", "barrel", "haystack"]:
+	for id: String in ["well", "barrel", "haystack", "horse"]:
 		var place := Place.by_id(id)
 		for night in range(1, place.night_count() + 1):
 			var evening := _evening(place, night)
@@ -116,6 +116,9 @@ func _words() -> void:
 	var fine := SearchResult.new()
 	fine.found = false
 	ok(Hints.notices(fine).contains("does not find you"), "says so when there is nothing to help with")
+	ok(Hints.notices(fine, true).contains("they do not find you"), "and when there are more of them")
+	for kind: String in ["noise", "tips", "sawn", "spill", "knock", "spear", "stuck"]:
+		ok(Hints.HELPS.has(kind), "the horse: something to say about %s" % kind)
 	var odd := SearchResult.new()
 	odd.found = true
 	odd.kind = "trunk"
@@ -125,7 +128,7 @@ func _words() -> void:
 
 ## Doing what the first night points at, one thing after the other, ends well in every place and is not shown again.
 func _lessons() -> void:
-	for id: String in ["well", "barrel", "haystack"]:
+	for id: String in ["well", "barrel", "haystack", "horse"]:
 		var place := Place.by_id(id)
 		var s := place.new_game()
 		var taught := {}

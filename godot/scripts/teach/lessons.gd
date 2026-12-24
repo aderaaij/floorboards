@@ -13,6 +13,9 @@ const JOBS: Dictionary[int, String] = {
 	Place.Job.SCATTER: "A big heap of dirt makes him stay longer.",
 	Place.Job.HOSE: "Air goes through when both ends are dry, wine when both are wet.",
 	Place.Job.BOARD: "Stops the fork and the dog's nose. But he hears it when he hits one.",
+	Place.Job.STONE: "As heavy as you are. It slides on a hill, and it is not quiet.",
+	Place.Job.STRAW: "Soft, and nobody hears it. Stops the lantern, but not a spear.",
+	Place.Job.BRACE: "Stays where you nail it. Stops a spear too.",
 	Place.Job.COMB: "Makes loose hay look untouched. A hollow close behind it still shows.",
 }
 ## Said beside the check on the first night that has one.
@@ -24,6 +27,12 @@ const CHECKS: Dictionary[String, String] = {
 	"pour": "New. The tap has to give wine, and the surface goes down.",
 	"dog": "New. Your scent runs through loose hay and hollows.",
 	"cart": "New. This hay does not come back.",
+	"gate": "New. What is in the head falls out. It was 3 of the weight in front.",
+	"spear": "New. A brace stops a spear. Straw only slows it.",
+	"rider": "New. He sits in front. Put something heavy at the tail.",
+	"knock": "New. All hollow is fine, and all full is fine.",
+	"tail": "New. Stones and straw in the tail end would fall out.",
+	"mouth": "New. He sees the whole head, unless something shuts it off.",
 	"second": "New. A second patrol. In between you get a few minutes.",
 }
 
@@ -39,6 +48,8 @@ static func first_night(place: Place, s: GameState, taught: Dictionary) -> Dicti
 			steps = _barrel(place, s as BarrelState)
 		"haystack":
 			steps = _haystack(place, s as HaystackState)
+		"horse":
+			steps = _horse(place, s as HorseState)
 	for step in steps:
 		if not taught.has(step.key):
 			return step
@@ -127,6 +138,31 @@ static func _haystack(place: Place, s: HaystackState) -> Array[Dictionary]:
 				return out
 	out.append({"key": "hay_check", "words": "Point here to see where he would stab now", "button": 1})
 	out.append({"key": "hay_come", "words": "Dig on, or let him come", "button": "come"})
+	return out
+
+
+## On end at the tail, with straw under them, and a stone in a front leg to make up for it.
+static func _horse(place: Place, s: HorseState) -> Array[Dictionary]:
+	const UNDER := Vector3i(1, 7, 0)
+	const SPOT := Vector3i(1, 6, 0)
+	const LEG := Vector3i(9, 8, 0)
+	var out: Array[Dictionary] = [{"key": "horse_check", "words": "Point here to see what the hill does", "button": 0}]
+	if s.tile(UNDER) != HorseState.Tile.STRAW:
+		if place.check(s, Place.Job.STRAW, UNDER).ok:
+			out.append({"key": "horse_straw", "words": "Put straw where you will slide to", "job": Place.Job.STRAW, "tile": UNDER})
+		return out
+	if s.seat[0] != SPOT:
+		if place.check(s, Place.Job.MOVE, SPOT).ok:
+			out.append({"key": "horse_move", "words": "Lie down on it", "job": Place.Job.MOVE, "tile": SPOT})
+		return out
+	if not s.upright():
+		out.append({"key": "horse_up", "words": "Click again to sit up. The straw is small", "job": Place.Job.MOVE, "tile": SPOT})
+		return out
+	if HorseRide.lean(s) < -3 and place.check(s, Place.Job.STONE, LEG).ok:
+		out.append({"key": "horse_stone", "words": "Too heavy at the tail now. A stone up front", "job": Place.Job.STONE, "tile": LEG})
+		return out
+	if absi(HorseRide.lean(s)) <= 3:
+		out.append({"key": "horse_come", "words": "In balance, and out of the light. Let them have it", "button": "come"})
 	return out
 
 

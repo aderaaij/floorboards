@@ -5,6 +5,7 @@ extends "res://tests/hideouts.gd"
 var well: WellPlace = WellPlace.new()
 var barrels = load("res://tests/barrels.gd").new()
 var hays = load("res://tests/haystacks.gd").new()
+var horses = load("res://tests/horses.gd").new()
 
 const YAWN := [[Place.Job.MOVE, 16, 9], [Place.Job.PULL, 15, 9], [Place.Job.PULL, 14, 9], [Place.Job.STUFF, 15, 5], [Place.Job.STUFF, 5, 1],
 	[Place.Job.PULL, 13, 9], [Place.Job.MOVE, 13, 9], [Place.Job.STUFF, 15, 9], [Place.Job.PULL, 12, 9], [Place.Job.MOVE, 12, 9],
@@ -12,12 +13,23 @@ const YAWN := [[Place.Job.MOVE, 16, 9], [Place.Job.PULL, 15, 9], [Place.Job.PULL
 	[Place.Job.PULL, 13, 8], [Place.Job.BOARD, 13, 8]]
 
 
+## As the horse stands before the road, for the dares of nights 2 and 3.
+const LEVEL := [[Place.Job.REMOVE, 9, 8], [Place.Job.STONE, 2, 8], [Place.Job.STRAW, 8, 7], [Place.Job.STRAW, 5, 7], [Place.Job.STRAW, 4, 7],
+	[Place.Job.STRAW, 2, 7], [Place.Job.STRAW, 4, 6], [Place.Job.STRAW, 4, 5], [Place.Job.STRAW, 13, 2], [Place.Job.MOVE, 2, 6]]
+const HUMS := [[Place.Job.REMOVE, 2, 8], [Place.Job.BRACE, 1, 5], [Place.Job.STRAW, 9, 8], [Place.Job.STRAW, 2, 8], [Place.Job.STRAW, 10, 7],
+	[Place.Job.STRAW, 9, 7], [Place.Job.STRAW, 6, 7], [Place.Job.STRAW, 4, 7], [Place.Job.STRAW, 3, 7], [Place.Job.STRAW, 2, 7],
+	[Place.Job.STONE, 10, 6], [Place.Job.STRAW, 9, 6], [Place.Job.STRAW, 8, 6], [Place.Job.STRAW, 4, 6], [Place.Job.STRAW, 9, 5],
+	[Place.Job.STRAW, 13, 2], [Place.Job.MOVE, 6, 6], [Place.Job.STRAW, 5, 6], [Place.Job.MOVE, 2, 6], [Place.Job.MOVE, 2, 6]]
+
+
 func run() -> bool:
+	horses.build_all()
 	_buttons()
 	_not_for_nothing()
 	_unknown()
 	failures.append_array(barrels.failures)
 	failures.append_array(hays.failures)
+	failures.append_array(horses.failures)
 	return true
 
 
@@ -31,6 +43,8 @@ func _cases() -> Array:
 	var tall4: BarrelState = b.outlive(b.tall)
 	var gap4 := b.barrel.next_visit(tall4) as BarrelState
 	var hay4: HaystackState = h.hay.next_night(h.low_right)
+	var o: HorsePlace = horses.horse
+	var in_horse: Dictionary = horses.built
 	return [
 		[well, 1, "quick", start, niche],
 		[well, 1, "dare", start, deep_well],
@@ -58,7 +72,23 @@ func _cases() -> Array:
 		[h.hay, 3, "dare", h.hay.fresh_night(3), h.fit(h.hay.fresh_night(3), YAWN)],
 		[h.hay, 4, "quick", hay4, hay4, h.from_low_right],
 		[h.hay, 4, "dare", h.hay.fresh_night(4), h.bend_right, h.move_on],
+		[o, 1, "quick", o.new_game(), in_horse.n1a],
+		[o, 1, "dare", o.new_game(), in_horse.n1d],
+		[o, 2, "quick", o.next_night(in_horse.n1b), in_horse.n1b2],
+		[o, 2, "dare", o.next_night(in_horse.n1a), _work(o, o.next_night(in_horse.n1a), LEVEL)],
+		[o, 3, "quick", o.next_night(in_horse.n2a), in_horse.n2a3],
+		[o, 3, "dare", o.next_night(in_horse.n2a), _work(o, o.next_night(in_horse.n2a), HUMS)],
+		[o, 4, "quick", o.fresh_night(4), in_horse.n4a, in_horse.n4a5],
+		[o, 4, "dare", o.fresh_night(4), in_horse.n4b, in_horse.n4b5],
 	]
+
+
+func _work(place: Place, s: GameState, jobs: Array) -> GameState:
+	for j: Array in jobs:
+		if s:
+			s = place.apply(s, j[0], Vector3i(j[1], j[2], 0))
+	return s
+
 
 const REMOVE_ := Place.Job.REMOVE
 
@@ -89,7 +119,9 @@ func _not_for_nothing() -> void:
 	var h = hays
 	for c: Array in [[well, start, niche], [well, survive(niche), one_board], [well, survive(one_board), clay_room], [well, survive(clay_room), big_room],
 			[b.barrel, b.full, b.corner], [b.barrel, b.outlive(b.corner), b.wider], [b.barrel, b.outlive(b.air_hose), b.tall],
-			[h.hay, h.whole, h.foot_bend], [h.hay, h.hay.fresh_night(2), h.low], [h.hay, h.outlive(h.low), h.boarded]]:
+			[h.hay, h.whole, h.foot_bend], [h.hay, h.hay.fresh_night(2), h.low], [h.hay, h.outlive(h.low), h.boarded],
+			[horses.horse, horses.horse.new_game(), horses.built.n1b], [horses.horse, horses.horse.fresh_night(2), horses.built.n2a],
+			[horses.horse, horses.horse.fresh_night(3), horses.built.n3a]]:
 		var place: Place = c[0]
 		var j := Par.judge(place, {"evening": c[1], "searched": [c[2]], "results": [place.run_search(c[2])]})
 		ok(j.survived and not j.dare, "%s %d: hidden, and no dare" % [place.id(), c[2].night])

@@ -46,7 +46,7 @@ func _old_file(id: String, now: GameState, start_: GameState, phase: String) -> 
 
 ## Quit in the gap, with work done in it: all three moments come back exactly.
 func _the_gap() -> void:
-	for id: String in ["well", "barrel"]:
+	for id: String in ["well", "barrel", "horse"]:
 		var place := Place.by_id(id)
 		var evening: GameState
 		var now: GameState
@@ -54,13 +54,19 @@ func _the_gap() -> void:
 			evening = Sim.next_night(big_room)
 			now = place.next_visit(evening)
 			now = place.apply(now, Place.Job.DIG, Vector3i(24, 11, 2))
+		elif id == "horse":
+			var h = load("res://tests/horses.gd").new()
+			h.build_all()
+			evening = h.built.n4a
+			now = place.next_visit(evening)
+			now = place.apply(now, Place.Job.MOVE, Vector3i(10, 3, 0))
 		else:
 			var b = load("res://tests/barrels.gd").new()
 			evening = place.next_night(b.tall)
 			now = place.next_visit(evening)
 			now = place.apply(now, Place.Job.WALL, Vector3i(0, 8, 0))
 		var gap := place.next_visit(evening)
-		ok(not now.foul.is_empty() and now.visit == 1, "%s: there is used air to keep" % id)
+		ok((id == "horse" or not now.foul.is_empty()) and now.visit == 1, "%s: there is used air to keep" % id)
 		Progress.save(id, {id: {"now": now, "start": gap, "evening": evening, "phase": "build"}}, {"sound": false})
 		var back := Progress.read()
 		ok(back.place == id and back.settings.sound == false and back.places.has(id), "%s: it is read" % id)
@@ -69,7 +75,7 @@ func _the_gap() -> void:
 		ok(is_equal_approx(place.air_info(was.now).minutes, place.air_info(now).minutes), "%s: with the same air" % id)
 		ok(place.run_search(was.now).title == place.run_search(now).title, "%s: and the same end" % id)
 	ok(FileAccess.get_file_as_string(FILE).contains("version=2"), "still version 2")
-	ok(Progress.read().places.size() == 2, "the other place is kept")
+	ok(Progress.read().places.size() == 3, "the other places are kept")
 
 
 func _older() -> void:
