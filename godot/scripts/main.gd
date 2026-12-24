@@ -25,7 +25,12 @@ var view: PlaceView
 var rig: CameraRig
 var hud: Hud
 var audio: GameAudio
+var feel: Director
 
+var _outcome := "" ## How this search ended, kept while it is shown again.
+var _many := false ## Several tiles of one stroke at once: draw them all together.
+var _air_asked := []
+var _air_told := ""
 var _tick := 0.0
 var _zero_for := 0.0
 var _hover: Variant = null
@@ -66,7 +71,10 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = Hud.new()
 	canvas.add_child(hud)
+	feel = Director.new(rig, audio, hud)
+	add_child(feel)
 	_connect()
+	_connect_film()
 	_fit_pixels()
 
 	var saved := Progress.read()
@@ -95,6 +103,8 @@ func _enter(id: String) -> void:
 	view = view_for(id)
 	add_child(view)
 	view.open(place, rig, audio)
+	feel.set_view(view)
+	feel.leave()
 	var jobs := place.jobs()
 	job = jobs[0].job
 	_at_once = -1
@@ -206,6 +216,7 @@ func choose(j: int) -> void:
 		else:
 			hud.say(c.reason)
 			audio.play("no")
+			feel.refused(_button_of(j))
 	else:
 		job = j
 		audio.play("click", -8.0)
@@ -219,18 +230,28 @@ func _point_check(c: Dictionary) -> void:
 	view.show_check(c if phase == "build" else {})
 
 
+func _button_of(j: int) -> Control:
+	for b in hud.tools:
+		if b.job == j:
+			return b
+	return null
+
+
 func _remember() -> void:
 	history.append({"state": state, "spent": spent})
 
 
-func _perform(j: int, at: Vector3i) -> void:
+func _perform(j: int, at: Vector3i, n: int = 0) -> void:
 	var was := state
 	state = place.apply(state, j, at)
-	view.worked(j, at, was, state)
+	if n < 3: # a long stroke is not a hundred spades
+		view.worked(j, at, was, state)
+	feel.did(j, at, was, state, n)
 	if state.minutes_left <= 0.0 and not pressure:
 		hud.say("No minutes left. You can still move, undo, or let him come.")
-	_show()
-	refresh()
+	if not _many:
+		_show()
+		refresh()
 	_save_soon()
 
 
@@ -238,9 +259,12 @@ func undo() -> void:
 	if phase != "build" or history.is_empty():
 		return
 	var h: Dictionary = history.pop_back()
+	var was := state
 	state = place.spend_minutes(h.state, spent - float(h.spent))
 	audio.play("undo")
+	feel.undone(was, state)
 	_show()
+	view.seat_player(state, false) # they go back the way they came
 	refresh()
 	_save_soon()
 
@@ -249,6 +273,7 @@ func restart() -> void:
 	if phase != "build" or _untouched():
 		return
 	_remember()
+	feel.undone(state, night_start)
 	state = night_start
 	_tick = 0.0
 	audio.play("undo")
@@ -272,8 +297,10 @@ func _begin_night(s: GameState) -> void:
 	_zero_for = 0.0
 	_approach = 0.0
 	result = null
+	_outcome = ""
 	_hover = null
 	layer = s.player.z
+	feel.leave()
 	view.end_search()
 	view.begin_night(s)
 	audio.hush(0.0)
@@ -388,6 +415,7 @@ func let_him_come() -> void:
 	if phase != "build":
 		return
 	result = place.run_search(state)
+	_outcome = ""
 	view.show_check({})
 	phase = "arriving"
 	_arrive_from = _approach
@@ -397,11 +425,13 @@ func let_him_come() -> void:
 	_save()
 	audio.hush(1.0)
 	rig.standard(layer)
+	feel.arrive(state.visit > 0)
 	hud.caption.text = ""
 	refresh()
 
 
 func watch() -> void:
+	var again := _outcome != ""
 	phase = "search"
 	playhead = 0.0
 	_said = -1
@@ -414,6 +444,7 @@ func watch() -> void:
 	_checked = -1
 	view.end_search()
 	view.start_search(result)
+	feel.begin(place, state, result, again)
 	rig.guided = true
 	audio.hush(1.0)
 	_show()
@@ -426,8 +457,80 @@ func set_fast(on: bool) -> void:
 	hud.fast.text = "Normal speed" if on else "Fast-forward"
 
 
+# --- The film: pausing, skipping, going back ---------------------------------------------------------------------
+
+func _connect_film() -> void:
+	hud.checks.chosen.connect(_seek_check)
+	feel.cinema.wanted.connect(_film_key)
+
+
+## Lets go of whatever makes the player wait. False when nothing does.
+func _hurry() -> bool:
+	if phase == "arriving":
+		_arrive_for = 99.0
+		return true
+	if phase == "search" and feel.cinema.held:
+		feel.cinema.held = false
+		return true
+	return phase == "search" and feel.hurry(playhead)
+
+
+## A check in the list, for someone who has seen how it ends.
+func _seek_check(n: int) -> void:
+	if result == null or _outcome == "" or not phase in ["search", "found", "survived"] or feel.film == null:
+		return
+	if n < feel.film.starts.size() and feel.film.starts[n] >= 0:
+		_seek(feel.film.starts[n])
+
+
+func _seek(frame: int) -> void:
+	if phase != "search":
+		watch()
+	view.end_search()
+	view.start_search(result)
+	rig.guided = true
+	playhead = frame
+	_said = frame
+	_checked = feel.film.check_at(frame)
+	hud.caption.text = feel.film.caption_at(frame)
+	feel.moved(playhead)
+	for i in 4: # he is there at once, not on his way
+		view.play(0.25, playhead, "seek", true)
+	view.guide(playhead, false)
+	rig.snap()
+
+
+func _film_key(what: String) -> void:
+	if phase != "search" or _outcome == "":
+		return
+	var film := feel.film
+	var now := film.check_at(int(playhead))
+	match what:
+		"hold":
+			feel.cinema.held = not feel.cinema.held
+		"back":
+			var to := 0
+			for s in film.starts:
+				if s >= 0 and s < playhead - 8.0:
+					to = s
+			_seek(to)
+		"on":
+			for n in range(now + 1, film.starts.size()):
+				if film.starts[n] > playhead:
+					_seek(film.starts[n])
+					return
+			if film.leaves > playhead:
+				_seek(film.leaves)
+			else:
+				_film_key("end")
+		"end":
+			feel.cinema.held = false
+			playhead = result.frames.size() - 1.0
+
+
 func _finish() -> void:
 	phase = "found" if result.found else "survived"
+	_outcome = phase
 	_over_for = 0.0
 	hud.result_title.text = result.title if result.found else "He did not find you"
 	hud.result_hint.text = result.hint if result.found else result.closest
@@ -437,9 +540,8 @@ func _finish() -> void:
 		var next := _following()
 		hud.onward.text = "Wait for morning" if next == null else "They are coming back" if next.visit > 0 else "On to the next night"
 	audio.play("found" if result.found else "safe")
-	if result.found:
-		view.show_giveaway()
-	else:
+	feel.finished(result.found)
+	if not result.found:
 		audio.hush(0.0)
 	refresh()
 	if rig.guided:
@@ -479,7 +581,7 @@ func _play(dt: float) -> void:
 	var frames := result.frames
 	var speed := FAST if fast else 1.0
 	if phase == "search":
-		playhead = minf(frames.size() - 1.0, playhead + dt * FPS * speed * view.tempo(playhead))
+		playhead = minf(frames.size() - 1.0, playhead + dt * FPS * speed * view.tempo(playhead) * feel.pace(dt, playhead, fast))
 	var i := int(playhead)
 	var a := frames[i]
 	for n in range(_said + 1, i + 1):
@@ -487,18 +589,22 @@ func _play(dt: float) -> void:
 			hud.caption.text = frames[n].caption
 			if result.found and n > frames.size() - 25 and result.kind in ["smoke", "air"]:
 				audio.play("cough")
+	if i > _said:
+		feel.passed(_said, i, frames, result)
 	_said = maxi(_said, i)
 	hud.set_air_left(a.air)
 
-	var near := view.play(dt, playhead, phase, fast)
-	var check: int = a.get("check", -1)
+	var near := view.play(0.0 if feel.cinema.held else dt, playhead, phase, fast)
+	feel.watch(dt, playhead, near, a, phase != "search")
+	var check := feel.film.check_at(i)
 	if check > _checked:
 		_checked = check
-	hud.checks.follow(check if phase == "search" else -1, _checked, view.failed_check(place.night_info(state.night, state.visit).get("checks", [])) if phase == "found" else -1, phase)
-	if phase == "search":
+	hud.checks.follow(check if phase == "search" else -1, _checked, feel.film.failed() if phase == "found" else -1, phase)
+	if phase == "search" and not feel.cinema.held:
 		_heart_in -= dt
 		if _heart_in <= 0.0:
 			audio.play("heart", lerpf(-16.0, 0.0, near))
+			feel.beat(near)
 			_heart_in = 1.15 - near * 0.55
 		_step_in -= dt * speed
 		if _step_in <= 0.0 and a.pose in ["walk", "yard", "climb"]:
@@ -507,6 +613,7 @@ func _play(dt: float) -> void:
 			_step_in = 0.65 if climb else 0.43
 		if rig.guided:
 			view.guide(playhead, fast)
+			feel.direct(playhead, near, fast)
 		if playhead >= frames.size() - 1:
 			_finish()
 
@@ -574,6 +681,7 @@ func refresh() -> void:
 func _point(dt: float) -> void:
 	if phase != "build":
 		view.hover(job, null, false)
+		feel.hovering(job, null)
 		hud.show_tip("", true, Rect2())
 		return
 	if _done != null and _hover != _done:
@@ -585,13 +693,14 @@ func _point(dt: float) -> void:
 		if _done != null and not c.ok:
 			p = null
 	view.hover(job, p if _at_once < 0 else null, p != null and bool(c.ok))
+	feel.hovering(job, p if _at_once < 0 and p != null and c.ok else null)
 	if p == null or _at_once >= 0:
 		_tip_time = 0.0
 		hud.show_tip("", true, Rect2())
 	else:
 		_tip_time += dt
 		var name_ := view.job_name(job, p, hud.job_name(job))
-		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") + _air_change(p) if c.ok else str(c.reason), c.ok, view.tile_rect(p))
 	# the clock, and where the hovered job would put him
 	if _at_once >= 0:
 		c = place.check(state, _at_once, Vector3i.ZERO)
@@ -601,17 +710,35 @@ func _point(dt: float) -> void:
 	view.set_clock(_approach, ghost, true)
 
 
+## What the job at this tile would do to the minutes of air, when it does anything.
+func _air_change(p: Vector3i) -> String:
+	var ask := [state, job, p]
+	if ask != _air_asked:
+		_air_asked = ask
+		_air_told = ""
+		var next := place.apply(state, job, p)
+		if next:
+			var now := place.air_info(state)
+			var then := place.air_info(next)
+			if now.vented != then.vented:
+				_air_told = "\nLets air in" if then.vented else "\nShuts the air out"
+			elif not now.vented and absi(int(then.minutes + 0.001) - int(now.minutes + 0.001)) >= 1:
+				_air_told = "\nAir for %d minutes, now %d" % [int(then.minutes + 0.001), int(now.minutes + 0.001)]
+	return _air_told
+
+
 # --- Input -------------------------------------------------------------------------------------------------------
 
-func _try_tile(p: Vector3i, first: bool) -> void:
+func _try_tile(p: Vector3i, first: bool, n: int = 0) -> void:
 	if not place.check(state, job, p).ok:
 		if first:
 			audio.play("no")
+			feel.refused()
 		return
 	if not _struck: # one stroke is one undo
 		_remember()
 		_struck = true
-	_perform(job, p)
+	_perform(job, p, n)
 	_done = p
 
 
@@ -628,13 +755,21 @@ func _follow_mouse(mouse: Vector2) -> void:
 		# fill in the tiles a fast drag skipped, one side step at a time so that a tunnel stays connected
 		var to: Vector3i = p
 		var at := _last_tile
+		var n := 0
+		var was := state
+		_many = true
 		while at != to:
 			if absi(to.x - at.x) >= absi(to.y - at.y):
 				at.x += signi(to.x - at.x)
 			else:
 				at.y += signi(to.y - at.y)
-			_try_tile(at, false)
+			_try_tile(at, false, n)
+			n += 1
+		_many = false
 		_last_tile = to
+		if state != was:
+			_show()
+			refresh()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -672,7 +807,9 @@ func _mouse_button(b: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			if not b.pressed:
 				_end_stroke()
-			elif phase == "build":
+			elif phase != "build":
+				_hurry()
+			else:
 				hud.release_focus_now()
 				var p: Variant = view.tile_under(b.position, layer)
 				if p == null:
@@ -719,9 +856,24 @@ func _input(e: InputEvent) -> void:
 		else:
 			set_paused(not hud.pause.visible)
 		get_viewport().set_input_as_handled()
+	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
+		get_viewport().set_input_as_handled()
 	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
 		undo()
 		get_viewport().set_input_as_handled()
+
+
+## Keys that belong to the film. Space goes on to the button that has the focus when there is nothing to hurry.
+func _film_input(k: InputEventKey) -> bool:
+	if k.echo or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
+		return false
+	if k.keycode == KEY_SPACE:
+		return _hurry()
+	var film_keys: Dictionary[int, String] = {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_P: "hold", KEY_END: "end"}
+	if _outcome != "" and phase == "search" and film_keys.has(k.keycode):
+		_film_key(film_keys[k.keycode])
+		return true
+	return false
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -820,12 +972,13 @@ func _save() -> void:
 		return
 	var now := state
 	var start := night_start
-	if phase == "found": # caught is caught, also after quitting
+	var how := _outcome if phase == "search" and _outcome else phase # what happened stays so while it is shown again
+	if how == "found": # caught is caught, also after quitting
 		now = night_start
-	elif phase == "survived" and _following():
+	elif how == "survived" and _following():
 		now = _following()
 		start = now
-	var done := phase == "end" or (phase == "survived" and _following() == null)
+	var done := how == "end" or (how == "survived" and _following() == null)
 	kept[place.id()] = {"now": now, "start": start, "evening": evening if start.visit > 0 else start, "phase": "end" if done else "build"}
 	Progress.save(place.id(), kept, {"sound": audio.on, "pressure": pressure, "fullscreen": _fullscreen})
 
@@ -843,9 +996,10 @@ func _process(dt: float) -> void:
 			_run_clock(dt)
 			var left := maxf(0.0, state.minutes_left - (_tick / PRESSURE_SECONDS if pressure else 0.0))
 			_approach += (1.0 - left / state.minutes_total - _approach) * (1.0 - exp(-dt / 0.16))
+			feel.building(dt, left / state.minutes_total, pressure)
 		"arriving":
 			_arrive_for += dt
-			var k := minf(1.0, _arrive_for / (0.5 + 1.1 * (1.0 - _arrive_from)))
+			var k := minf(1.0, _arrive_for / (0.5 + Film.ARRIVING + 1.1 * (1.0 - _arrive_from)))
 			_approach = lerpf(_arrive_from, 1.0, k * k * (3.0 - 2.0 * k))
 			if k >= 1.0:
 				watch()
@@ -853,7 +1007,10 @@ func _process(dt: float) -> void:
 			_over_for += dt
 	if phase in ["search", "found", "survived"]:
 		_play(dt)
-		view.set_clock(1.0, -1.0, false)
+		if phase == "survived": # he goes back the way he came
+			view.set_clock(1.0 - smoothstep(0.0, 7.0, _over_for), -1.0, true)
+		else:
+			view.set_clock(1.0, -1.0, false)
 	else:
 		view.set_clock(_approach, -1.0, true)
 		view.idle(dt)

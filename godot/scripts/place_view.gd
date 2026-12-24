@@ -102,6 +102,44 @@ func worked(_job: int, _at: Vector3i, _before: GameState, _after: GameState) -> 
 	pass
 
 
+## What lies on a tile, as a colour, for the crumbs of a job.
+func stuff_at(s: GameState, p: Vector3i) -> Color:
+	var t := s.tile(p)
+	if s is BarrelState:
+		return BarrelWorks.HOSE if (s as BarrelState).hoses[s.idx(p)] and t == BarrelState.Tile.OPEN else Works.WOOD
+	if s is HaystackState:
+		return Works.WOOD if t == HaystackState.Tile.BOARD else HayStack.HAY
+	match t:
+		Sim.Tile.STONE:
+			return Color("93a5b0")
+		Sim.Tile.BOARDS:
+			return Works.WOOD
+		Sim.Tile.CLAY:
+			return Works.CLAY_LIGHT
+		Sim.Tile.PIPE:
+			return Works.PIPE
+	return Color("77707b")
+
+
+## How much a job weighs in the hand: 1 is breaking stone.
+func weight_of(job: int, at: Vector3i, before: GameState) -> float:
+	match job:
+		Place.Job.DIG:
+			return 1.0 if before.tile(at) == Sim.Tile.STONE else 0.55
+		Place.Job.WALL, Place.Job.BOARD, Place.Job.BOARDS:
+			return 0.5
+		Place.Job.MOVE, Place.Job.COMB, Place.Job.HOSE:
+			return 0.15
+		Place.Job.SCATTER:
+			return 0.8
+	return 0.35
+
+
+## The middle of the player, wherever they are.
+func me() -> Vector3:
+	return MeshKit.at(state.player)
+
+
 ## Points out what one check reaches, or nothing for an empty one.
 func show_check(_check: Dictionary) -> void:
 	pass
