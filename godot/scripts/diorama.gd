@@ -32,6 +32,13 @@ var _room: ImageTexture3D
 var _shown := -1
 var _with_mix: Array[ShaderMaterial] = []
 var _smoke_here := false
+var _back: DirectionalLight3D ## The moon in the picture, behind the hills: it only draws the edges of what stands in the open.
+var _sky_mat: ShaderMaterial
+var _shaft_light: SpotLight3D
+var _shaft: MeshInstance3D
+var _weather := Weather.new()
+var _drift := 0.0 ## Runs with the clouds, for the slow change in the light.
+var _building := false
 
 
 func _ready() -> void:
@@ -74,9 +81,15 @@ func _ready() -> void:
 	_use_volumes(_earth.material_override)
 	_use_volumes(_old_earth.material_override)
 	_use_volumes(_works_mat)
+	for m: MeshInstance3D in [_earth, _old_earth]:
+		(m.material_override as ShaderMaterial).set_shader_parameter("room", _room)
+	(_earth.material_override as ShaderMaterial).set_shader_parameter("has_room", 1.0)
 	_use_volumes(_air_mat)
 	dust = Dust.new()
 	add_child(dust)
+	_moonshaft()
+	Graphics.bus.changed.connect(_quality)
+	_quality()
 
 
 # --- Light -------------------------------------------------------------------------------------------------------
@@ -85,7 +98,7 @@ func _ready() -> void:
 static func night_air() -> Environment:
 	var e := Environment.new()
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("8c9fb8")
+	e.ambient_light_color = Color("8790b4")
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.15
@@ -105,16 +118,20 @@ static func night_air() -> Environment:
 func _light() -> void:
 	_env = night_air()
 	var sky := Sky.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
-	sky.sky_material = mat
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = preload("res://shaders/sky.gdshader")
+	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL # the clouds move, but nothing is lit by them
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.fog_enabled = true
-	_env.fog_light_color = Color("2c3e50")
-	_env.fog_density = 0.0022
+	# haze that begins behind the yard, so the hills lie one behind the other and the block stays clear
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_density = 0.9
+	_env.fog_depth_curve = 0.75
+	_env.fog_depth_begin = 58.0
+	_env.fog_depth_end = 250.0
 	_env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -129,16 +146,76 @@ func _light() -> void:
 	_moon.shadow_normal_bias = 2.6
 	add_child(_moon)
 	_moon.look_at_from_position(Vector3(-9, 15, 13), Vector3.ZERO)
+	_back = DirectionalLight3D.new()
+	_back.light_cull_mask = Scenery.BACK_LAYER
+	_back.shadow_enabled = false
+	add_child(_back)
+	_back.look_at_from_position(Vector3(-3.0, 9.0, -20.0), Vector3.ZERO)
 	_set_dim(0.0)
+
+
+## Tonight's sky, haze and moonlight.
+func set_weather(w: Weather) -> void:
+	_weather = w
+	_sky_mat.set_shader_parameter("clouds", w.clouds)
+	_sky_mat.set_shader_parameter("drift", w.wind)
+	_sky_mat.set_shader_parameter("stars", w.stars)
+	_sky_mat.set_shader_parameter("low", w.sky_low)
+	_sky_mat.set_shader_parameter("top", w.sky_top)
+	_env.fog_light_color = w.haze
+	_env.ambient_light_color = w.shade
+	_moon.light_color = w.tint
+	_back.light_color = w.tint
+	_air_mat.set_shader_parameter("drift", w.wind)
+	scenery.set_weather(w)
+	_set_dim(_dim)
+
+
+func _quality() -> void:
+	_air_mat.set_shader_parameter("steps", [24, 40, 56][Graphics.level])
+	_back.visible = Graphics.level > 0
+
+
+## The bit of moonlight that falls down the well: a narrow light, and a pale beam to see it by.
+func _moonshaft() -> void:
+	_shaft_light = SpotLight3D.new()
+	_shaft_light.light_color = Color("9cc4dc")
+	_shaft_light.spot_angle = 7.0
+	_shaft_light.spot_range = 13.0
+	_shaft_light.spot_attenuation = 0.8
+	_shaft_light.position = Vector3(20.5, 5.0, -2.5)
+	_shaft_light.rotation.x = -PI / 2
+	add_child(_shaft_light)
+	var kit := MeshKit.new()
+	kit.verts.append_array([Vector3(-0.36, 0.3, 0), Vector3(0.36, 0.3, 0), Vector3(0.36, -4.9, 0), Vector3(-0.36, 0.3, 0), Vector3(0.36, -4.9, 0), Vector3(-0.36, -4.9, 0)])
+	kit.uvs.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)])
+	for i in 6:
+		kit.normals.append(Vector3.BACK)
+		kit.colors.append(Color.WHITE)
+	_shaft = MeshInstance3D.new()
+	_shaft.mesh = kit.mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/moonshaft.gdshader")
+	_shaft.material_override = mat
+	_shaft.position = Vector3(20.5, 0, -2.45)
+	_shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shaft)
 
 
 ## 0: working light, 1: as dark as the search.
 func _set_dim(d: float) -> void:
-	_moon.light_energy = lerpf(1.3, 0.42, d)
-	_env.ambient_light_energy = lerpf(0.42, 0.22, d)
+	# a cloud before the moon: slow enough that nobody sees it happen
+	var cloud := smoothstep(0.35, 1.0, 0.5 + 0.32 * sin(_drift * 0.21) + 0.26 * sin(_drift * 0.087 + 1.3)) * _weather.clouds
+	var open := (1.0 - 0.34 * cloud) * _weather.moon
+	_moon.light_energy = lerpf(1.32, 0.46, d) * open
+	_back.light_energy = lerpf(0.85, 0.62, d) * open
+	_env.ambient_light_energy = lerpf(0.46, 0.25, d)
+	if _shaft_light:
+		_shaft_light.light_energy = lerpf(5.0, 1.6, d) * open
+		(_shaft.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(1.0, 0.45, d) * open)
 	for m: MeshInstance3D in [_earth, _old_earth]:
 		if m:
-			(m.material_override as ShaderMaterial).set_shader_parameter("room_light", Vector3(0.42, 0.55, 0.74) * lerpf(1.0, 0.4, d))
+			(m.material_override as ShaderMaterial).set_shader_parameter("room_light", Vector3(0.50, 0.56, 0.68) * lerpf(1.0, 0.42, d))
 
 
 func dim(on: bool) -> void:
@@ -291,6 +368,7 @@ func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> vo
 		var cut := _cut()
 		_earth.mesh = EarthMesh.build(s, cut)
 		_works.mesh = Works.build(s, cut)
+		scenery.buried.show_state(s, cut)
 		var room := PackedByteArray()
 		room.resize(Sim.W * Sim.H * 5)
 		for i in s.grid.size():
@@ -323,6 +401,8 @@ func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> vo
 	hider.set_xray(not open_view and s.player.z > layer)
 	hider.set_shadow(open_view or s.player.z >= layer)
 	marks.show_layers(s, layer, building)
+	(_earth.material_override as ShaderMaterial).set_shader_parameter("grid", 1.0 if building else 0.0)
+	_shaft.visible = front <= s.well.y
 
 
 func _process(dt: float) -> void:
@@ -331,6 +411,8 @@ func _process(dt: float) -> void:
 	if cam:
 		var reach := cam.distance + 24.0
 		_moon.directional_shadow_max_distance = reach
+		_env.fog_depth_begin = cam.distance + 9.0
+		_env.fog_depth_end = cam.distance + 215.0
 		_moon.directional_shadow_split_1 = clampf((cam.distance - 11.0) / reach, 0.05, 0.9)
 	if _fade < 1.0:
 		_fade = minf(1.0, _fade + dt * 4.5)
@@ -340,7 +422,8 @@ func _process(dt: float) -> void:
 		_old_earth.visible = _fade < 1.0
 	if absf(_dim - _dim_to) > 0.001:
 		_dim = lerpf(_dim, _dim_to, 1.0 - exp(-dt * 1.8))
-		_set_dim(_dim)
+	_drift += dt * (0.6 + _weather.wind)
+	_set_dim(_dim)
 
 
 # --- The search --------------------------------------------------------------------------------------------------

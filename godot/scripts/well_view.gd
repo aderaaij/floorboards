@@ -39,13 +39,17 @@ func _ready() -> void:
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
-	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.2, Rect2(0, -15, 40, 17), 19.0)
+	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0)
 	audio.night("yard")
+	scenery.life.startled.connect(func(who: String) -> void: audio.cue(who))
+	scenery.buried.found.connect(func(key: String) -> void: audio.cue("coin" if key in ["coin", "spoon", "key", "horseshoe"] else "cloth"))
 
 
 func begin_night(s: GameState) -> void:
 	super(s)
 	scenery.set_night(s.minutes_total)
+	scenery.set_people(2 if s.night >= 5 and s.visit == 0 else 1)
+	world.set_weather(Weather.of_night(s.night))
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
@@ -176,6 +180,7 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 		elif job == Place.Job.BOARDS or was == Sim.Tile.BOARDS:
 			colour = Works.WOOD
 		world.dust.burst(at, colour)
+		scenery.life.noise()
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
 
 
@@ -251,6 +256,7 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	var gone: bool = result.found and a.pose == "found"
 	if phase == "survived":
 		near = 0.0
+	scenery.calm = phase == "survived"
 	var breath := 1.0 - float(a.air) if a.air >= 0.0 else 0.0
 	_look = clampf((at.x - me.x) * 0.22, -1.1, 1.1) if absf(at.x - me.x) > 0.4 else 0.3
 	hider.act(dt, near, breath * breath, _look, mood_of(result.kind) if gone else "", me_lit, 0.3)

@@ -1,10 +1,12 @@
 shader_type spatial;
 render_mode specular_disabled;
 // The mown field round the stack: trodden earth and stubble near by, pale rows further off.
+#include "night.gdshaderinc"
 uniform sampler2D soil : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 near_c : source_color = vec3(0.225, 0.255, 0.235);
-uniform vec3 far_c : source_color = vec3(0.145, 0.195, 0.235);
+uniform vec3 near_c : source_color = vec3(0.250, 0.262, 0.225);
+uniform vec3 far_c : source_color = vec3(0.170, 0.225, 0.265);
 varying vec3 world;
+varying float open_sky;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float d = clamp((-world.z - 4.0) / 150.0, 0.0, 1.0);
@@ -15,9 +17,10 @@ void fragment() {
 	c *= 0.86 + COLOR.g * 0.28;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
+	open_sky = moon_through(world, TIME);
 	EMISSION = c * vec3(0.05, 0.075, 0.12);
 }
 void light() {
 	float d = clamp((dot(NORMAL, LIGHT) + 0.12) / 1.12, 0.0, 1.0);
-	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? open_sky : 1.0);
 }

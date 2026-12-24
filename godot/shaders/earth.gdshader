@@ -6,14 +6,22 @@ render_mode cull_back, specular_disabled;
 uniform sampler2D soil_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 dirt_top : source_color = vec3(0.40, 0.355, 0.385);
-uniform vec3 dirt_low : source_color = vec3(0.225, 0.215, 0.28);
-uniform vec3 cave_dirt : source_color = vec3(0.33, 0.27, 0.27);
+// the ground from the top down: black earth, a bleached band, rust, grey-brown loam, a seam of clay, and slate-coloured marl
+uniform vec3 humus : source_color = vec3(0.245, 0.200, 0.205);
+uniform vec3 ash : source_color = vec3(0.440, 0.400, 0.395);
+uniform vec3 rust : source_color = vec3(0.430, 0.325, 0.275);
+uniform vec3 loam : source_color = vec3(0.355, 0.310, 0.305);
+uniform vec3 seam : source_color = vec3(0.425, 0.330, 0.340);
+uniform vec3 marl : source_color = vec3(0.250, 0.250, 0.310);
+uniform vec3 cave_dirt : source_color = vec3(0.400, 0.300, 0.250);
 uniform vec3 stone : source_color = vec3(0.455, 0.505, 0.54);
 uniform vec3 stone_dark : source_color = vec3(0.255, 0.30, 0.345);
-uniform vec3 grass : source_color = vec3(0.225, 0.34, 0.33);
+uniform vec3 grass : source_color = vec3(0.215, 0.335, 0.285);
 uniform float fade = 1.0;
 uniform float front = 0.0;
+uniform sampler3D room : filter_linear, repeat_disable; // what is open, for the edges of the holes in the cut
+uniform float has_room = 0.0;
+uniform float grid = 0.0; // 1 while building: small crosses where four tiles meet
 uniform vec3 room_light = vec3(0.42, 0.55, 0.74);
 
 varying vec3 world;
@@ -23,6 +31,15 @@ varying float lit_here;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+// The layers of the ground at a depth. They fade into each other over a few fingers' width.
+vec3 layers(float at) {
+	vec3 c = mix(humus, ash, smoothstep(1.05, 1.25, at));
+	c = mix(c, rust, smoothstep(1.75, 2.35, at));
+	c = mix(c, loam, smoothstep(3.6, 6.2, at));
+	c = mix(c, seam, smoothstep(7.55, 7.75, at) * (1.0 - smoothstep(8.5, 9.0, at)));
+	return mix(c, marl, smoothstep(9.0, 13.5, at));
 }
 
 vec4 triplanar(sampler2D t, vec3 p, vec3 w) {
@@ -40,7 +57,6 @@ void fragment() {
 	float shade = COLOR.g;
 	float soil = dot(triplanar(soil_color, world * 0.21, w).rgb, vec3(0.4, 0.4, 0.2));
 	vec3 bump = triplanar(soil_normal, world * 0.21, w).rgb * 2.0 - 1.0;
-	float deep = clamp(-world.y / 15.0, 0.0, 1.0);
 	vec3 c;
 	if (kind == 2) {
 		float r = dot(triplanar(rock_color, world * 0.3, w).rgb, vec3(0.333));
@@ -53,15 +69,31 @@ void fragment() {
 		float x = world.x + world.z * 0.7;
 		float band = -world.y + sin(x * 0.17) * 0.5 + sin(x * 0.6 + 1.7) * 0.12;
 		float s = sin(band * 2.9) * 0.5 + sin(band * 1.37 + 2.0) * 0.5;
+		float fine = sin(band * 11.0 + sin(x * 0.9) * 0.8);
 		if (kind == 0) {
-			c = mix(dirt_top, dirt_low, deep) * (0.93 + 0.15 * smoothstep(-0.1, 0.25, s) - 0.13 * smoothstep(0.35, 0.6, s));
+			c = layers(band) * (0.95 + 0.12 * smoothstep(-0.1, 0.25, s) - 0.12 * smoothstep(0.35, 0.6, s) + 0.035 * fine);
 			c *= 0.5 + soil * 1.65;
 			// turf hangs over the edge
 			float edge = 0.15 + 0.05 * sin(x * 7.3) * sin(x * 3.1 + 2.0) + 0.07 * texture(soil_color, vec2(x * 0.35, 0.3)).g + 0.045 * abs(sin(x * 19.0 + sin(x * 5.0) * 2.0));
 			c = mix(c, grass * 0.95, step(-edge, world.y));
 			c = mix(c, c * 0.62, smoothstep(edge + 0.35, edge, -world.y) * step(edge, -world.y));
+			if (world_normal.z > 0.8 && world.z > front - 0.1) {
+				vec2 cell = fract(world.xy);
+				vec2 off = min(cell, 1.0 - cell);
+				float px = fwidth(world.x);
+				float cross_ = max(step(off.x, max(0.018, px * 0.7)) * step(off.y, 0.10), step(off.y, max(0.018, px * 0.7)) * step(off.x, 0.10));
+				c *= 1.0 + 0.42 * grid * cross_ * step(world.y, -0.5);
+			}
+			if (has_room > 0.5 && world_normal.z > 0.8) {
+				// fresh earth shows pale round a hole, with the dark of the hole beyond it
+				float open = texture(room, tile_uv(vec3(world.xy, world.z - 0.5))).r * smoothstep(-0.75, -1.0, world.y);
+				c *= 1.0 - 0.34 * smoothstep(0.04, 0.34, open);
+				c = mix(c, (layers(band) + 0.10) * 1.25, smoothstep(0.375, 0.41, open) * 0.85);
+			}
 		} else {
-			c = mix(cave_dirt, dirt_low, deep * 0.5) * (0.72 + shade * 0.4) * (0.55 + soil * 1.35);
+			// the marks of the spade, one stroke beside the other
+			float stroke = abs(fract((world.x + world.y * 0.35 + world.z) * 3.1 + shade * 0.35) - 0.5) * 2.0;
+			c = mix(cave_dirt, layers(band), 0.35) * (0.70 + shade * 0.42) * (0.55 + soil * 1.35) * (0.86 + 0.22 * smoothstep(0.1, 0.9, stroke));
 		}
 	}
 	ALBEDO = c;
