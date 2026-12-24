@@ -789,7 +789,8 @@ func _move_people(a: Dictionary, b: Dictionary, part: float, way: float, dt: flo
 		if found and result.kind == "tips":
 			to.x += (2.2 if i != DOUBTER else -1.5) # Out of the way.
 		_was[i] = before.move_toward(to, pace * dt * speed) if before.distance_to(to) < 40.0 else to
-		_was[i].y = move_toward(_was[i].y, to.y, 14.0 * dt * speed) # Nobody hangs in the air for long.
+		var there := Vector2(to.x - _was[i].x, to.z - _was[i].z).length() < 1.2
+		_was[i].y = move_toward(before.y, to.y, 14.0 * dt * speed) if there or to.y < before.y or i == 4 else before.y # Walk first, then climb.
 		var at := _on_road(_was[i], way)
 		var step := (_was[i] - before) * Vector3(1, 0, 1)
 		var pulled: bool = b.way > a.way and part < 1.0 and not found
@@ -816,6 +817,8 @@ func _move_people(a: Dictionary, b: Dictionary, part: float, way: float, dt: flo
 		var pointing: bool = found or (i == DOUBTER and not walking) or (i == 5 and _doing in ["light", "knock"])
 		var pose := "found" if pointing and not walking and asleep <= 0.5 else "walk"
 		var over: bool = i == 5 and _doing == "light" and not found and absf(_was[i].x - to.x) < 2.0
+		if i == 4 and float(a.rider) > 0.95: # He goes where the horse goes.
+			at = horse.to_global(Vector3(to.x, to.y + G, to.z))
 		f.act(dt, at, pose, gaze, over, speed)
 		# Those who pull lean into it, and those who sleep lie down.
 		var down := clampf((asleep - 0.52 - i * 0.06) * 9.0, 0.0, 1.0) if asleep > 0.0 else 0.0
