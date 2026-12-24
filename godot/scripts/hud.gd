@@ -108,6 +108,7 @@ var _card_box: Control
 var _card_in := 1.0
 var _chrome: Array[Control] = [] ## What belongs to playing, and steps back for a card.
 var _chrome_in := 1.0
+var alone := false ## A picture that needs no words: only the way on is left.
 var _minutes_shown := -1.0
 var _minutes_to := 0.0
 var _note_left := 0.0
@@ -718,7 +719,7 @@ func _step_back(dt: float) -> void:
 	note.visible = to > 0.0
 	_chrome_in = to if to == 0.0 else move_toward(_chrome_in, to, dt * 5.0)
 	for c in _chrome:
-		c.modulate.a = _chrome_in
+		c.modulate.a = _chrome_in if not alone or c.is_ancestor_of(fast) else 0.0
 
 
 ## The number counts down to where it is, so that a price is seen being paid.

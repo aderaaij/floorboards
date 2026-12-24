@@ -6,6 +6,7 @@ extends RefCounted
 const MOST := 0.26 ## The slow moments may make a search this much longer, and never more.
 const ARRIVING := 0.7 ## What the lantern's arrival already took of that, in seconds.
 const NEAR_LIGHT := "His light stopped one step away from you."
+const HOSE_IN_DARK := "The end of your hose stood just outside his light."
 const LEAD := 16.0 ## Frames in which the camera closes in before the moment.
 const TAIL := 9.0
 const WAIT := [0.04, 0.08, 0.12, 0.14, 0.12] ## How a pause is spread over the frames before a moment. The rest of it is a full stop.
@@ -185,6 +186,21 @@ func _read_rod(b: BarrelState, x: int, frame: int) -> void:
 				return
 
 
+## The top of a hose that stands above the wine where his light did not come, as beside the hatch. y is -1 when there is none.
+static func hose_in_dark(b: BarrelState, f: Dictionary) -> Vector3i:
+	var wine: PackedFloat32Array = f.wine
+	for x in b.width:
+		for y in b.height:
+			var i := b.idx(Vector3i(x, y, 0))
+			if b.tile(Vector3i(x, y, 0)) == BarrelState.Tile.WALL or wine[i] * BarrelState.UNIT > BarrelState.DAMP:
+				break # under wine or a roof: he could not look there anyway
+			if b.hoses[i]:
+				if not (f.lit as PackedInt32Array).has(i):
+					return Vector3i(x, y, 0)
+				break
+	return Vector3i(-1, -1, 0)
+
+
 ## How much wine there was over what he should not see.
 func _read_look(b: BarrelState, frame: int) -> void:
 	var wine: PackedFloat32Array = _frames[frame].wine
@@ -196,7 +212,11 @@ func _read_look(b: BarrelState, frame: int) -> void:
 		var under := b.pos(i) + Vector3i(0, 1, 0)
 		if b.hoses[i]:
 			least = cover
-			_miss(frame, cover, "Only a little wine covered your hose.", MeshKit.at(b.pos(i)))
+			var end := hose_in_dark(b, _frames[frame])
+			if end.y >= 0:
+				_miss(frame, cover, HOSE_IN_DARK, MeshKit.at(end))
+			else:
+				_miss(frame, cover, "Only a little wine covered your hose.", MeshKit.at(b.pos(i)))
 		elif b.inside(under) and b.tile(under) == BarrelState.Tile.WALL:
 			least = cover
 			_miss(frame, cover, "The wine only just covered your wall.", MeshKit.at(under))

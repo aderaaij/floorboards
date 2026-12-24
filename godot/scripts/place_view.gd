@@ -172,6 +172,32 @@ func idle(dt: float) -> void:
 	hider.act(dt, 0.4 * smoothstep(0.7, 1.0, late), 0.0, 0.4 + sin(Time.get_ticks_msec() * 0.0003) * 0.3, "", 0.0, 0.18)
 
 
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var has_dawn := false ## This place shows what becomes of the player after the last night.
+
+
+## How close it came, in the words of the rules, or in better ones when the picture shows more than they say.
+func near_words(r: SearchResult) -> String:
+	return r.closest
+
+
+## The grey before the day, while they breathe out. k: 0 night, 1 as light as it gets on an ordinary morning.
+func first_light(_k: float) -> void:
+	pass
+
+
+## The night is over for good. at_end: it was seen before, or is skipped.
+func begin_dawn(_at_end: bool) -> void:
+	pass
+
+
+## The morning goes on. True when it is told, and the card may come. It is called after that too.
+func dawn(dt: float) -> bool:
+	idle(dt)
+	return true
+
+
 # --- The search --------------------------------------------------------------------------------------------------
 
 func start_search(r: SearchResult) -> void:

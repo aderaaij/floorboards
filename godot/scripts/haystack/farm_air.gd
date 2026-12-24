@@ -66,6 +66,7 @@ func set_weather(w: Weather) -> void:
 	_sky.set_shader_parameter("stars", w.stars)
 	_sky.set_shader_parameter("low", w.sky_low)
 	_sky.set_shader_parameter("top", w.sky_top)
+	_sky.set_shader_parameter("day", w.day)
 	env.fog_light_color = w.haze
 	env.ambient_light_color = w.shade
 	moon.light_color = w.tint
@@ -80,7 +81,7 @@ func dim(d: float) -> void:
 	var open := (1.0 - 0.34 * cloud) * weather.moon
 	moon.light_energy = lerpf(1.18, 0.40, d) * open
 	_back.light_energy = lerpf(0.8, 0.55, d) * open
-	env.ambient_light_energy = lerpf(0.42, 0.22, d)
+	env.ambient_light_energy = lerpf(0.42, 0.22, d) * weather.fill
 
 
 ## The haze begins behind the yard, and the shadow map is spent on the stack, however far away the eye is.

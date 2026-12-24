@@ -43,6 +43,10 @@ var _under_light: Array[ShaderMaterial] = [] ## What the lantern in the street f
 var _shafts: Array[MeshInstance3D] = []
 var _motes: MultiMeshInstance3D
 var _was_x := -100.0
+var _skies: Array[StandardMaterial3D] = [] ## Behind the bars, and at the end of the tunnel.
+var _outside: StandardMaterial3D
+var _day := 0.0
+var _door_light: OmniLight3D
 var _still := 1.0
 
 
@@ -80,6 +84,19 @@ func falls_on(m: ShaderMaterial) -> void:
 func show_visitor(lantern_: Vector3, feet: Vector3) -> void:
 	_stone.set_shader_parameter("lantern", lantern_)
 	life.visitor = feet
+
+
+## 0: the moon stands at the windows. 1: it is morning in the street.
+func set_day(k: float) -> void:
+	_day = k
+	_skies[0].albedo_color = Color("48708f").lerp(Color("f2cfc6"), k)
+	_skies[1].albedo_color = Color("7fa6c4").lerp(Color("f2cfc6"), k)
+	_outside.albedo_color = Color("0d131c").lerp(Color("e9c9c4"), k)
+	_door_light.visible = k > 0.01
+	_door_light.light_energy = 3.2 * k
+	var beam := Vector3(0.52, 0.74, 1.0).lerp(Vector3(1.5, 1.2, 1.1), k)
+	for m in _under_light:
+		m.set_shader_parameter("MOONBEAM", beam)
 
 
 ## How much wine lies under the tap, 0 to 1.
@@ -138,8 +155,8 @@ static func _arch(kit: MeshKit, mid: Vector2, half: float, rise: float, thick: f
 
 func _walls() -> void:
 	var kit := MeshKit.new()
-	var west := -34.0
-	var east := 46.0
+	var west := -100.0 # further than anybody can turn. The shader lets it go dark
+	var east := 110.0
 	var deep := BACK - 0.9
 	_block(kit, Vector3(west, GROUND - 1.0, deep), Vector3(TUNNEL - TUNNEL_HALF, SILL, BACK))
 	_block(kit, Vector3(TUNNEL + TUNNEL_HALF, GROUND - 1.0, deep), Vector3(DOOR.x - 1.15, SILL, BACK))
@@ -157,7 +174,7 @@ func _walls() -> void:
 		var to := window_x(i) - 1.25 if i < WINDOWS else east
 		_block(kit, Vector3(x, SILL, deep), Vector3(to, HEAD, BACK))
 		x = window_x(i) + 1.25
-	_block(kit, Vector3(west, GROUND - 1.0, BACK), Vector3(east, GROUND, 4.2), _FLAG)
+	_block(kit, Vector3(west, GROUND - 1.0, BACK), Vector3(east, GROUND, 42.0), _FLAG)
 	_add(kit, _stone)
 	var trim := MeshKit.new() # dressed stone: round the openings, the piers and the arches from one to the next
 	for i in WINDOWS:
@@ -169,7 +186,7 @@ func _walls() -> void:
 			_block(trim, Vector3(DOOR.x + side * 1.3 - 0.26, DOOR.y + k * 0.84, BACK - 0.5), Vector3(DOOR.x + side * 1.3 + 0.26, DOOR.y + k * 0.84 + 0.8, BACK + 0.14),
 				Color(0.5, 0.35 + 0.4 * MeshKit.rnd(k, int(side) + 2), 0))
 	_block(trim, Vector3(DOOR.x - 1.6, DOOR.y + 4.2, BACK - 0.5), Vector3(DOOR.x + 1.6, DOOR.y + 4.7, BACK + 0.18), Color(0.5, 0.6, 0))
-	for at in PIERS:
+	for at: float in [PIERS[0] - 40.0, PIERS[0] - 20.0, PIERS[0], PIERS[1], PIERS[1] + 20.0, PIERS[1] + 40.0]:
 		for n in 9: # drums, one on the other
 			var y0 := GROUND + 0.95 + n * 1.42
 			var r := 0.78 + 0.03 * MeshKit.rnd(n, int(at))
@@ -177,7 +194,7 @@ func _walls() -> void:
 				Color(0.5, 0.35 + 0.45 * MeshKit.rnd(n, int(at), 2), 0))
 		trim.lathe(Transform3D(Basis.IDENTITY, Vector3(at, 0, BACK + 0.45)), [Vector2(1.25, GROUND), Vector2(1.25, GROUND + 0.5), Vector2(1.05, GROUND + 0.62), Vector2(1.05, GROUND + 0.8), Vector2(0.8, GROUND + 0.98)], 14, Color(0.5, 0.5, 0))
 		trim.lathe(Transform3D(Basis.IDENTITY, Vector3(at, 0, BACK + 0.45)), [Vector2(0.8, 6.1), Vector2(0.98, 6.25), Vector2(0.86, 6.4), Vector2(1.18, 7.1), Vector2(1.26, 7.15), Vector2(1.26, 7.5), Vector2(0.01, 7.5)], 14, Color(0.5, 0.75, 0))
-	for mid: float in [-17.6, 2.4, 22.4]:
+	for mid: float in [-57.6, -37.6, -17.6, 2.4, 22.4, 42.4, 62.4]:
 		_arch(trim, Vector2(mid, 7.5), 9.15, 6.0, 0.85, BACK, BACK + 1.0, 34, 4.4)
 		_arch(trim, Vector2(mid, 7.5), 9.45, 6.3, 0.55, BACK, BACK + 1.25, 34, 4.4)
 	_arch(trim, Vector2(TUNNEL, TUNNEL_SPRING), TUNNEL_HALF, TUNNEL_HALF, 0.55, BACK - 0.5, BACK + 0.22, 15)
@@ -196,15 +213,33 @@ func _walls() -> void:
 	# the street and the sky behind the bars, and the dark beyond the door
 	var night := MeshInstance3D.new()
 	var sheet := QuadMesh.new()
-	sheet.size = Vector2(80, 8)
+	sheet.size = Vector2(130, 8)
 	night.mesh = sheet
 	night.position = Vector3(6, 11, BACK - 4.0)
 	var sky := StandardMaterial3D.new()
 	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sky.albedo_color = Color("48708f")
 	night.material_override = sky
+	_skies.append(sky)
 	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(night)
+	var beyond := MeshInstance3D.new() # what is seen through the door: nothing, until it is day
+	var gap := QuadMesh.new()
+	gap.size = Vector2(9, 9)
+	beyond.mesh = gap
+	beyond.position = DOOR + Vector3(0, 2.0, -5.0)
+	_outside = StandardMaterial3D.new()
+	_outside.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_outside.albedo_color = Color("0d131c")
+	beyond.material_override = _outside
+	beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beyond)
+	_door_light = OmniLight3D.new()
+	_door_light.position = DOOR + Vector3(-0.4, 2.6, 0.6)
+	_door_light.omni_range = 17.0
+	_door_light.light_color = Color("ffdcd2")
+	_door_light.visible = false
+	add_child(_door_light)
 	# a door that nobody has shut: planks, and two bands of iron
 	var leaf := MeshKit.new()
 	var hinge := Transform3D(Basis(Vector3.UP, -PI * 0.42), DOOR + Vector3(1.1, 0, -0.75))
@@ -257,6 +292,7 @@ func _tunnel() -> void:
 	sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sky.albedo_color = Color("7fa6c4")
 	grate.material_override = sky
+	_skies.append(sky)
 	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grate)
 	var bars := MeshKit.new()
@@ -533,7 +569,7 @@ func set_clock(way: float, ghost: float, on_road: bool) -> void:
 	_rider.position = street(way)
 	_walk_men(way, on_road)
 	for p in _posts:
-		p.visible = not on_road or float(p.get_meta("way")) > way
+		p.visible = _day < 0.5 and (not on_road or float(p.get_meta("way")) > way)
 	_preview.visible = on_road and ghost >= 0.0
 	if _preview.visible:
 		_preview.position = street(ghost)

@@ -51,6 +51,7 @@ var _weather := Weather.new()
 var _preview: MeshInstance3D
 var _rope: MeshInstance3D
 var _bushes: Array[MeshInstance3D] = []
+var bush_layer := -1 ## Only the bushes of this layer are drawn in full, or all of them.
 
 
 func _ready() -> void:
@@ -93,6 +94,7 @@ func set_weather(w: Weather) -> void:
 	for r in _ridge_mats.size():
 		_ridge_mats[r].albedo_color = w.haze.lerp(w.sky_low, 0.25 + r * 0.28)
 	_rain.visible = w.rain > 0.0
+	_rain.transparency = 1.0 - minf(1.0, w.rain) # it thins out in the morning
 	_leaves.visible = w.leaves > 0.0
 	life.set_weather(w)
 
@@ -676,8 +678,9 @@ func set_cut(z: float) -> void:
 	_curb_front.visible = z > -1.95
 	for b in _bushes:
 		var gone := b.position.z > z
-		(b.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.6, 0.6, 0.6) if gone else Color.WHITE)
-		b.transparency = 0.62 if gone else 0.0
+		var other := bush_layer >= 0 and floori(-b.position.z) != bush_layer # it stands in another layer, and hides nothing in this one
+		(b.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.42, 0.5, 0.6) if other else Color(0.6, 0.6, 0.6) if gone else Color.WHITE)
+		b.transparency = 0.8 if gone and other else 0.62 if gone else 0.5 if other else 0.0
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if gone else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# what stands over earth that is gone would throw its shadow on the cut
 	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if z < -2.05 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

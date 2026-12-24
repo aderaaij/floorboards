@@ -16,6 +16,7 @@ var _old_earth: MeshInstance3D
 var _works: MeshInstance3D
 var _works_mat: ShaderMaterial
 var _base: MeshInstance3D
+var _beyond: MeshInstance3D
 var _air: MeshInstance3D
 var _air_mat: ShaderMaterial
 var _fade := 1.0
@@ -67,6 +68,10 @@ func _ready() -> void:
 	rock.albedo_color = Color("171820")
 	_base.material_override = rock
 	add_child(_base)
+	_beyond = _earth_instance()
+	_beyond.mesh = Beyond.mesh()
+	_beyond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(_beyond.material_override as ShaderMaterial).set_shader_parameter("beyond", 1.0)
 	_make_air()
 	hider = HiderFigure.new()
 	add_child(hider)
@@ -81,6 +86,7 @@ func _ready() -> void:
 	_use_volumes(_earth.material_override)
 	_use_volumes(_old_earth.material_override)
 	_use_volumes(_works_mat)
+	_use_volumes(_beyond.material_override)
 	for m: MeshInstance3D in [_earth, _old_earth]:
 		(m.material_override as ShaderMaterial).set_shader_parameter("room", _room)
 	(_earth.material_override as ShaderMaterial).set_shader_parameter("has_room", 1.0)
@@ -162,6 +168,7 @@ func set_weather(w: Weather) -> void:
 	_sky_mat.set_shader_parameter("stars", w.stars)
 	_sky_mat.set_shader_parameter("low", w.sky_low)
 	_sky_mat.set_shader_parameter("top", w.sky_top)
+	_sky_mat.set_shader_parameter("day", w.day)
 	_env.fog_light_color = w.haze
 	_env.ambient_light_color = w.shade
 	_moon.light_color = w.tint
@@ -209,7 +216,7 @@ func _set_dim(d: float) -> void:
 	var open := (1.0 - 0.34 * cloud) * _weather.moon
 	_moon.light_energy = lerpf(1.32, 0.46, d) * open
 	_back.light_energy = lerpf(0.85, 0.62, d) * open
-	_env.ambient_light_energy = lerpf(0.46, 0.25, d)
+	_env.ambient_light_energy = lerpf(0.46, 0.25, d) * _weather.fill
 	if _shaft_light:
 		_shaft_light.light_energy = lerpf(5.0, 1.6, d) * open
 		(_shaft.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(1.0, 0.45, d) * open)
@@ -394,7 +401,8 @@ func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> vo
 		scenery.set_bushes(s.bushes)
 	var front := s.well.y if open_view else layer
 	scenery.set_cut(-front)
-	_base.position = Vector3(20, -35.0, -2.5 - front)
+	_base.position = Vector3(20, -35.0, -2.6 - front)
+	_beyond.position.z = -front
 	for m: ShaderMaterial in [_works_mat, _earth.material_override, _old_earth.material_override]:
 		m.set_shader_parameter("front", -float(front))
 	scenery.set_heap(s.spoil)

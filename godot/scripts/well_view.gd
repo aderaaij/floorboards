@@ -15,6 +15,7 @@ var _front := 2 ## The layer the block is cut at now.
 var _standing := -1 ## How many bushes are shown.
 var _stumps: Array[MeshInstance3D] = []
 var _pointers: Node3D
+var _signs: MouthSigns
 
 
 func _init() -> void:
@@ -35,12 +36,15 @@ func _ready() -> void:
 	marks = world.marks
 	_pointers = Node3D.new()
 	add_child(_pointers)
+	_signs = MouthSigns.new()
+	add_child(_signs)
 
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
-	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0)
+	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0, 0.8)
 	audio.night("yard")
+	has_dawn = true
 	scenery.life.startled.connect(func(who: String) -> void: audio.cue(who))
 	scenery.buried.found.connect(func(key: String) -> void: audio.cue("coin" if key in ["coin", "spoon", "key", "horseshoe"] else "cloth"))
 
@@ -49,7 +53,7 @@ func begin_night(s: GameState) -> void:
 	super(s)
 	scenery.set_night(s.minutes_total)
 	scenery.set_people(2 if s.night >= 5 and s.visit == 0 else 1)
-	world.set_weather(Weather.of_night(s.night))
+	_night_again()
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
@@ -59,7 +63,9 @@ func set_clock(way: float, ghost: float, on_road: bool) -> void:
 func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> void:
 	super(s, layer, open_view, building)
 	_front = s.well.y if open_view else layer
+	scenery.bush_layer = layer if building and not open_view else -1
 	world.show_state(s, layer, open_view, building)
+	_signs.show_state(s, layer, building and not open_view)
 	if not result:
 		_show_bushes(s.bushes)
 
@@ -185,10 +191,46 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
 
 
+# --- The morning -------------------------------------------------------------------------------------------------
+
+var _morning: WellMorning
+var _light := 0.0
+
+
+func _night_again() -> void:
+	if _morning:
+		_morning.queue_free()
+		_morning = null
+	hider.visible = true
+	_light = 0.0
+	world.set_weather(Weather.of_night(state.night))
+
+
+func first_light(k: float) -> void:
+	if absf(k - _light) > 0.01:
+		_light = k
+		var night := Weather.of_night(state.night)
+		world.set_weather(Weather.mix(night, Weather.grey(night), k))
+
+
+func begin_dawn(at_end: bool) -> void:
+	if _morning == null:
+		_morning = WellMorning.new()
+		add_child(_morning)
+		_morning.begin(self, 1.0)
+	if at_end:
+		_morning.finish()
+
+
+func dawn(dt: float) -> bool:
+	return _morning.go(dt) if _morning else true
+
+
 # --- The search --------------------------------------------------------------------------------------------------
 
 func start_search(r: SearchResult) -> void:
 	super(r)
+	_night_again() # it was growing light, before they asked to see it once more
 	world.start_search()
 	_show_bushes(state.bushes)
 	_was = -1
@@ -257,6 +299,10 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 	var gone: bool = result.found and a.pose == "found"
 	if phase == "survived":
 		near = 0.0
+	var only := result.at.z if gone and result.kind == "pipe" else -1 # the bush behind it was in another layer
+	if scenery.bush_layer != only:
+		scenery.bush_layer = only
+		scenery.set_cut(-_front)
 	scenery.calm = phase == "survived"
 	var breath := 1.0 - float(a.air) if a.air >= 0.0 else 0.0
 	_look = clampf((at.x - me.x) * 0.22, -1.1, 1.1) if absf(at.x - me.x) > 0.4 else 0.3

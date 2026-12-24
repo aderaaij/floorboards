@@ -202,6 +202,21 @@ export const SOUNDS: Record<string, Entry> = {
 	duel_ready: wide(() => inside(spread([[wood(0.6, d, 300), 0, 0.8], [wood(0.7, d, 300), 0.2, 0.9], [pluck(38, 0.55, d, { body: BASS, soft: 0.85, stop: 0.25 }), 0.5], [pluck(45, 0.55, d, { body: BASS, soft: 0.85, stop: 0.3 }), 0.74]], 1.8), 0.25, hall)),
 };
 
+/** The morning after the last night. Added at the end, so that chance gives every other sound the same as before. */
+function birds(n: number) {
+	const y = mono(4.2), sing = (at: number, notes: [number, number, number][], v: number, low_ = 1) => { for (const [f, to, len] of notes) { put(y, call(len, t => low_ * (f + (to - f) * smooth(t / len)), hump(len * 0.3, len), [1, 0.08], 0.02), at, v); at += len + 0.045 + d.range(0, 0.03); } };
+	const phrase: [number, number, number][][] = [[[2900, 3500, 0.09], [3600, 3000, 0.12], [2700, 3300, 0.08], [3300, 2500, 0.2]], [[2300, 2350, 0.22], [2750, 2700, 0.2], [2300, 2100, 0.3]], [[3800, 3100, 0.05], [3800, 3100, 0.05], [3800, 3100, 0.05], [3850, 3000, 0.05], [3300, 3900, 0.14]]];
+	sing(0.05, phrase[n], 1); sing(1.35 + 0.2 * n, phrase[(n + 1) % 3], 0.45, 0.92); sing(2.45, phrase[n], 0.7, 1.04); sing(3.2, phrase[(n + 2) % 3], 0.25, 0.86);
+	return inside(low(y, 5200), 0.5, { t60: 1.6, dark: 3200, size: 1.3, before: 0.04 });
+}
+/** Far off, on somebody else's dunghill. */
+function rooster() {
+	const y = mono(2.6), crow = (at: number, len: number, f: (t: number) => number, v: number) => put(y, call(len, f, hump(0.04, len), [0.7, 1, 0.8, 0.5, 0.3, 0.15], 0.25), at, v);
+	crow(0, 0.16, () => 560, 0.6); crow(0.24, 0.14, () => 640, 0.7); crow(0.44, 0.3, line(700, 880, 0.12), 1); crow(0.8, 1.05, t => 820 + 90 * smooth(t / 0.2) - 330 * smooth((t - 0.45) / 0.6), 0.9);
+	return inside(low(band(y, 1300, 0.6), 2600), 1.3, { t60: 2.0, dark: 1700, size: 1.5, before: 0.09 });
+}
+Object.assign(SOUNDS, { birds: wide(birds, 3), rooster: wide(rooster) });
+
 /** Every sound as loud as every other over its loudest tenth of a second; how loud it is in the game stands in game_audio.gd. */
 export function finish(m: Sound, wideOne: boolean) {
 	const s = S(m); if (!wideOne) for (let i = 0; i < s.n; i++) s.l[i] = s.r[i] = (s.l[i] + s.r[i]) / 2;

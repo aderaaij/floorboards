@@ -15,6 +15,8 @@ var shade := Color("8790b4") ## What fills the shadows.
 var haze := Color("2c3f5c") ## What the far hills sink into.
 var sky_low := Color("36476a")
 var sky_top := Color("0b1026")
+var fill := 1.0 ## How much light comes from everywhere.
+var day := 0.0 ## 0: the moon is up, 1: it has paled, and the light comes from behind the hills.
 
 
 static func of_night(night: int) -> Weather:
@@ -68,4 +70,45 @@ static func of_night(night: int) -> Weather:
 			w.haze = Color("3c4456")
 			w.sky_low = Color("424a5c")
 			w.sky_top = Color("12151f")
+	return w
+
+
+## The first light after a night like this one: no colour yet, and no shadows to speak of.
+static func grey(night: Weather) -> Weather:
+	var w := mix(night, night, 0.0)
+	w.stars = night.stars * 0.2
+	w.day = 0.12
+	w.fill = 1.25
+	w.shade = night.shade.lerp(Color("a2abc0"), 0.5)
+	w.haze = night.haze.lerp(Color("6f7b90"), 0.4)
+	w.sky_low = night.sky_low.lerp(Color("8791a6"), 0.5)
+	w.sky_top = night.sky_top.lerp(Color("2f4059"), 0.5)
+	return w
+
+
+## After the last night. Rose and straw over cold blue: amber belongs to the lantern.
+static func morning() -> Weather:
+	var w := Weather.new()
+	w.clouds = 0.38
+	w.wind = 0.45
+	w.mist = 0.85
+	w.stars = 0.0
+	w.moon = 1.55
+	w.fill = 1.75
+	w.day = 1.0
+	w.tint = Color("ffe6dc")
+	w.shade = Color("a3b0d0")
+	w.haze = Color("a89fb4")
+	w.sky_low = Color("e3b9b4")
+	w.sky_top = Color("5f82ad")
+	return w
+
+
+## Somewhere between two kinds of weather.
+static func mix(a: Weather, b: Weather, k: float) -> Weather:
+	var w := Weather.new()
+	for name_: String in ["clouds", "wind", "mist", "rain", "leaves", "fireflies", "stars", "moon", "fill", "day"]:
+		w.set(name_, lerpf(a.get(name_), b.get(name_), k))
+	for name_: String in ["tint", "shade", "haze", "sky_low", "sky_top"]:
+		w.set(name_, (a.get(name_) as Color).lerp(b.get(name_), k))
 	return w
