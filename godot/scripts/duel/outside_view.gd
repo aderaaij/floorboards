@@ -7,6 +7,7 @@ extends Node3D
 const WARM := Color("ffd28a")
 const MOON := Color("d5e1e6")
 
+signal _gone ## Never comes. A film that lost its picture waits for it, and goes away together with the view.
 signal breath(on: bool) ## Just before an answer everybody holds their breath. As long for every action and every answer.
 
 const BREATH := 0.55 ## Seconds.
@@ -27,6 +28,7 @@ var _dust: Dust
 var _asked := [] ## The hovered method and aim that are drawn now.
 var _answers: Array[MeshInstance3D] = []
 var hider: HiderFigure ## Only once the player has been found.
+var who := 0 ## Which of the two that is, for their clothes.
 var _beam: SpotLight3D
 var _mood := "seen"
 var _turn := 0 ## Counts the films.
@@ -111,17 +113,17 @@ func hover(_method: String, _aim: Variant, _ok: bool) -> void:
 
 ## The film of one action and its answer. Await it, and call show_book after it.
 func play_action(_action: Dictionary, _reply: Dictionary) -> void:
-	await get_tree().process_frame
+	await _frame()
 
 
 ## He comes to this place. Await it.
 func arrive() -> void:
-	await get_tree().process_frame
+	await _frame()
 
 
 ## He goes. Await it.
 func leave() -> void:
-	await get_tree().process_frame
+	await _frame()
 
 
 # --- The camera --------------------------------------------------------------------------------------------------
@@ -133,6 +135,8 @@ func _stage() -> Array:
 
 ## The standard view, in the part of the window that the interface leaves free.
 func settle() -> void:
+	if not is_inside_tree(): # the window may still change after we were taken away
+		return
 	var s := _stage()
 	var f := fit(s[0], s[1], s[2], s[3])
 	var half := tan(deg_to_rad(CameraRig.FOV_V / 2))
@@ -172,7 +176,7 @@ func _warm(nodes: Array[Node3D]) -> void:
 		c.visible = true
 		copies.append(c)
 	for i in 3:
-		await get_tree().process_frame
+		await _frame()
 	for c in copies:
 		c.queue_free()
 
@@ -297,6 +301,8 @@ func _reveal(face: Vector3, mood := "seen") -> void:
 		add_child(hider)
 		hider.grow(_figure())
 		hider.belong(id)
+		DuelHat.dress(hider, who)
+	if _beam == null:
 		_beam = SpotLight3D.new()
 		_beam.light_color = Color("ffb765")
 		_beam.spot_angle = 24.0
@@ -339,11 +345,19 @@ func _end_film() -> void:
 	busy = false
 
 
+## The next frame. When the view was taken off the screen meanwhile, the film ends here.
+func _frame() -> void:
+	if is_inside_tree():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		await _gone
+
+
 ## Calls step(t) with t from 0 to 1 for so many seconds.
 func _during(seconds: float, step := Callable()) -> void:
 	var t := 0.0
 	while t < 1.0:
-		await get_tree().process_frame
+		await _frame()
 		t = minf(1.0, t + get_process_delta_time() / maxf(seconds, 0.001))
 		if step.is_valid():
 			step.call(t)
@@ -381,7 +395,8 @@ func _process(dt: float) -> void:
 		_take_hold()
 		soldier.act(dt, _to, _pose, _gaze, _over, 1.6)
 	if hider and hider.visible:
-		hider.watch_for = _beam.global_position
+		if _beam: # nobody shines on whoever sat there in plain sight from the start
+			hider.watch_for = _beam.global_position
 		hider.act(dt, 0.9, 0.0, -0.5, _mood, 0.3, 0.3)
 
 

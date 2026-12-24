@@ -307,6 +307,7 @@ func _show_seen(o: Dictionary) -> void:
 	hider = HiderFigure.new()
 	add_child(hider)
 	hider.grow(_figure())
+	DuelHat.dress(hider, who)
 	hider.place_at(at, true)
 
 

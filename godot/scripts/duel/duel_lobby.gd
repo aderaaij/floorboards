@@ -13,6 +13,7 @@ var waiting := false ## We have a room with a place free.
 
 var _time := 0.0
 var _came := 0.0
+var _drawn := 0.0
 
 
 func _init() -> void:
@@ -28,7 +29,10 @@ func _process(dt: float) -> void:
 		return
 	_time += dt
 	_came = move_toward(_came, 1.0 if met else 0.0, dt * 2.4)
-	queue_redraw()
+	_drawn += dt
+	if _drawn >= DuelCover.FRAME:
+		_drawn = 0.0
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -37,10 +41,10 @@ func _draw() -> void:
 	var s := minf(size.y * 0.085, size.x * 0.048)
 	var ground := size.y * 0.62
 	var mid := size.x * 0.79
-	for i in 10:
-		draw_set_transform(Vector2(mid, ground), 0.0, Vector2(1, 0.22))
-		draw_circle(Vector2.ZERO, s * (4.6 - i * 0.4), Color(GameTheme.LANTERN, 0.018))
+	draw_set_transform(Vector2(mid, ground), 0.0, Vector2(1, 0.22))
+	DuelFaces.glow(self, Vector2.ZERO, s * 4.8, 0.4)
 	draw_set_transform(Vector2.ZERO)
+	DuelFaces.glow(self, Vector2(mid, ground - s * 0.35), s * 3.6, 0.7)
 	DuelFaces.draw(self, Vector2(mid - s * 1.75, ground), s, 0, "hide", _time, PLACE_LIT, 0.0, 0.9)
 	if _came > 0.0:
 		DuelFaces.draw(self, Vector2(mid + s * 1.75, ground - absf(sin(_came * PI)) * s * 0.5), s, 1, "hide", _time, PLACE_LIT * _came, 0.0, -0.9)

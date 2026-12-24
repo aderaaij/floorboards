@@ -60,6 +60,11 @@ static func action(a: Dictionary) -> String:
 	return String(a.method).capitalize()
 
 
+## Only where, for behind the name of the method.
+static func where(method: String, at: Variant) -> String:
+	return action({"method": method, "at": at}).substr(method.length()).trim_prefix(",").strip_edges()
+
+
 ## The tiles this action would go over, as far as can be told from outside.
 static func reach(outside: Dictionary, method: String, at: Variant) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []

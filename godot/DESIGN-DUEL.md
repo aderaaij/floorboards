@@ -143,17 +143,20 @@ A test must prove that two yards that look the same from outside and answer the 
 **Names and noises came after the first version, and VERSION is still 1**, because the rules did not change. Copies of the first version skip fields in the hello that they
 do not know, and hang up on messages that they do not know. So the name and the list of noises are optional fields of the hello, and a sign goes only to a copy that listed it.
 Old and new copies can play each other; the old one is "the other player" and hears nothing. tests/duel_seat_v1.gd is the old seat, kept to prove it.
-- A name is 14 letters, cleaned on arrival by DuelGuard.name_of (letters, digits, space, ' - .), shown as plain text, and fixed at the first hello. "You" cannot be taken as a name.
+- A name is 14 letters, cleaned on arrival by DuelGuard.name_of (digits, space, ' - . and the Latin letters that our fonts have, with their accents), shown as plain text, and fixed at the first hello. A name with a letter of another script, or one that looks like You, Player 1 or Player 2, is no name at all.
 - sign: "knock", "whistle" or "laugh", with exactly those three fields. Three at once, one more every 4 seconds, 40 a match. The sender keeps to it, and the listener drops what is over it.
   An unknown one, or one before the hello, ends the match like every strange message. They are sent by a player's click only, never by the game, so they say nothing about the match.
 
 ## What the players see around the rules
 - **Changing hands on one computer**: everything of the last player is removed and the sound is off before the card is drawn. The card shows who may look, and who may not. After the button it counts to
-  three, and only then is the next yard made. The menu stops the count.
-- **What they bring**: the methods as pictures, folded away after the first match. Pointing at one shows the shape of its reach from one side after another, over all the places it could be used. It does not say what it would find.
+  three, and only then is the next yard made. The menu stops the count. Behind the card is a drawn night (DuelNight) that covers everything and is the same in every match. Whoever has the computer already is told to keep it.
+- **Menu and settings** are those of the single player: its boards, and SettingsPanel.
+- **What they bring**: the methods as pictures, folded away after the first match. Pointing at one shows the shape of its reach from one side after another, over all the places it could be used. It does not say what it would find in general, but every single check that would find the hider as the hideout is now
+  (DuelWeak tries them all on the hider's own yard, a little in every frame) says so on its card, once in the picture for the cheap ones, and in the question before "Stay here". That is worked out on the hider's
+  screen, sent to nobody, and wiped with the rest when the computer changes hands.
 - **An answer**: the act, a breath of half a second that is the same whatever the answer is, then the picture, the words and a new line in the notebook.
 - **Waiting on two computers**: a player can go back to their own hideout. It shows the yard as it was built. Nothing on that screen, in its sounds or in its times follows from what the other one does
-  there: DuelSeat.asked is not connected to anything.
+  there: DuelSeat does not even tell the screen about it.
 - **The reveal** (DuelStory, RevealMarks) is worked out from the yard and the history. The nearest miss within three tiles, and the find, are told slowly. "Setting: calm" leaves out the close-ups.
-- **Awards** (DuelAwards) are worked out from the same two records, with their proof. At most three, at most two for one player. Both computers give the same ones. No awards when the check fails.
+- **Awards** (DuelAwards) are worked out from the same two records, with their proof. At most three, at most two for one player. Both computers give the same ones. tests/test_duel_awards.gd works every one out once more from the yard and the answers alone. No awards when the check fails.
 - **The score** counts matches between the same two names on one computer until the game is closed, and matches in one room on two.

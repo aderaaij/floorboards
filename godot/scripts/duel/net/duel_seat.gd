@@ -8,7 +8,6 @@ extends Node
 
 signal changed ## Something about either player moved on: see the variables.
 signal answered(action: Dictionary, reply: Dictionary) ## To our own action.
-signal asked(action: Dictionary, reply: Dictionary) ## The other one did something in our yard.
 signal revealed ## The other's yard is known and checked: see verdict.
 signal again ## A new match begins.
 signal signed(what: String) ## The other one knocked, whistled or laughed.
@@ -263,10 +262,14 @@ func _extras_fit(d: Dictionary) -> bool:
 	return not d.has("signs") or (d.signs is Array and d.signs.size() <= 16 and d.signs.all(func(s: Variant) -> bool: return s is String and s.length() <= 16))
 
 
+static func _same_yard(list: Array) -> bool:
+	return list.size() == Duel.PLACES.size() and range(list.size()).all(func(i: int) -> bool: return list[i] is String and list[i] == Duel.PLACES[i])
+
+
 func _hello(d: Dictionary) -> void:
-	if not DuelGuard.integer(d.get("version"), 0, 1000000):
+	if not DuelGuard.integer(d.get("version"), 0, 1000000) or (d.version == Duel.VERSION and not d.get("yard") is Array):
 		_strange()
-	elif d.version != Duel.VERSION or d.get("yard") != Array(Duel.PLACES):
+	elif d.version != Duel.VERSION or not _same_yard(d.yard):
 		_end("version")
 		link.close()
 	elif not _extras_fit(d):
@@ -286,7 +289,7 @@ func _ready_(d: Dictionary) -> void:
 		_strange()
 		return
 	if they_ready: # said again; it has to be the same
-		if d.commitment != _their_commitment or d.get("outsides") != _their_outsides:
+		if d.commitment != _their_commitment or not d.get("outsides") is Dictionary or d.outsides != _their_outsides:
 			_strange()
 		return
 	if not d.get("outsides") is Dictionary:
@@ -304,9 +307,10 @@ func _ready_(d: Dictionary) -> void:
 	_maybe_reveal()
 
 
-## The other one does something in our yard.
+## The other one does something in our yard. Not before their own hideout is promised: whoever searched first could still learn
+## from it where to hide. Every version says ready before its first act, also after a broken line.
 func _act(d: Dictionary) -> void:
-	if search == null or not DuelGuard.integer(d.get("n"), 0, DuelGuard.MAX_ACTIONS):
+	if search == null or not they_ready or not DuelGuard.integer(d.get("n"), 0, DuelGuard.MAX_ACTIONS):
 		_strange()
 		return
 	var action := Duel.read_action(d.action) if d.get("action") is Dictionary else {}
@@ -327,7 +331,6 @@ func _act(d: Dictionary) -> void:
 	search = r.state
 	they_done = search.over
 	_say("reply", {"n": d.n, "reply": r.reply})
-	asked.emit(action, r.reply)
 	changed.emit()
 	_maybe_reveal()
 

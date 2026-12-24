@@ -13,17 +13,28 @@ static func grid(id: String) -> Vector2:
 	return Vector2(BarrelPlace.W, BarrelPlace.H) if id == "barrel" else Vector2(HaystackPlace.W, HaystackPlace.H - 1)
 
 
-## Draws the place where the hider hid. shown: 0 to 1, how much of the searcher's way is there already.
-static func draw(on: CanvasItem, r: Rect2, s: DuelStory, shown := 1.0) -> void:
+static func _step(r: Rect2, g: Vector2) -> float:
+	return minf(r.size.x / (g.x + 2.4), r.size.y / (g.y + 1.0))
+
+
+## Draws the place where the hider hid.
+static func place(on: CanvasItem, r: Rect2, s: DuelStory) -> void:
 	var id := s.hideout()
 	var g := grid(id)
-	var step := minf(r.size.x / (g.x + 2.4), r.size.y / (g.y + 1.0))
+	var step := _step(r, g)
 	var from := r.get_center() - g * step * 0.5
-	var state := s.yards[0].places[id]
 	if id == "barrel":
-		_barrel(on, state as BarrelState, from, step)
+		_barrel(on, s.yards[0].places[id] as BarrelState, from, step)
 	else:
-		_stack(on, state as HaystackState, from, step)
+		_stack(on, s.yards[0].places[id] as HaystackState, from, step)
+
+
+## Over it, the hider and the searcher's way. shown: 0 to 1, how much of the way is there already.
+static func way(on: CanvasItem, r: Rect2, s: DuelStory, shown := 1.0) -> void:
+	var id := s.hideout()
+	var g := grid(id)
+	var step := _step(r, g)
+	var from := r.get_center() - g * step * 0.5
 	var half := Vector2(0.5, 0.5)
 	var mine: Array[int] = []
 	for k in s.history.size():

@@ -24,7 +24,7 @@ static func pair(a: String, b: String) -> Array[DuelWho]:
 	var y := DuelGuard.name_of(b)
 	x = x if x else PLAYER[0]
 	y = y if y else PLAYER[1]
-	if x.to_lower() == y.to_lower():
+	if DuelGuard.looks(x) == DuelGuard.looks(y):
 		y = y.left(DuelGuard.MAX_NAME - 2).strip_edges() + " 2"
 	return [DuelWho.new(0, x), DuelWho.new(1, y)]
 
@@ -32,7 +32,7 @@ static func pair(a: String, b: String) -> Array[DuelWho]:
 ## Us, and whoever is on the other side.
 static func across(theirs: String) -> Array[DuelWho]:
 	var n := DuelGuard.name_of(theirs)
-	if n.to_lower() in ["", "you", "the other", "nobody"]:
+	if n == "":
 		return [DuelWho.new(0, "You", true), DuelWho.new(1, "The other player", false, false)]
 	return [DuelWho.new(0, "You", true), DuelWho.new(1, n)]
 
