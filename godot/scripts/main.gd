@@ -99,6 +99,7 @@ func _show_front() -> void:
 	hud.visible = false
 	audio.night("yard")
 	audio.hush(0.0)
+	audio.title(true)
 
 
 func open_title() -> void:
@@ -120,6 +121,7 @@ func _leave_front() -> void:
 	view.process_mode = PROCESS_MODE_INHERIT
 	hud.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 	hud.visible = true
+	audio.title(false)
 	audio.night("cellar" if place.id() == "barrel" else "yard")
 	if hud.pause.visible:
 		hud.pause_go.grab_focus(true)
@@ -614,6 +616,7 @@ func _play(dt: float) -> void:
 	hud.set_air_left(a.air)
 
 	var near := view.play(dt, playhead, phase, fast)
+	audio.nearness(near, (view.soldier.global_position.x - view.hider.global_position.x) / 7.0)
 	var check: int = a.get("check", -1)
 	if check > _checked:
 		_checked = check
@@ -954,6 +957,8 @@ func _process(dt: float) -> void:
 		_save_in -= dt
 		if _save_in <= 0.0:
 			_save()
+	if not front.visible:
+		audio.follow(phase, place.id(), state.night, state.minutes_left / state.minutes_total)
 	if hud.pause.visible or front.visible:
 		return
 	match phase:
