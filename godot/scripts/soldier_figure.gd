@@ -29,6 +29,7 @@ var power := 5.0
 var set_down := Vector3(0.62, 0.13, 0.12) ## Where the lantern stands while both hands are on the rod.
 var push := 0.0 ## How far down his hands are on the rod, 0 to 1.
 var mug := false ## He carries a cup and no lantern: he is here for the wine.
+var seated := 0.0 ## 1: he sits, with his boots out before him.
 var fork_at := 0.8 ## How high a hayfork lies in his hands, against his own size.
 var on_rung := false ## He stabs from a ladder.
 
@@ -356,6 +357,7 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 	p = BodyRig.mix(p, _kneels(pose), _w.kneel)
 	p = BodyRig.mix(p, _pokes(), _w.poke)
 	p = BodyRig.mix(p, _pours(), _w.pour)
+	p = BodyRig.mix(p, _sits(), seated)
 	_lay_over(p, d)
 	_rig.set_back(p)
 	_hands(p, d, size)
@@ -554,6 +556,22 @@ func _pokes() -> PackedVector3Array:
 	p[BodyRig.FOOT_L] = Vector3(-0.13, ANKLE, 0.08)
 	p[BodyRig.FOOT_R] = Vector3(0.13, ANKLE, -0.08)
 	p[BodyRig.TOES] = Vector3(0, 0.1, 0.25)
+	return p
+
+
+## As one sits on a horse that is too wide for him: very straight, and with his knees up.
+func _sits() -> PackedVector3Array:
+	var p := BodyRig.pose()
+	var bump := sin(_time * 5.2) * 0.008
+	p[BodyRig.PELVIS] = Vector3(0, 0.13 + bump, -0.1)
+	p[BodyRig.PELVIS_TURN] = Vector3(-0.06, 0, 0)
+	p[BodyRig.CHEST_TURN] = Vector3(-0.08 - bump, 0, 0)
+	p[BodyRig.HEAD_TURN] = Vector3(-0.12, 0.16 * sin(_time * 0.7), 0)
+	p[BodyRig.HAND_L] = Vector3(-0.19, 0.36 + bump, 0.17)
+	p[BodyRig.HAND_R] = Vector3(0.19, 0.36 + bump, 0.17)
+	p[BodyRig.FOOT_L] = Vector3(-0.16, ANKLE, 0.33)
+	p[BodyRig.FOOT_R] = Vector3(0.16, ANKLE, 0.3)
+	p[BodyRig.TOES] = Vector3(-0.2, 0, 0.3)
 	return p
 
 

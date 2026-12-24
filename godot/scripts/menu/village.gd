@@ -9,7 +9,7 @@ const WORD: Array[String] = ["H", "i", "d", "i", "n", "g"]
 const CAPS := 3.0 ## How tall the H is.
 const LIFT := 0.96 ## How far the letters stand above the grass: room for the tail of the g.
 const DEEP := 0.42
-const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-12.5, 0, -15), "barrel": Vector3(-0.4, 0, -20.5), "haystack": Vector3(12.0, 0, -14.5), "horse": Vector3(4.6, 0, -12.6)}
+const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-12.5, 0, -15), "barrel": Vector3(-2.4, 0, -20.5), "haystack": Vector3(12.4, 0, -14.5), "horse": Vector3(4.0, 0, -13.0)}
 const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack": 5.4, "horse": 5.0}
 ## For a place this picture has never heard of: something under a cloth, here.
 const SPARE: Array[Vector3] = [Vector3(-6.2, 0, -12.8), Vector3(-19.0, 0, -12.6), Vector3(18.5, 0, -12.0)]
@@ -159,7 +159,7 @@ func _ground() -> void:
 	var road := MeshKit.new()
 	_path(road, [Vector2(-40, -11.5), Vector2(-17, -9.9), Vector2(-6, -10.4), Vector2(5, -9.9), Vector2(17, -9.0), Vector2(40, -10.5)], 1.5)
 	_path(road, [Vector2(-11.5, -10.0), Vector2(-12.3, -12.6)], 0.8)
-	_path(road, [Vector2(0.6, -10.0), Vector2(1.0, -14.0), Vector2(0.0, -17.6)], 0.9)
+	_path(road, [Vector2(0.6, -10.0), Vector2(-0.4, -14.0), Vector2(-2.0, -17.6)], 0.9)
 	_path(road, [Vector2(11.5, -9.5), Vector2(11.9, -12.0)], 0.8)
 	_add(road, _flat(Color("8197a3"))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for r in 3: # hills
@@ -325,42 +325,29 @@ func _landmarks() -> void:
 		_lamps[id] = l
 
 
-## A horse of planks on wheels, before a gate that is just too low for it.
+## The horse itself, as it is in its own nights, only small. It is boarded up on this side, but for one gap to look out of.
 func _horse(mid: Vector3) -> void:
-	var kit := MeshKit.new()
-	var wood := Color("a3835f")
-	var dark := Color("6a5645")
-	var t := Transform3D(Basis(Vector3.UP, 0.22), mid)
-	var part := func(at: Vector3, size: Vector3, lean: float, tone: Color, seed_: int) -> void:
-		kit.box(t * Transform3D(Basis(Vector3.BACK, lean), at), size, tone * (0.84 + 0.22 * MeshKit.rnd(seed_, 3)), 0.05, seed_)
-	part.call(Vector3(0, 0.62, 0), Vector3(4.0, 0.2, 1.7), 0.0, dark, 1) # what it stands on
-	for x: float in [-1.45, 1.45]:
-		for z: float in [-0.98, 0.98]:
-			kit.bar(t * Vector3(x, 0.45, z - 0.09), t * Vector3(x, 0.45, z + 0.09), 0.45, 0.45, 12, dark * 1.15)
-			kit.bar(t * Vector3(x, 0.45, z - 0.13), t * Vector3(x, 0.45, z + 0.13), 0.12, 0.12, 8, wood)
-	for i in 4:
-		var x := -1.15 if i < 2 else 1.0
-		var z := -0.42 if i % 2 else 0.42
-		part.call(Vector3(x, 1.35, z), Vector3(0.36, 1.4, 0.34), 0.06 if i < 2 else -0.05, wood, 10 + i)
-	for row in 5: # the belly, in planks around
-		for side: float in [-1.0, 1.0]:
-			var a := (row + 0.5) / 5.0 * PI
-			kit.box(t * Transform3D(Basis(Vector3.RIGHT, side * a), Vector3(-0.1, 2.55 + cos(a) * 0.78, side * sin(a) * 0.72)), Vector3(3.1, 0.09, 0.52), wood * (0.72 + 0.34 * MeshKit.rnd(row, int(side), 6)), 0.04, row * 2 + int(side))
-	for x: float in [-1.62, 1.42]:
-		part.call(Vector3(x, 2.55, 0), Vector3(0.12, 1.25, 1.15), 0.0, dark * 1.2, 20)
-	part.call(Vector3(1.75, 3.55, 0), Vector3(0.72, 1.9, 0.56), -0.5, wood, 21) # neck and head
-	part.call(Vector3(2.45, 4.3, 0), Vector3(1.25, 0.56, 0.5), -0.42, wood * 1.05, 22)
-	for z: float in [-0.16, 0.16]:
-		part.call(Vector3(2.08, 4.82, z), Vector3(0.14, 0.42, 0.12), 0.15, dark, 23)
-		kit.ball(t * Transform3D(Basis.IDENTITY, Vector3(2.4, 4.45, z * 1.7)), Vector3(0.07, 0.08, 0.04), 4, 6, Color("14181f"))
-	for i in 5: # the mane and the tail
-		part.call(Vector3(1.05 + i * 0.2, 3.15 + i * 0.38, 0), Vector3(0.34, 0.3, 0.14), -0.5, dark * 0.9, 30 + i)
-	part.call(Vector3(-1.95, 2.45, 0), Vector3(0.2, 1.3, 0.2), -0.28, dark * 0.9, 40)
-	kit.bar(t * Vector3(2.0, 0.6, 0), t * Vector3(3.6, 0.08, 0.5), 0.04, 0.04, 5, Color("b5a98e")) # the rope it was pulled by
-	for z: float in [-2.0, 2.4]: # the gate
-		kit.box(Transform3D(Basis.IDENTITY, mid + Vector3(3.9, 1.9, z)), Vector3(0.5, 3.8, 0.5), Color("6c757c"), 0.08, int(z * 3.0))
-	kit.box(Transform3D(Basis.IDENTITY, mid + Vector3(3.9, 3.9, 0.2)), Vector3(0.45, 0.34, 5.6), dark, 0.05, 9)
-	_add(kit)
+	const SMALL := 0.4
+	var body := HorseBody.new()
+	add_child(body)
+	body.dress(1)
+	body.scale = Vector3.ONE * SMALL
+	body.basis = (Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.UP, 0.1)).scaled(Vector3.ONE * SMALL) # a little on its back wheels, or one would only see its crown
+	body.position = mid - body.basis * Vector3(6.0, HorseBody.GROUND, -1.6)
+	var boards := MeshKit.new()
+	var board := func(from: float, to: float, top: float, z: float, seed_: int) -> void:
+		BarrelBody.beam(boards, Vector3(from, top - 0.96, z), Vector3(to, top, z + 0.12), 0, 0.0, MeshKit.rnd(seed_, 5))
+	for row in 6: # across everything that is open towards us
+		var in_ := 0.55 if row in [0, 5] else 0.0
+		board.call(0.5 + in_, 4.3 if row in [1, 2, 3] else 6.0, 3.0 - row * 0.99, 0.03, row)
+		board.call(7.6 if row in [1, 2, 3] else 6.05, 11.5 - in_, 3.0 - row * 0.99, 0.03, row + 20)
+	for row in 4: # and the neck and the head, behind the eye
+		board.call([9.4, 9.4, 8.8, 7.8][row], [12.6, 13.9, 13.9, 12.7][row], 7.0 - row * 0.99, -0.2, row + 40)
+	HayProps.instance(boards, body.outer, body)
+	var rope := MeshKit.new() # nobody is pulling at the moment
+	rope.bar(mid + Vector3(2.5, 0.5, 1.0), mid + Vector3(3.7, 0.06, 1.5), 0.045, 0.045, 5, Color("a99b7c"))
+	rope.bar(mid + Vector3(3.7, 0.06, 1.5), mid + Vector3(4.5, 0.05, 1.1), 0.045, 0.045, 5, Color("a99b7c"))
+	_add(rope)
 
 
 func _covered(mid: Vector3) -> void:
@@ -703,7 +690,7 @@ func _peep(dt: float) -> void:
 	hider.visible = _peek_at != "" and _peek > 0.0
 	if not hider.visible:
 		return
-	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75), "horse": Vector3(-0.3, 3.0, 0.25)}.get(_peek_at, Vector3(0, 0.1, 1.9))
+	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75), "horse": Vector3(-0.05, 1.75, 0.55)}.get(_peek_at, Vector3(0, 0.1, 1.9))
 	var ease_ := 1.0 - pow(1.0 - _peek, 3.0)
 	hider.place_at(spots[_peek_at] + out + Vector3(0, -1.1 * (1.0 - ease_), 0), true)
 	hider.act(dt, 0.1, 0.1, sin(_time * 1.3) * 0.6, "", 0.0, 0.7)

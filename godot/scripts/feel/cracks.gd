@@ -32,7 +32,7 @@ func _ready() -> void:
 
 
 func show_light(s: GameState, frame: Dictionary, lantern: Vector3, on: bool) -> void:
-	_bars.visible = on and s != null and not (s is BarrelState or s is HaystackState)
+	_bars.visible = on and s != null and not (s is BarrelState or s is HaystackState or s is HorseState)
 	if not _bars.visible:
 		return
 	if s.grid != _grid:

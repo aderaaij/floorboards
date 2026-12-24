@@ -27,6 +27,8 @@ var _rider: float = 0.0
 var _saw: float = 0.0
 var _night: float = 0.0
 var _escape: float = 0.0
+var _quiet: bool = false # Only the outcome is wanted: no frames.
+var _flaw: float = 0.0 # How bad the last thing was that went wrong.
 var _near: float = 1.0 # How near the nearest miss was: 0 is a hair, 1 is too far to mention.
 
 
@@ -55,29 +57,7 @@ func run() -> SearchResult:
 	for i in _checks.size():
 		_check = i
 		var c := _checks[i]
-		var fine := true
-		match String(c.kind):
-			"hill":
-				fine = _do_hill(c)
-			"rut":
-				fine = _do_rut(c)
-			"rider":
-				fine = _do_rider(c)
-			"gate":
-				fine = _do_gate(c)
-			"tail":
-				fine = _do_tail(c)
-			"mouth":
-				fine = _do_mouth(c)
-			"light":
-				fine = _do_light(c)
-			"knock":
-				fine = _do_knock(c)
-			"spear":
-				fine = _do_spear(c)
-			"out":
-				fine = _do_out(c)
-		if not fine:
+		if not _do(c):
 			return _result
 	_check = -1
 	if _escape == 0.0:
@@ -88,6 +68,47 @@ func run() -> SearchResult:
 	if _result.closest == "":
 		_result.closest = "Nobody suspected a thing. Well, one of them did."
 	return _result
+
+
+func _do(c: Dictionary) -> bool:
+	match String(c.kind):
+		"hill":
+			return _do_hill(c)
+		"rut":
+			return _do_rut(c)
+		"rider":
+			return _do_rider(c)
+		"gate":
+			return _do_gate(c)
+		"tail":
+			return _do_tail(c)
+		"mouth":
+			return _do_mouth(c)
+		"light":
+			return _do_light(c)
+		"knock":
+			return _do_knock(c)
+		"spear":
+			return _do_spear(c)
+		"out":
+			return _do_out(c)
+	return true
+
+
+## How much is wrong with this horse, for somebody looking for a better one: every check is played, also after one that
+## found the player. 0 when run() would find nobody. Makes no frames, so it is quick.
+func flaws() -> float:
+	_quiet = true
+	var sum := 0.0
+	for i in _checks.size():
+		_check = i
+		_flaw = 1.0
+		if _do(_checks[i]):
+			continue
+		sum += _flaw
+		if _result.kind == "sawn": # There is no going on from here.
+			return sum + _checks.size() - i
+	return sum
 
 
 ## The horse once this many checks are over, found or not. Without frames.
@@ -141,6 +162,8 @@ func _do_hill(c: Dictionary) -> bool:
 	for i in range(1, LEAD + 1):
 		_way = from + HILL * 0.36 * i / LEAD
 		_show("pull", float(c.minutes) / 60.0)
+	if _quiet:
+		return HorseRide.tilt(_s, c.dir, _ids, false).noise == null
 	var was_seat := _s.seat.duplicate()
 	var before: HorseState = _s.copy()
 	var ids := _ids.duplicate()
@@ -178,7 +201,8 @@ func _do_hill(c: Dictionary) -> bool:
 	if int(t.near) > 0:
 		_miss(0.35, "Something slid one tile, just too short to hear.")
 	elif was_seat != _s.seat:
-		_miss(0.5, "You slid through the whole horse, and the straw said nothing.")
+		var far := absi(was_seat[0].x - _s.seat[0].x)
+		_miss(0.5, "You slid through the whole horse, and the straw said nothing." if far >= 6 else "You slid, and the straw said nothing.")
 	for i in range(1, LEAD + 1):
 		_way = from + HILL * lerpf(0.64, 1.0, float(i) / LEAD)
 		_show("pull", float(c.minutes) / 60.0)
@@ -219,6 +243,7 @@ func _roll(c: Dictionary, far: float, lean: int, frames: int, pose: String) -> b
 		_way = from + far * i / frames
 		_show(pose, float(c.minutes) / 60.0)
 		if tips and i * 2 >= frames:
+			_flaw = 1.0 + 0.12 * (absi(lean) - int(c.limit))
 			var front := lean > 0
 			var hint := "It was %d too heavy %s. " % [absi(lean), "in front" if front else "at the tail"]
 			if not _s.head and not front:
@@ -294,6 +319,11 @@ func _do_saw(gone: Callable, what: String, c: Dictionary) -> bool:
 		if gone.call(p) and (_s.grid[i] == T.STONE or _s.grid[i] == T.STRAW) and spilt == null:
 			spilt = p
 			stone = _s.grid[i] == T.STONE
+	if _quiet and spilt != null:
+		_flaw = 0.6
+		for i in _s.grid.size():
+			if gone.call(_s.pos(i)) and (_s.grid[i] == T.STONE or _s.grid[i] == T.STRAW):
+				_flaw += 0.2 if _s.grid[i] == T.STRAW else 0.3
 	_change(c)
 	_saw = 0.0
 	if spilt != null:
@@ -359,6 +389,10 @@ func _do_light(c: Dictionary) -> bool:
 		for i in 2:
 			_show("light", minutes / 24.0, 1)
 		if not line.is_empty() and _s.seat.has(line[-1]):
+			if _quiet:
+				_flaw = 0.5 * HorseRide.light_from_below(_s, c.from, c.to).filter(func(p: Vector3i) -> bool: return _s.seat.has(p)).size() + 0.2
+				_lit = PackedInt32Array()
+				return false
 			return _found("\"It has buttons.\"", "seen", line[-1], line, "The light came up through the floor, and found you",
 				"It shines up between the planks until something stops it. Straw will do.")
 		for q in _s.seat:
@@ -388,6 +422,12 @@ func _do_knock(c: Dictionary) -> bool:
 			_show("knock", minutes / 30.0, 1)
 		_knock = -1
 		if _is_dull(p) != dull:
+			if _quiet:
+				var odd := 0
+				for k in range(int(c.from), int(c.to) + 1):
+					odd += 1 if _is_dull(Vector3i(k, int(c.row), 0)) else 0
+				_flaw = 0.5 + 0.12 * mini(odd, int(c.to) - int(c.from) + 1 - odd)
+				return false
 			var you := _s.seat.has(p) or _s.seat.has(p - Vector3i(1, 0, 0))
 			return _found("Tock, tock, %s. \"Again.\"" % ("tock" if dull else "tup"), "knock", p, [p - Vector3i(1, 0, 0), p] as Array[Vector3i], "One knock sounded different",
 				("You sound like a full sack. " if you else "") + "A hollow horse is fine, and so is a full one. He does not like a horse that is both.")
@@ -420,7 +460,7 @@ func _do_spear(c: Dictionary) -> bool:
 		var next := from + dir * path.size()
 		for q in _s.seat:
 			if q == next + dir:
-				_miss(0.02, "The spear stopped in the brace right in front of you.")
+				_miss(0.02, "The spear stopped %s right in front of you." % ("at the stone" if _s.tile(next) == T.STONE else "in the brace"))
 	_caption = "It hums for a while. They tell him to stop that."
 	for i in 12:
 		_show("throw", 0.05, 1)
@@ -466,6 +506,8 @@ func _miss(how_near: float, text: String) -> void:
 
 
 func _walk(to: Vector3, frames: int) -> void:
+	if _quiet:
+		return
 	var from := _where
 	for i in range(1, frames + 1):
 		_where = from.lerp(to, float(i) / frames)
@@ -473,6 +515,8 @@ func _walk(to: Vector3, frames: int) -> void:
 
 
 func _show(pose: String, minutes: float = 0.0, facing: int = 1) -> void:
+	if _quiet:
+		return
 	_minute += minutes
 	if pose == "pull":
 		_where = Vector3(18.0, GROUND, 0.0)
@@ -495,6 +539,8 @@ func _found(caption: String, kind: String, at: Vector3i, path: Array[Vector3i], 
 	_result.hint = hint
 	_result.failed_check = _check
 	_result.closest = ""
+	if _quiet:
+		return false
 	_show(_result.frames[-1].pose)
 	_result.frames[-1].caption = ""
 	for i in FOUND_BEAT:

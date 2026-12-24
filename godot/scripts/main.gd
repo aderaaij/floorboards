@@ -226,6 +226,7 @@ func _enter(id: String) -> void:
 	if evening.visit == 0:
 		NightBook.begin(id, evening)
 	hud.set_place(jobs, state.depth, view)
+	hud.checks.they = view.they
 	if was.get("phase", "") == "end":
 		view.begin_dawn(true)
 		_ending()
@@ -466,7 +467,7 @@ func _brief() -> void:
 		text += " Your old hideout is gone. You begin again from here." if Progress.same(evening, NightBook.scratch(place, state.night)) \
 			else " Your hideout is still here. The search has changed."
 	hud.open_card(n.title, text, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work", other,
-		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else 1, "checks": n.checks})
+		{"night": state.night, "nights": place.night_count(), "men": 3 if "friends" in str(n.title) else view.men, "checks": n.checks})
 	_seat_card.call_deferred()
 	audio.cue("card_open")
 	coach.brief()
@@ -788,7 +789,7 @@ func _finish() -> void:
 	phase = "found" if result.found else "survived"
 	_outcome = phase
 	_over_for = 0.0
-	hud.result_title.text = result.title if result.found else "He did not find you"
+	hud.result_title.text = result.title if result.found else "They did not find you" if view.they else "He did not find you"
 	hud.result_hint.text = result.hint if result.found else view.near_words(result)
 	if result.found:
 		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the gap again"

@@ -45,6 +45,8 @@ func _init(place: Place, state: GameState, result: SearchResult, tempo: Callable
 			_read_barrel()
 		"haystack":
 			_read_haystack()
+		"horse":
+			_read_horse()
 	_read_air()
 	_choose()
 	_time(tempo)
@@ -56,7 +58,7 @@ func _find_checks() -> void:
 	for i in _frames.size():
 		if caught < 0 and _frames[i].pose == "found":
 			caught = i
-		if leaves < 0 and (_frames[i].caption as String).begins_with("Nothing. "):
+		if leaves < 0 and _is_leaving(_frames[i].caption):
 			leaves = i
 	var from := 0
 	for n in _checks.size():
@@ -70,6 +72,11 @@ func _find_checks() -> void:
 		starts.append(at)
 		if at >= 0:
 			from = at + 1
+
+
+## What is said when there is nothing more to be afraid of. In the horse they sleep, or go in to eat.
+static func _is_leaving(caption: String) -> bool:
+	return caption.begins_with("Nothing. ") or caption == "All asleep." or caption.begins_with("They go in to eat.")
 
 
 ## The well only counts its checks on the last night. On the others the pose tells which one it is.
@@ -362,6 +369,104 @@ static func _scent_near(s: HaystackState, smell: Dictionary, side: String) -> bo
 		if smell.cost[i] <= smell.strength and absi(p.x - nose.x) + absi(p.y - nose.y) <= 2:
 			return true
 	return false
+
+
+## Check by check, on the horse as it was when each of them began. All places are in the horse, wherever it is by then.
+func _read_horse() -> void:
+	for n in _checks.size():
+		var first: int = starts[n]
+		if first < 0 or (caught >= 0 and check_at(caught) == n):
+			continue
+		var c: Dictionary = _checks[n]
+		var last := first
+		while last + 1 < _frames.size() and _frames[last + 1].check == n:
+			last += 1
+		var s := _horse_in(_frames[first])
+		var me := s.seat[0]
+		match String(c.kind):
+			"hill":
+				_read_hill(s, c, first, last)
+			"rut", "rider":
+				var lean := HorseRide.lean(s) + (HorseRide.rider(c.column) if c.kind == "rider" else 0)
+				if absi(lean) == int(c.limit): # the wheel that everything rests on
+					_miss((first + last) / 2, 0.1, "One more to the %s, and it would have gone over." % ("front" if lean > 0 else "tail"),
+						Vector3(HorseBody.FRONT if lean > 0 else HorseBody.REAR, -2.6, -0.5))
+			"gate", "tail":
+				var dir := Vector3i(0, 1, 0) if c.kind == "gate" else Vector3i(1, 0, 0)
+				for i in range(first, last + 1):
+					if _frames[i].pose != "look":
+						continue
+					var open_ := _horse_in(_frames[i])
+					var seen: PackedInt32Array = _frames[i].lit
+					for p in open_.seat:
+						var q := p - dir
+						if open_.tile(q) == HorseState.Tile.STRAW and (seen.has(open_.idx(q - dir)) or open_.tile(q - dir) == HorseState.Tile.HULL):
+							_miss(mini(i + 6, last), 0.1, "They looked straight at the straw you were behind.", MeshKit.at(q))
+					break
+			"light":
+				for i in range(first, last + 1):
+					for p in s.seat:
+						var under := p + Vector3i(0, 1, 0)
+						if _frames[i].pose == "light" and absf(_frames[i].soldier.x - p.x) < 0.1 and s.tile(under) == HorseState.Tile.STRAW \
+								and (under.y == HorsePlace.FLOOR or (_frames[i].lit as PackedInt32Array).has(s.idx(under + Vector3i(0, 1, 0)))):
+							_miss(i, 0.4, "There was one layer of straw between you and the lantern.", MeshKit.at(under))
+			"knock":
+				for i in range(first, last + 1):
+					for p in s.seat:
+						if absi(p.y - int(c.row)) == 1 and _frames[i].knock == p.x:
+							_miss(i, 0.3, "He knocked right beside you, and thought of something else.", MeshKit.at(Vector3i(p.x, c.row, 0)))
+			"spear":
+				for i in range(first, last + 1):
+					if not (_frames[i].spear as Dictionary).is_empty() and _frames[i].spear.stuck:
+						_read_spear(s, c, i)
+						break
+			"out":
+				if _result.closest.begins_with("You ate"):
+					for i in range(first, last + 1):
+						if _frames[i].escape > 0.12:
+							_miss(i, 0.6, _result.closest, MeshKit.at(me), false)
+							break
+
+
+func _horse_in(f: Dictionary) -> HorseState:
+	var s := _state.copy() as HorseState
+	s.grid = f.grid
+	s.seat.assign(f.seat)
+	s.player = s.seat[0]
+	s.head = f.head
+	s.tail = f.tail
+	return s
+
+
+func _read_hill(s: HorseState, c: Dictionary, first: int, last: int) -> void:
+	var was := s.seat[0]
+	var ids := PackedInt32Array()
+	ids.resize(s.grid.size())
+	var t := HorseRide.tilt(s, c.dir, ids, false)
+	var rest := first # the frame in which everything has come to lie
+	for i in range(first + 1, last + 1):
+		if _frames[i].ids != _frames[i - 1].ids or _frames[i].seat != _frames[i - 1].seat:
+			rest = i
+	if rest == first:
+		return
+	if int(t.near) > 0:
+		_miss(rest, 0.35, "Something slid one tile, just too short to hear.", MeshKit.at(s.seat[0]), false)
+	elif was != s.seat[0]:
+		_miss(rest, 0.5, "You slid through the whole horse, and the straw said nothing." if absi(was.x - s.seat[0].x) >= 6 else "You slid, and the straw said nothing.", MeshKit.at(s.seat[0]))
+
+
+func _read_spear(s: HorseState, c: Dictionary, frame: int) -> void:
+	var t := HorseRide.throw_spear(s, c.from, c.dir, c.reach)
+	var path: Array[Vector3i] = t.path
+	var next: Vector3i = (c.from as Vector3i) + (c.dir as Vector3i) * path.size()
+	if t.wood and s.seat.has(next + (c.dir as Vector3i)):
+		_miss(frame, 0.02, "The spear stopped %s right in front of you." % ("at the stone" if s.tile(next) == HorseState.Tile.STONE else "in the brace"), MeshKit.at(next))
+		return
+	for k in range(path.size() - 1, -1, -1):
+		for q in s.seat:
+			if absi(q.x - path[k].x) + absi(q.y - path[k].y) == 1:
+				_miss(frame, 0.05, "The spear went by so close that you could have held it.", MeshKit.at(path[k]))
+				return
 
 
 func _read_air() -> void:

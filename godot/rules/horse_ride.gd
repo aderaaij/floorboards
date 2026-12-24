@@ -54,8 +54,8 @@ static func is_hard(t: int) -> bool:
 ## Lets everything loose slide to the tail (dir -1) or to the chest (1), one tile at a time. Changes s. ids: what lies in each
 ## tile, kept in step. {steps: how it looked after each step, as {grid, ids, seat}; noise: Vector3i or null, the first thing
 ## that was heard; from: Vector3i, where that began; you: it was the player; hurt: a stone ran into the player;
-## near: how far the furthest quiet one slid onto something hard}.
-static func tilt(s: HorseState, dir: int, ids: PackedInt32Array) -> Dictionary:
+## near: how far the furthest quiet one slid onto something hard}. tell: false leaves the steps empty.
+static func tilt(s: HorseState, dir: int, ids: PackedInt32Array, tell := true) -> Dictionary:
 	var w := s.width
 	var size := s.grid.size()
 	var moved := PackedInt32Array()
@@ -107,7 +107,7 @@ static func tilt(s: HorseState, dir: int, ids: PackedInt32Array) -> Dictionary:
 				fell[to] = 1 if by == w else 0
 				began[to] = began[i]
 				busy = true
-		if busy:
+		if busy and tell:
 			steps.append({"grid": s.grid.duplicate(), "ids": ids.duplicate(), "seat": s.seat.duplicate()})
 	var out := {"steps": steps, "noise": null, "from": Vector3i.ZERO, "you": false, "hurt": false, "near": 0}
 	for i in size:

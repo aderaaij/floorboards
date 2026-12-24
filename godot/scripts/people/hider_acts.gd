@@ -3,12 +3,13 @@ extends RefCounted
 ## What the hider does while you think, after a job, when he comes near and when he has gone.
 
 const LONG := {"hands": 2.2, "nose": 1.3, "scarf": 1.6, "drum": 2.6, "neck": 2.4, "nod": 4.4, "hair": 1.6, "up": 2.4, "shoe": 2.2,
-	"dig": 0.85, "press": 0.8, "wipe": 1.6, "shake": 1.2, "feet": 1.7, "sneeze": 2.4, "straw": 2.2}
+	"dig": 0.85, "press": 0.8, "wipe": 1.6, "shake": 1.2, "feet": 1.7, "sneeze": 2.4, "straw": 2.2,
+	"planks": 4.2, "heart": 3.4, "grip": 1.6}
 ## For when nothing asks for anything, by place: earth, wine or hay.
 const WAYS := {"well": ["hands", "up", "drum", "scarf", "nose", "nod", "neck", "shoe"], "barrel": ["feet", "hands", "up", "scarf", "drum", "neck", "nose", "nod"],
 	"haystack": ["straw", "up", "hair", "nose", "drum", "sneeze", "scarf", "nod"],
-	"horse": ["hands", "up", "nose", "drum", "scarf", "neck", "hair", "nod"]}
-const AFTER := {"well": ["wipe", "shake"], "barrel": ["feet", "wipe", "shake"], "haystack": ["straw", "wipe", "sneeze"], "horse": ["wipe", "shake"]}
+	"horse": ["planks", "up", "heart", "straw", "hands", "grip", "drum", "nod"]}
+const AFTER := {"well": ["wipe", "shake"], "barrel": ["feet", "wipe", "shake"], "haystack": ["straw", "wipe", "sneeze"], "horse": ["wipe", "heart", "straw"]}
 
 var head := Vector3.ZERO
 var chest := Vector3.ZERO
@@ -184,6 +185,38 @@ func play(what: String, t: float, towards: Vector3) -> void:
 			head = Vector3(0.12 * out, 0.1, -0.08) * w
 			eyes = Vector2(0.4, -0.5) * w * out
 			follow = 1.0 - 0.8 * w
+		"planks": # counted, one by one, and then there is one too many
+			var nth := minf(floorf(t / 0.42), 7.0)
+			var tap := 1.0 - minf(1.0, fposmod(t, 0.42) / 0.16)
+			var lost := smoothstep(3.0, 3.3, t) * w
+			_r(Vector3(0.1 + 0.012 * nth, 0.12 + 0.035 * nth, 0.27 - 0.02 * tap), "chest", w * (1.0 - lost))
+			head = Vector3(0.1 - 0.06 * nth, -0.12 - 0.02 * nth, 0.2 * lost) * w
+			eyes = Vector2(0.5, -0.3 + 0.16 * nth) * w * (1.0 - lost)
+			gape = 0.12 * tap * w
+			brow = lost
+			worry = 0.4 * lost
+			follow = 1.0 - w
+		"heart": # a hand flat on the wood, where a horse would have one
+			var beat := maxf(BodyRig.swell(fposmod(t, 1.1), 0.2, 0.05, 0.12), 0.7 * BodyRig.swell(fposmod(t, 1.1) - 0.26, 0.2, 0.05, 0.12))
+			_l(Vector3(-0.16, 0.25, 0.2 + 0.014 * beat), "chest", w)
+			head = Vector3(0.05, 0.22, 0.2) * w
+			lids = 1.0 - 0.8 * w
+			grin = 0.35 * w
+			follow = 1.0 - w
+		"grip": # would that hold, in a bend?
+			hold(w * 0.9, 0.0, t)
+
+
+## Both arms out against the wood, and leaning the other way. k: how hard. side: -1 to 1, where the road is throwing them.
+func hold(k: float, side: float, clock: float) -> void:
+	var shiver := 0.006 * sin(clock * 27.0)
+	_l(Vector3(-0.24, 0.2 + shiver, 0.13), "chest", maxf(left_w, k))
+	_r(Vector3(0.24, 0.2 - shiver, 0.13), "chest", maxf(right_w, k))
+	head.z -= 0.22 * side * k
+	chest.z -= 0.12 * side * k
+	shrug = maxf(shrug, 0.02 * k)
+	lids = lerpf(lids, 0.55, k * absf(side))
+	worry = maxf(worry, 0.7 * k)
 
 
 ## He is close by: smaller, both hands over the mouth, and no breath at all.
@@ -282,5 +315,8 @@ func relief(t: float, clock: float, keeps: String) -> void:
 				lids -= 0.5 * up
 				if t > 9.0 and t < 10.4:
 					head.y = 0.2 * sin((t - 9.0) * 9.0) * BodyRig.swell(t - 9.0, 1.4)
+			"toy": # it trots a little way through the air, on a knee that is not there
+				_r(right + Vector3(0.05 * sin(clock * 1.7), 0.012 * absf(sin(clock * 6.8)), 0) * hold, "chest", 1.0)
+				eyes = Vector2(sin(clock * 1.7) * 0.5, -0.4) * hold
 			"apple":
 				eyes.y = -0.4 * hold

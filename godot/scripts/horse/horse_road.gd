@@ -6,8 +6,9 @@ extends Node3D
 const HEAR := 4.6 ## How high a hill is.
 const LOW_GATE := 9.35 ## Under its beam. The horse is higher, until they saw.
 const EYE := Vector3(17, 3.5, 42)
-const PATH: Array[Vector2] = [Vector2(66, -120), Vector2(30, -104), Vector2(46, -84), Vector2(22, -66), Vector2(34, -48), Vector2(17, -34), Vector2(26, -20),
-	Vector2(20.5, -9), Vector2(18.5, -1.5)]
+## Between the horse's nose and the edge of the picture, seen from where the evening is spent.
+const PATH: Array[Vector2] = [Vector2(24.6, -120), Vector2(16.6, -104), Vector2(22.6, -88), Vector2(16.4, -72), Vector2(21.4, -56), Vector2(17.2, -42), Vector2(20.0, -28),
+	Vector2(20.4, -15), Vector2(18.5, -1.5)]
 const STONE := Color("6d7a84")
 const YARD := 30.0
 
@@ -20,15 +21,16 @@ var _made: Node3D
 var _posts: Array[MeshInstance3D] = []
 var _path := PackedVector3Array()
 var _long := PackedFloat32Array()
-var _rider: Node3D
-var _rider_glow: Sprite3D
+var _party: RoadParty ## They, on their way to it.
+var _mist: Array[MeshInstance3D] = []
+var _weather := Weather.new()
 var _preview: MeshInstance3D
 var _smoke: Array[Node3D] = []
 var _built := []
 
 
 func _ready() -> void:
-	_make_rider()
+	_make_party()
 
 
 ## Lays out the road for these checks. Without any the horse is in the yard already.
@@ -63,7 +65,30 @@ func set_journey(checks: Array) -> void:
 	if total > 0.0:
 		_gatehouse(-15.0, false)
 	_yard()
+	_banks()
 	_lay_path()
+
+
+## Mist in the hollows, as much as the night has. It lies along the whole way and stays where it is.
+func _banks() -> void:
+	_mist.clear()
+	for b: Array in [[-27.0, 2.6, 0.5], [-46.0, 4.0, 0.7], [-70.0, 5.4, 0.9], [-104.0, 7.5, 1.0]]:
+		var m := Scenery.bank(Vector2(total + 340.0, b[1]), b[2])
+		m.position = Vector3(total * 0.5, ground(total * 0.5, b[0]) + float(b[1]) * 0.34, b[0])
+		_made.add_child(m)
+		_mist.append(m)
+	set_weather(_weather)
+
+
+## Only the look of things.
+func set_weather(w: Weather) -> void:
+	_weather = w
+	for i in _mist.size():
+		var mat := _mist[i].material_override as ShaderMaterial
+		mat.set_shader_parameter("wind", w.wind)
+		mat.set_shader_parameter("amount", w.mist)
+		mat.set_shader_parameter("colour", w.haze.lerp(w.tint, 0.22))
+		_mist[i].visible = Graphics.level > 0 or i % 2 == 0
 
 
 ## The road itself.
@@ -74,6 +99,16 @@ func height(x: float) -> float:
 	for r in _ruts:
 		y -= 0.62 * exp(-pow((x - r) / 0.95, 2.0))
 	return y
+
+
+## Where the ruts are, along the road.
+func ruts() -> PackedFloat32Array:
+	return _ruts
+
+
+## How far the horse has come when its nose is under the beam of the last gate.
+func gate_at() -> float:
+	return _gate - 13.0 if total > 0.0 else INF
 
 
 ## Smooth, without the ruts: for everything beside it.
@@ -154,6 +189,12 @@ func _in_yard(x: float, z: float) -> bool:
 	return x > _gate - 2.0 and x < _gate + YARD + 6.0 and z > -30.0
 
 
+## Would a tree here stand before the road they come along?
+func _in_sight(x: float, z: float) -> bool:
+	var side := (x - EYE.x) / (EYE.z - z)
+	return side > -0.05 and side < 0.09
+
+
 func _tree_material(tint: Color) -> ShaderMaterial:
 	var m := _flat(tint)
 	m.set_shader_parameter("palette", preload("res://assets/models/halloweenbits_texture.png"))
@@ -171,7 +212,7 @@ func _verge() -> void:
 		for i in int(long * (0.75 if k < 2 else 0.12)):
 			var x := -65.0 + MeshKit.rnd(i, k, 31) * long
 			var z := -15.0 - pow(MeshKit.rnd(i, k, 32), 1.4) * 80.0
-			if _in_yard(x, z) or (x > -20.0 and x < 0.0 and z > -24.0) or (k < 2 and sin(x * 0.09 + z * 0.05) < -0.35):
+			if _in_yard(x, z) or (x > -20.0 and x < 0.0 and z > -24.0) or (k < 2 and (sin(x * 0.09 + z * 0.05) < -0.35 or _in_sight(x, z))):
 				continue
 			var tall := (4.5 + MeshKit.rnd(i, k, 33) * 5.0 + (3.0 if k == 2 else 0.0)) / mesh.get_aabb().size.y
 			places.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3.ONE * tall), Vector3(x, ground(x, z) - 0.15, z)))
@@ -352,19 +393,12 @@ func _wisp(at: Vector3) -> Node3D:
 
 # --- The clock ---------------------------------------------------------------------------------------------------
 
-func _make_rider() -> void:
-	_rider = Node3D.new()
-	add_child(_rider)
-	_rider_glow = Scenery.glow_sprite(1.0)
-	(_rider_glow.material_override as StandardMaterial3D).no_depth_test = false
-	_rider_glow.position.y = 2.2
-	_rider.add_child(_rider_glow)
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffb858")
-	light.omni_range = 16.0
-	light.light_energy = 2.2
-	light.position.y = 3.0
-	_rider.add_child(light)
+func _make_party() -> void:
+	_party = RoadParty.new()
+	add_child(_party)
+	for s: Sprite3D in [_party._glow, _party._core]: # the horse can stand before it
+		(s.material_override as StandardMaterial3D).no_depth_test = false
+	_party.set_people(3)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.8
 	ring.outer_radius = 1.0
@@ -379,7 +413,7 @@ func _make_rider() -> void:
 	_preview.rotation.x = PI / 2
 	_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_preview)
-	_rider.visible = false
+	_party.visible = false
 	_preview.visible = false
 
 
@@ -424,9 +458,9 @@ func set_night(minutes: float) -> void:
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:
-	_rider.visible = on_road
-	_rider.position = path_at(way)
-	_rider_glow.pixel_size = _rider.position.distance_to(EYE) * 0.075 * (1.0 + way * 0.3) / 256.0
+	_party.visible = on_road
+	var at := path_at(way)
+	_party.put(at, path_at(way + 0.004) if way < 0.99 else at * 2.0 - path_at(way - 0.004), at.distance_to(EYE), way, 1.0)
 	for p in _posts:
 		p.visible = on_road and float(p.get_meta("way")) > way
 	_preview.visible = on_road and ghost >= 0.0

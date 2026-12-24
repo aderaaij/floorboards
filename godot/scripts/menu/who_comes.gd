@@ -17,7 +17,8 @@ func show_checks(checks: Array, men_: int) -> void:
 	men = men_
 	things.clear()
 	for c: Dictionary in checks:
-		var t: String = {"climb": "rope", "smoke": "pot", "poke": "rod", "pour": "jug", "stab": "fork", "dog": "dog", "cart": "cart", "cut": "shears"}.get(c.get("kind", ""), "")
+		var t: String = {"climb": "rope", "smoke": "pot", "poke": "rod", "pour": "jug", "stab": "fork", "dog": "dog", "cart": "cart", "cut": "shears",
+			"hill": "rope", "gate": "saw", "tail": "saw", "spear": "spear"}.get(c.get("kind", ""), "")
 		if t and not t in things:
 			things.append(t)
 	queue_redraw()
@@ -26,7 +27,7 @@ func show_checks(checks: Array, men_: int) -> void:
 func _draw() -> void:
 	var x := 18.0
 	for i in men:
-		_man(Vector2(x, 70), 1.0 - 0.06 * (i % 2), i == 0, "rod" if i == 0 and "rod" in things else "fork" if i == 0 and "fork" in things else "")
+		_man(Vector2(x, 70), 1.0 - 0.06 * (i % 2), i == 0, "spear" if i == men - 1 and "spear" in things else "rod" if i == 0 and "rod" in things else "fork" if i == 0 and "fork" in things else "")
 		x += 40.0 if i == 0 else 30.0
 	x += 8.0
 	for t in things:
@@ -57,6 +58,13 @@ func _draw() -> void:
 				for w: float in [11.0, 35.0]:
 					draw_arc(Vector2(x + w, 62), 8.0, 0, TAU, 18, INK, 2.2, true)
 				x += 58.0
+			"saw":
+				draw_line(Vector2(x, 60), Vector2(x + 34, 60), INK, 5.0)
+				for k in 7:
+					draw_colored_polygon([Vector2(x + k * 5, 62), Vector2(x + k * 5 + 4, 62), Vector2(x + k * 5 + 2, 67)], INK)
+				for e: float in [0.0, 34.0]:
+					draw_line(Vector2(x + e, 50), Vector2(x + e, 63), INK, 3.0, true)
+				x += 44.0
 			"shears":
 				draw_line(Vector2(x, 44), Vector2(x + 14, 70), INK, 2.4, true)
 				draw_line(Vector2(x + 14, 44), Vector2(x, 70), INK, 2.4, true)
@@ -77,6 +85,8 @@ func _man(at: Vector2, s: float, lantern: bool, holds: String) -> void:
 	if holds:
 		draw_line(Vector2(-13, -64), Vector2(-9, 0), INK, 2.0, true)
 		draw_line(Vector2(-7, -38), Vector2(-11, -30), INK, 4.0, true)
+		if holds == "spear":
+			draw_colored_polygon([Vector2(-16.2, -62), Vector2(-10, -62), Vector2(-13.6, -73)], INK)
 		if holds == "fork":
 			for d: float in [-3.5, 3.5]:
 				draw_polyline([Vector2(-13, -62), Vector2(-13 + d, -64), Vector2(-13.5 + d, -72)], INK, 1.6, true)
