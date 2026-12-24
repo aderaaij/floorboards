@@ -17,8 +17,7 @@ var traces: HayMarks
 var dog: DogFigure
 
 var _dust: Dust
-var _moon: DirectionalLight3D
-var _env: Environment
+var _air: FarmAir
 var _dim := 0.0
 var _lit_a: ImageTexture3D
 var _lit_b: ImageTexture3D
@@ -73,7 +72,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_light()
+	_air = FarmAir.new()
+	add_child(_air)
 	yard = Farmyard.new()
 	add_child(yard)
 	stack = HayStack.new()
@@ -139,38 +139,9 @@ func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	_set_dim(0.0)
 
 
-func _light() -> void:
-	_env = Diorama.night_air()
-	var sky := Sky.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
-	sky.sky_material = mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	_env.background_mode = Environment.BG_SKY
-	_env.sky = sky
-	_env.fog_enabled = true
-	_env.fog_light_color = Color("2c3e50")
-	_env.fog_density = 0.0024
-	_env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new()
-	we.environment = _env
-	add_child(we)
-	_moon = DirectionalLight3D.new()
-	_moon.light_color = Color("c9d8ee")
-	_moon.shadow_enabled = true
-	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_moon.directional_shadow_max_distance = 85.0
-	_moon.shadow_blur = 1.8
-	_moon.shadow_bias = 0.05
-	_moon.shadow_normal_bias = 2.0
-	add_child(_moon)
-	_moon.look_at_from_position(Vector3(-9, 13, 12), Vector3.ZERO)
-
-
 ## 0: working light, 1: as dark as the search.
 func _set_dim(d: float) -> void:
-	_moon.light_energy = lerpf(1.05, 0.34, d)
-	_env.ambient_light_energy = lerpf(0.36, 0.19, d)
+	_air.dim(d)
 	for m: ShaderMaterial in [stack.material, stack.straw, stack.planks]:
 		m.set_shader_parameter("room_light", Vector3(0.42, 0.55, 0.74) * lerpf(1.0, 0.5, d))
 
@@ -195,6 +166,13 @@ func _upload(t: ImageTexture3D, lit: PackedInt32Array) -> void:
 func begin_night(s: GameState) -> void:
 	super(s)
 	yard.set_night(s.minutes_total)
+	var w := Weather.of_night(s.night)
+	_air.set_weather(w)
+	yard.set_weather(w)
+	var cart := false
+	for c in place.night_info(s.night, s.visit).checks:
+		cart = cart or c.kind == "cart"
+	yard.set_people(2 if cart else 1)
 	_drawn = null
 
 
@@ -1084,9 +1062,7 @@ func _process(dt: float) -> void:
 	if _bundle.visible: # held against the chest
 		_bundle.position = hider.position + (Vector3(0, 0.62, 0.72) if not hider.lying else Vector3(-0.25, 0.42, 0.55))
 	if rig:
-		var reach := rig.distance + 26.0
-		_moon.directional_shadow_max_distance = reach
-		_moon.directional_shadow_split_1 = clampf((rig.distance - 8.0) / reach, 0.05, 0.9)
+		_air.reach(rig.distance)
 
 
 # --- The camera --------------------------------------------------------------------------------------------------
