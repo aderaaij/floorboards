@@ -48,7 +48,7 @@ const VISIT: Dictionary[String, Array] = {
 
 ## What the rules say in `closest`, by a few of its words, and which lines belong to it.
 const NEAR: Array[Array] = [["last breath", "breath"], ["of air left", "air"], ["would have coughed", "smoke"], ["smell the smoke", "smell"],
-	["one step away", "light"], ["covered your hose", "hose_cover"], ["covered your wall", "wall_cover"], ["how little wine", "frown"],
+	["one step away", "light"], ["covered your hose", "hose_cover"], ["stood outside his light", "hose_dark"], ["covered your wall", "wall_cover"], ["how little wine", "frown"],
 	["nothing left to give", "dregs"], ["above your roof", "rod_roof"], ["beside your wall", "rod_side"], ["short of you", "fork_short"],
 	["slid past", "fork_side"], ["The dog stopped", "dog"], ["When the cart", "cart"], ["never came close", "far"],
 	["would have gone over", "tipped"], ["layer of straw between", "under"], ["could have held it", "spear_side"], ["stopped in the brace", "spear_brace"], ["stopped at the stone", "spear_stone"], ["knocked right beside", "knocked"],
@@ -62,6 +62,7 @@ const CLOSE: Dictionary[String, Array] = {
 	"smell": ["I could smell the smoke, no more than that.", "A little of the smoke came to look at me and went away again.", "My hair smells of his pot."],
 	"light": ["His light stopped one step from my knee.", "I could see the stones shine right beside me. I looked at them the whole time.", "One step more light and he would have seen a foot."],
 	"hose_cover": ["A finger of wine lay over the hose. It was enough.", "The hose was only just under. I could not look, so I looked at the ceiling.", "He looked at the wine and not at what was hardly under it."],
+	"hose_dark": ["The end of the hose stood up beside the lid, in the dark. He did not turn the lantern that far.", "He looked at the wine and not at the green thing next to it.", "The hose stuck out. I saw it when he had gone, and sat down for a moment."],
 	"wall_cover": ["The wine only just covered my roof.", "There was about a hand of wine on top of me, and I had built for two.", "My roof was wet and that was all that hid it."],
 	"frown": ["He thought there was too little wine. He thought it out loud, for a while.", "He frowned at the wine. Somebody else will be blamed for that.", "He asked who had been at this one. Nobody owned up."],
 	"dregs": ["The tap was nearly dry when he shut it.", "He took almost all the tap could give. I heard it start to swallow.", "A cup more and it would have dripped."],

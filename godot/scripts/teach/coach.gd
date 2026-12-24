@@ -34,6 +34,7 @@ var _declined := "" ## The night they were told to keep it to themselves. The bu
 var _for := [] ## What _lesson and _new were worked out for.
 var _lesson := {}
 var _new := {}
+var _thought := {} ## Whether he stops on his way out, this time.
 
 
 ## Called once by main.gd, when the hud is there.
@@ -102,6 +103,52 @@ func brief() -> void:
 		goals.fill(best, par)
 
 
+## The first night of all, before anything was ever survived.
+func first_ever() -> bool:
+	var s: GameState = game.state
+	return s.night == 1 and s.visit == 0 and Journal.part("medals").is_empty()
+
+
+## Is this a job that the first night does not need?
+func is_quiet(job: int) -> bool:
+	var needed: Array = Lessons.FIRST.get(game.place.id(), [])
+	return not needed.is_empty() and not needed.has(job) and first_ever()
+
+
+## Said when the evening begins. The layers of the well are only spoken of when there is a reason to leave the first one.
+func opening() -> String:
+	var s: GameState = game.state
+	var words: String = game.view.first_words
+	if words == "" or s.visit > 0 or not game.history.is_empty():
+		return ""
+	if s.depth == 1:
+		return words if s.night == 1 else ""
+	if first_ever() or s.night > 2 or _taught().has("layers"):
+		return ""
+	Journal.put("taught", "layers", true)
+	return words
+
+
+## A search is about to be shown, for the first time or again.
+func watching(again: bool) -> void:
+	_thought = {}
+	if not again and not bool(Settings.get_value("calm")):
+		_thought = SecondThought.of(game.feel.film, game.result.frames.size(), game.place.id(), game.state)
+	if not _thought.is_empty():
+		game.feel.film.wait_at(_thought.frame, SecondThought.HOLDS)
+
+
+## The search went on from one frame to another.
+func passed(from: int, to: int) -> void:
+	if _thought.is_empty():
+		return
+	var lines := SecondThought.lines(game.result.frames[game.feel.film.leaves].caption)
+	if from < _thought.frame and to >= _thought.frame:
+		game.feel.cinema.say(lines[1], true)
+	elif from < _thought.frame + 2 and to >= _thought.frame + 2:
+		game.feel.cinema.say(lines[2], true)
+
+
 func chose(job: int) -> void:
 	var key := "job_%d" % job
 	if Lessons.JOBS.has(job) and not _taught().has(key):
@@ -117,8 +164,8 @@ func worked(job: int, at: Vector3i, before: GameState) -> void:
 		_asked = game.state # Right along the plan, so it still holds.
 		_next += 1
 		if _next >= _plan.jobs.size():
-			_strip_text.text = "That is all of it. As it is now, %s not find you." % ("they do" if game.view.they else "he does") if _plan.get("whole", true) \
-				else "That is all of it for the first patrol. I have nothing yet for the second."
+			_strip_text.text = "That is everything I had in mind. I feel ready." if _plan.get("whole", true) \
+				else "That is everything for the first patrol. I have not thought any further yet."
 			_more.visible = false
 		else:
 			_show_job()
@@ -164,7 +211,7 @@ func finished() -> void:
 		fresh[k] = best[k] and not had.get(k, false)
 	Journal.put("medals", "%s_%d" % [place.id(), s.night], best)
 	var said: Array = Journal.part("journal").get("said", [])
-	var text := Pages.write({"place": place.id(), "night": s.night, "closest": r.closest, "used": Pages.used(place, game.evening, s),
+	var text := Pages.write({"place": place.id(), "night": s.night, "closest": game.view.near_words(r), "used": Pages.used(place, game.evening, s),
 		"left": judged.left, "tries": int(_taught().get(key, 0)) + 1, "dare": fresh.dare,
 		"last": s.night == place.night_count()}, said)
 	Journal.put("journal", "said", said)
@@ -348,7 +395,7 @@ func _point_at(t: Dictionary, dt: float) -> void:
 			_shine(tile, dt)
 		return
 	_shine(null, dt)
-	var button: Control = game.hud.undo if str(t.button) == "undo" else game.hud.come
+	var button: Control = game.hud.undo if str(t.button) == "undo" else game.hud.air_info if str(t.button) == "air" else game.hud.come
 	var at: Rect2 = button.get_global_rect() if t.button is String else _check_rect(t.button)
 	if at.has_area():
 		pointer.point(at, t.words)

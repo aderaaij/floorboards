@@ -77,7 +77,7 @@ static func _who(p: Dictionary, v: int) -> String:
 	var text := "%s patrol" % ORDER[mini(v, ORDER.size() - 1)]
 	if v > 0:
 		text += ", %d minutes later" % p.minutes
-	return text + (". Stays %d" % p.stay if p.has("stay") else "")
+	return text + (". Stays %d min" % p.stay if p.has("stay") else "")
 
 
 func _add_rows(list: Array, v: int) -> void:
@@ -96,6 +96,13 @@ func _add_rows(list: Array, v: int) -> void:
 			r.pressed.connect(func() -> void: chosen.emit(i))
 		elif v < _now:
 			r.how = CheckRow.PASSED
+
+
+## takes: how long each of the coming checks lasts, or empty where that does not matter. ends: the one at which the air is gone.
+func show_times(takes: PackedInt32Array, ends: int) -> void:
+	for i in _rows.size():
+		_rows[i].minutes = takes[i] if i < takes.size() else 0
+		_rows[i].breathless = i == ends
 
 
 ## running: the check he is at, or -1. begun: the last one he started. failed: the one that gave the player away, or -1.

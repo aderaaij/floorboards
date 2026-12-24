@@ -126,7 +126,7 @@ func cancel() -> void:
 ## only said when there is nothing better.
 static func idea(r: SearchResult, they := false) -> String:
 	if not r.found:
-		return "I went through %s whole list. As it is now, %s not find you." % ["their" if they else "his", "they do" if they else "he does"]
+		return "I have been through %s list twice. I feel ready, or as ready as I get." % ("their" if they else "his")
 	return HELPS.get(r.kind, "If %s came now, it would end with this: %s." % ["they" if they else "he", r.title])
 
 

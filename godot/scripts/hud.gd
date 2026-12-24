@@ -572,6 +572,8 @@ func _write_order(order: Dictionary) -> void:
 		l.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
+		if order.has("takes") and order.takes[i] > 0:
+			_ink(row, "%d min" % order.takes[i], "", 14).size_flags_vertical = SIZE_SHRINK_BEGIN
 
 
 ## Boards on the left, with the game still in view beside them.
@@ -591,7 +593,7 @@ func _make_pause() -> void:
 	_label(box, "Paused", "Sign", 76)
 	pause_go = _word(box, "Go on", 38, func() -> void: resumed.emit())
 	pause_go.tooltip_text = "Escape"
-	pause_evening = _word(box, "This night from the evening", 25, func() -> void: evening_wanted.emit())
+	pause_evening = _word(box, "The whole night again", 25, func() -> void: evening_wanted.emit())
 	pause_other = _word(box, "The other hideout for this night", 25, func() -> void: other_wanted.emit())
 	pause_fresh = _word(box, "", 25, func() -> void: fresh_wanted.emit())
 	_word(box, "Settings", 27, open_settings)

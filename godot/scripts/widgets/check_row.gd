@@ -6,10 +6,22 @@ enum { TO_COME, RUNNING, PASSED, FAILED, NEVER }
 
 const LEFT := 34.0
 const SIZE := 16
+const TIME := 58.0 ## Kept free on the right for the minutes.
 
 var number := 1
 var line := ""
 var paper := false ## Written in ink on an order, not in chalk on the dark.
+var minutes := 0: ## How long it takes him. 0 is not shown.
+	set(v):
+		if v != minutes:
+			minutes = v
+			_fit()
+			queue_redraw()
+var breathless := false: ## The player's air runs out during this one.
+	set(v):
+		if v != breathless:
+			breathless = v
+			queue_redraw()
 var how := TO_COME:
 	set(v):
 		if v != how:
@@ -23,8 +35,31 @@ func _init(number_: int = 1, line_: String = "") -> void:
 	accessibility_name = "%d. %s" % [number_, line_]
 	theme_type_variation = "KeyButton"
 	action_mode = ACTION_MODE_BUTTON_PRESS
-	var tall := GameTheme.TEXT_STRONG.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, CheckList.WIDE - LEFT - 10, SIZE).y
+	_fit()
+
+
+## What is left for the words beside the minutes.
+func _room() -> float:
+	return CheckList.WIDE - LEFT - (10.0 if minutes == 0 else TIME)
+
+
+func _fit() -> void:
+	var tall := GameTheme.TEXT_STRONG.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, _room(), SIZE).y
 	custom_minimum_size = Vector2(CheckList.WIDE, tall + 12)
+
+
+func _draw_minutes(ink: Color) -> void:
+	if minutes == 0:
+		return
+	var words := "%d min" % minutes
+	var wide := GameTheme.TEXT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var at := Vector2(size.x - 8.0 - wide, 6 + GameTheme.TEXT_STRONG.get_ascent(SIZE))
+	if breathless and how != PASSED:
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color(GameTheme.LANTERN, 0.85)
+		b.set_corner_radius_all(3)
+		draw_style_box(b, Rect2(at + Vector2(-5, -14), Vector2(wide + 10, 19)))
+	draw_string(GameTheme.TEXT, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 
 func _draw() -> void:
@@ -46,7 +81,8 @@ func _draw() -> void:
 	else:
 		draw_string(GameTheme.SIGN, Vector2(10, 23), str(number), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
 	var top := 6 + GameTheme.TEXT_STRONG.get_ascent(SIZE)
-	draw_multiline_string(GameTheme.TEXT_STRONG, Vector2(LEFT, top), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - LEFT - 10, SIZE, -1, ink)
+	draw_multiline_string(GameTheme.TEXT_STRONG, Vector2(LEFT, top), line, HORIZONTAL_ALIGNMENT_LEFT, _room(), SIZE, -1, ink)
+	_draw_minutes(ink)
 
 
 ## The line he is at lies in the light of his lantern.
@@ -65,4 +101,5 @@ func _draw_on_paper(warm: bool) -> void:
 	else:
 		draw_string(GameTheme.SIGN, Vector2(10, 23), str(number), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
 	var top := 6 + GameTheme.TEXT_STRONG.get_ascent(SIZE)
-	draw_multiline_string(GameTheme.TEXT_STRONG, Vector2(LEFT, top), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - LEFT - 10, SIZE, -1, ink)
+	draw_multiline_string(GameTheme.TEXT_STRONG, Vector2(LEFT, top), line, HORIZONTAL_ALIGNMENT_LEFT, _room(), SIZE, -1, ink)
+	_draw_minutes(ink)

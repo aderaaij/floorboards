@@ -532,6 +532,12 @@ func stop_between(from: float, to: float) -> int:
 	return -1
 
 
+## One more stop, from outside. It says nothing about the search.
+func wait_at(frame: int, seconds: float) -> void:
+	if not _stops.has(frame):
+		_stops[frame] = seconds
+
+
 func stop_for(frame: int) -> float:
 	return _stops.get(frame, 0.0)
 
