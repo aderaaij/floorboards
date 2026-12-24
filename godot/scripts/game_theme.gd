@@ -74,6 +74,16 @@ static func build() -> Theme:
 			t.set_stylebox(state, type, StyleBoxEmpty.new())
 		t.set_stylebox("focus", type, focus)
 
+	# a word on wood or over the picture; WordButton draws the chalk under it
+	t.set_type_variation("WordButton", "Button")
+	t.set_font("font", "WordButton", SIGN)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		t.set_stylebox(state, "WordButton", StyleBoxEmpty.new())
+	for c: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_pressed_color"]:
+		t.set_color(c, "WordButton", Color("f4f8f9"))
+	t.set_color("font_color", "WordButton", MOON)
+	t.set_color("font_disabled_color", "WordButton", MOON_FAINT)
+
 	t.set_type_variation("Sign", "Label")
 	t.set_font("font", "Sign", SIGN)
 	t.set_font_size("font_size", "Sign", 26)
