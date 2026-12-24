@@ -110,6 +110,11 @@ func _change(c: Dictionary) -> void:
 			_s.tail = int(c.columns)
 
 
+## Which thing lies in each tile now, by the tile it began in. -1 for nothing.
+func ids() -> PackedInt32Array:
+	return _ids
+
+
 func _cut(gone: Callable) -> void:
 	for i in _s.grid.size():
 		if gone.call(_s.pos(i)):

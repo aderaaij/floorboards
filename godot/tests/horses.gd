@@ -247,6 +247,7 @@ const DRAWN: Array[Dictionary] = [
 
 var horse: HorsePlace = HorsePlace.new()
 var built: Dictionary[String, HorseState] = {}
+var jobs: Array = [] ## What the last refit did, as [job, x, y].
 
 
 ## Builds everything in DRAWN, each from an untouched horse or from the hideout it says, a patrol or a night later.
@@ -284,6 +285,7 @@ func drawing(s: HorseState, rows: Array) -> Dictionary:
 ## steps aside when they are in the way. Null when that does not get there.
 func refit(s: HorseState, rows: Array) -> HorseState:
 	var want := drawing(s, rows)
+	jobs.clear()
 	for turn in 300:
 		if s.grid == want.grid:
 			return to_seat(s, want.seat)
@@ -302,6 +304,7 @@ func _one_job(s: HorseState, want: Dictionary) -> HorseState:
 		if s.grid[i] != want.grid[i] and s.grid[i] != HorseState.Tile.OPEN:
 			var next: HorseState = horse.apply(s, Place.Job.REMOVE, s.pos(i))
 			if next:
+				jobs.append([Place.Job.REMOVE, i % s.width, s.pos(i).y])
 				return next
 	for brace: bool in [true, false]:
 		for i in range(s.grid.size() - 1, -1, -1):
@@ -309,12 +312,15 @@ func _one_job(s: HorseState, want: Dictionary) -> HorseState:
 				continue
 			var next: HorseState = horse.apply(s, JOB[want.grid[i]], s.pos(i))
 			if next and next.tile(s.pos(i)) == want.grid[i]: # Not when it would fall further down.
+				jobs.append([JOB[want.grid[i]], i % s.width, s.pos(i).y])
 				return next
 	return null
 
 
 func _aside(s: HorseState, want: Dictionary) -> HorseState:
+	var done := jobs.duplicate()
 	var best: HorseState = null
+	var how: Array = []
 	for i in s.grid.size():
 		var next := s
 		for click in 4:
@@ -326,8 +332,13 @@ func _aside(s: HorseState, want: Dictionary) -> HorseState:
 				free = free and want.grid[s.idx(p)] == HorseState.Tile.OPEN
 			if next.seat != s.seat and (free or best == null) and _one_job(next, want):
 				best = next
-				if free:
-					return best
+				how = []
+				for k in click + 1:
+					how.append([Place.Job.MOVE, i % s.width, s.pos(i).y])
+			if best and free:
+				jobs = done + how
+				return best
+	jobs = done + how
 	return best
 
 
@@ -338,6 +349,8 @@ func to_seat(s: HorseState, seat: Array[Vector3i]) -> HorseState:
 			if t == null:
 				break
 			if t.seat == seat:
+				for k in click:
+					jobs.append([Place.Job.MOVE, p.x, p.y])
 				return t
 			t = horse.apply(t, Place.Job.MOVE, p)
 	return null
