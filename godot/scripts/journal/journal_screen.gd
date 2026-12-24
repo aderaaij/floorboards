@@ -7,7 +7,7 @@ signal closed
 const SHOWN := 4
 
 var _at := 0 ## The first of the nights shown.
-var _sheets: Array[Paper] = []
+var _table: JournalTable
 var _row: HBoxContainer
 var _older: Button
 var _newer: Button
@@ -22,10 +22,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var dark := ColorRect.new()
-	dark.color = Color(0.035, 0.05, 0.08, 0.92)
-	add_child(dark)
-	dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_table = JournalTable.new()
+	add_child(_table)
+	_table.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 22)
@@ -35,6 +34,10 @@ func _ready() -> void:
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", 5)
 	box.add_child(_row)
+	_row.sort_children.connect(_lay_table)
+	add_child(_table.hand)
+	_table.hand.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	resized.connect(_lay_table)
 	var keys := HBoxContainer.new()
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	keys.add_theme_constant_override("separation", 34)
@@ -60,6 +63,7 @@ func _key(parent: Node, text: String, done: Callable) -> Button:
 func open() -> void:
 	visible = true
 	var n := Journal.entries().size()
+	_table.buttons = Journal.all_buttons()
 	@warning_ignore("integer_division")
 	_at = maxi(0, (n - 1) / SHOWN * SHOWN)
 	_show()
@@ -86,6 +90,13 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## The table follows the pages.
+func _lay_table() -> void:
+	if _row.get_child_count() == 2:
+		var a := _row.get_child(0) as Control
+		_table.lay(get_global_transform().affine_inverse() * a.get_global_rect().merge((_row.get_child(1) as Control).get_global_rect()))
+
+
 func _show() -> void:
 	for c in _row.get_children():
 		_row.remove_child(c)
@@ -94,7 +105,7 @@ func _show() -> void:
 	var wide := clampf(size.x * 0.4, 380.0, 520.0)
 	var tall := clampf(size.y * 0.68, 470.0, 620.0)
 	for k in 2:
-		var sheet := Paper.new(Vector4(34, 34, 30, 26))
+		var sheet := PaperSheet.new(Vector4(34, 34, 30, 26), PaperSheet.PLAIN)
 		sheet.custom_minimum_size = Vector2(wide, tall)
 		_row.add_child(sheet)
 		var box := VBoxContainer.new()
@@ -120,7 +131,7 @@ func _night(box: Control, p: Dictionary, wide: float, below: bool) -> void:
 	var where := Label.new()
 	var place := Place.by_id(p.get("place", ""))
 	where.text = "%s, night %d" % [place.title() if place else "Somewhere else", p.get("night", 1)]
-	where.add_theme_color_override("font_color", Paper.FAINT)
+	where.add_theme_color_override("font_color", PaperSheet.FAINT)
 	where.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	where.size_flags_horizontal = SIZE_EXPAND_FILL
 	where.size_flags_vertical = SIZE_SHRINK_END

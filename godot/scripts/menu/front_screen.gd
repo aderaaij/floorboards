@@ -26,6 +26,7 @@ var _whisper: Label
 var _whisper_for := 0.0
 var _said := 0
 var _from_title := false
+var _top: TopLayer
 
 
 func _ready() -> void:
@@ -58,7 +59,10 @@ func _ready() -> void:
 	_whisper.modulate.a = 0.0
 	settings = SettingsPanel.new()
 	add_child(settings)
-	settings.closed.connect(func() -> void: menu[3].grab_focus(true))
+	_top = TopLayer.new(self)
+	add_child(_top)
+	for layer: Control in [title, places, settings]:
+		_top.add(layer)
 	Graphics.bus.changed.connect(_fit)
 	get_window().size_changed.connect(_fit)
 
@@ -140,7 +144,7 @@ func _sleep() -> void:
 func _fit() -> void:
 	if _port:
 		_port.size = get_window().size
-		_port.scaling_3d_scale = clampf([900.0, 1200.0, 1600.0][Graphics.level] / maxf(1.0, get_window().size.y), 0.4, 1.0)
+		_port.scaling_3d_scale = Graphics.part(get_window().size.y)
 
 
 ## From the pixels of the picture to those of the interface.
@@ -175,6 +179,7 @@ func open_places(list: Array[Dictionary]) -> void:
 		places.remove_child(s)
 		s.queue_free()
 	signs.clear()
+	var here: PlaceSign = null
 	for p in list:
 		if not village.spots.has(p.id):
 			continue
@@ -185,17 +190,14 @@ func open_places(list: Array[Dictionary]) -> void:
 		signs.append(s)
 		if p.here:
 			village.point_at(p.id)
-			_first_focus.call_deferred(s)
+			here = s
 	places.visible = true
 	places.modulate.a = 0.0
 	_from_title = _from_title and was_open
 	village.go(true, not was_open or bool(Settings.get_value("calm")))
 	_place_signs()
-
-
-func _first_focus(s: PlaceSign) -> void:
-	if is_instance_valid(s) and s.is_inside_tree():
-		s.word.grab_focus(true)
+	if here:
+		here.word.grab_focus(true)
 
 
 func _point(id: String) -> void:
@@ -293,6 +295,3 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if places.visible:
 			leave_places()
-	elif visible and k and k.pressed and k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB] and get_viewport().gui_get_focus_owner() == null:
-		(settings.done if settings.visible else go if title.visible else signs[0].word).grab_focus()
-		get_viewport().set_input_as_handled()

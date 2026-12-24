@@ -87,7 +87,7 @@ var _menu: Control
 var _sure: Control ## Asks before everything starts over.
 var _sure_no: Button
 var checks: CheckList
-var places: Control
+var places: Control ## The choice of a place, on the front screen.
 var help: VBoxContainer
 var settings: SettingsPanel ## Made when it is first asked for.
 var front: FrontScreen ## The title and the choice of a place, when this game has them.
@@ -95,7 +95,11 @@ var card_paper: PaperSheet
 var card_who: WhoComes
 var card_night: Label
 var card_list: VBoxContainer
-var journal: Control ## The notebook, over everything. Made by Coach.
+var journal: Control: ## The notebook, over everything. Made by Coach.
+	set(v):
+		journal = v
+		top.add(v)
+var top: TopLayer
 
 var _jobs_row: BoxContainer
 
@@ -116,6 +120,8 @@ func _ready() -> void:
 	theme = GameTheme.build()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	top = TopLayer.new(self)
+	add_child(top)
 	_scrims()
 	_top()
 	_dock()
@@ -124,7 +130,6 @@ func _ready() -> void:
 	_floating()
 	_make_card()
 	_make_pause()
-	_make_places()
 
 
 # --- Small makers ------------------------------------------------------------------------------------------------
@@ -286,10 +291,12 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 		c.queue_free()
 	var lines: Array[Array] = [["1 to %d" % jobs.size(), "choose a job"]]
 	if depth > 1:
-		lines.append(["Q  E", "one layer nearer, one further in"])
+		lines.append(["%s  %s" % [KeyPlaces.label(KEY_Q), KeyPlaces.label(KEY_E)], "one layer nearer, one further in"])
 	lines.append_array([["Right-drag", "turn the view, or with two fingers"] if depth == 1 else ["Right-drag", "turn the block, or with two fingers"], ["Scroll, pinch", "zoom"]])
 	if depth > 1:
 		lines.append(["Alt + scroll", "change layer"])
+	if HayCrawl.can(view.place, Place.Job.PULL):
+		lines.append(["Shift + pull", "crawl on, and stuff it shut behind you"])
 	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], [Keys.undo(), "undo"], ["Escape", "menu"]])
 	for line in lines:
 		var r := _stack(help, HBoxContainer.new(), 14)
@@ -334,9 +341,9 @@ func _layer_box() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 122
 	layer_name = _label(box, "", "Sign", 20)
-	go_in = _key_button(box, "E", "Further in", func() -> void: layer_stepped.emit(1))
+	go_in = _key_button(box, KeyPlaces.label(KEY_E), "Further in", func() -> void: layer_stepped.emit(1))
 	go_in.tooltip_text = "Work one layer further from you"
-	go_out = _key_button(box, "Q", "Nearer", func() -> void: layer_stepped.emit(-1))
+	go_out = _key_button(box, KeyPlaces.label(KEY_Q), "Nearer", func() -> void: layer_stepped.emit(-1))
 	go_out.tooltip_text = "Work one layer closer to you"
 	row.resized.connect(_seat_layers)
 	row.visibility_changed.connect(_seat_layers)
@@ -482,6 +489,7 @@ func _sheet(dark: float) -> Control:
 	back.visible = false
 	add_child(back)
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	top.add(back)
 	return back
 
 
@@ -617,17 +625,9 @@ func _word(parent: Node, text: String, size_: int, done: Callable) -> WordButton
 	return b
 
 
-## Where to hide is asked by the front screen. A game without one has only this, which stays hidden.
-func _make_places() -> void:
-	places = Control.new()
-	places.visible = false
-	places.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(places)
-
-
 ## True while a sheet lies over the game.
 func covered() -> bool:
-	return pause.visible or card.visible or places.visible or (front != null and front.visible) or (journal != null and journal.visible)
+	return pause.visible or card.visible or (front != null and front.visible) or (journal != null and journal.visible)
 
 
 # --- Showing things ----------------------------------------------------------------------------------------------
@@ -678,8 +678,16 @@ func open_card(title: String, text: String, go: String, other: String = "", orde
 	_card_in = 1.0 if Settings.get_value("calm") else 0.0
 
 
-## Hands the keyboard back to the block of earth.
+## True while something is open that stops the time. The card of a night does not: nothing runs then.
+func halted() -> bool:
+	var t := top.now()
+	return t != null and t != card
+
+
+## Hands the keyboard back to the block of earth, unless something lies over it.
 func release_focus_now() -> void:
+	if top.now():
+		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f:
 		f.release_focus()
@@ -705,16 +713,13 @@ func _process(dt: float) -> void:
 		_card_column.modulate.a = 1.0 - k
 
 
-## The controls make room while a card or a menu is open, for the eye and for the keyboard.
+## The controls make room while a card or a menu is open.
 func _step_back(dt: float) -> void:
 	var to := 0.0 if card.visible or pause.visible else 1.0
 	note.visible = to > 0.0
 	_chrome_in = to if to == 0.0 else move_toward(_chrome_in, to, dt * 5.0)
-	var asleep := FOCUS_BEHAVIOR_DISABLED if covered() else FOCUS_BEHAVIOR_INHERITED
 	for c in _chrome:
 		c.modulate.a = _chrome_in
-		if c.focus_behavior_recursive != asleep:
-			c.focus_behavior_recursive = asleep
 
 
 ## The number counts down to where it is, so that a price is seen being paid.
@@ -732,16 +737,12 @@ func _count(dt: float) -> void:
 	minutes.text = str(roundi(_minutes_shown))
 
 
-## The settings, over whatever is there. When they close the keyboard goes back to where it was.
+## The settings, over whatever is there.
 func open_settings() -> void:
 	if settings == null:
 		settings = SettingsPanel.new()
 		add_child(settings)
-		settings.closed.connect(func() -> void:
-			pause.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED
-			pause.modulate.a = 1.0
-			if pause.visible:
-				pause_go.grab_focus(true))
-	pause.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED
+		top.add(settings)
+		settings.closed.connect(func() -> void: pause.modulate.a = 1.0)
 	pause.modulate.a = 0.0 # one set of boards at a time
 	settings.open()

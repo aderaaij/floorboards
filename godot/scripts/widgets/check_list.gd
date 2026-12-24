@@ -115,4 +115,4 @@ func follow(running: int, begun: int, failed: int, phase: String) -> void:
 
 func _draw() -> void:
 	if not _rows.is_empty(): # the order he was given; it keeps the words apart from whatever is behind them
-		PaperSheet.paint(self, Rect2(Vector2(-6, -9), size + Vector2(10, 18)), Color("a7b4b9"), 8, 14.0)
+		PaperSheet.paint(self, Rect2(Vector2(-6, -9), size + Vector2(10, 18)), PaperSheet.DIM, 8, PaperSheet.ORDER, 14.0)

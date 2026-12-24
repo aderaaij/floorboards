@@ -253,16 +253,16 @@ func open_places() -> void:
 		var open_: Array[bool] = []
 		var has: Array[bool] = []
 		var survived: Array[bool] = []
-		var medals: Array[int] = []
+		var buttons: Array[Array] = []
 		for n in range(1, p.night_count() + 1):
 			titles.append(p.night_info(n).title)
 			open_.append((n == now and not done) or n <= most)
 			has.append((n == now and not done) or NightBook.is_kept(id, n))
 			survived.append(n < most or done or NightBook.is_finished(id))
-			medals.append(NightBook.medal(id, n))
-			survived[-1] = survived[-1] or medals[-1] > 0
+			buttons.append(Journal.buttons(id, n))
+			survived[-1] = survived[-1] or Journal.medal(id, n) > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
-			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "medals": medals})
+			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "buttons": buttons})
 	front.open_places(list)
 
 
@@ -329,7 +329,7 @@ func _connect() -> void:
 
 ## Very large windows are drawn at about 1600 lines and scaled up. The interface stays sharp.
 func _fit_pixels() -> void:
-	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+	Graphics.fit()
 	get_window().content_scale_factor = 1.1 if get_window().size.x < 1200 else 1.0 # the small words stay readable
 
 
@@ -404,6 +404,7 @@ func undo() -> void:
 		return
 	_end_stroke() # dragging on would be new work that no undo knows of
 	var h: Dictionary = history.pop_back()
+	_struck = false # what is still being drawn gets a way back of its own
 	var was := state
 	state = place.spend_minutes(h.state, spent - float(h.spent))
 	audio.play("undo")
@@ -419,6 +420,7 @@ func restart() -> void:
 		return
 	_end_stroke()
 	_remember()
+	_struck = false
 	feel.undone(state, night_start)
 	state = night_start
 	_tick = 0.0
@@ -470,17 +472,48 @@ func _brief() -> void:
 	refresh()
 
 
-## The sheet lies on the side where it does not cover whoever has to hide.
+## The sheet lies on the side where there is less to see, and the camera steps aside until the hider, and as much of their work
+## as fits, is beside it.
 func _seat_card() -> void:
-	var at := rig.unproject_position(view.hider.global_position).x / hud.size.x
-	hud.lay_card(at < 0.45)
+	if not hud.card.visible:
+		return
+	rig.standard(layer)
+	var wide := hud.size.x
+	var you := rig.lands_at(view.me()).x
+	var right := you < wide * 0.5
+	hud.lay_card(right)
+	var sheet := hud.card_paper.size.x + wide * 0.055 + 34.0
+	var from := 34.0 if right else sheet
+	var to := wide - sheet if right else wide - 34.0
+	var low := you - 45.0
+	var high := you + 45.0
+	for p in _work():
+		var x := rig.lands_at(MeshKit.at(p)).x
+		if maxf(high, x + 24.0) - minf(low, x - 24.0) <= to - from: # what does not fit is left out
+			low = minf(low, x - 24.0)
+			high = maxf(high, x + 24.0)
+	rig.aside(maxf(0.0, from - low) - maxf(0.0, high - to))
+
+
+## The tiles that are not as they were before the first night.
+func _work() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var untouched := place.new_game().grid
+	var w: int = state.get("width") if "width" in state else Sim.W
+	var h: int = state.get("height") if "height" in state else Sim.H
+	if untouched.size() == state.grid.size():
+		for i in untouched.size():
+			if untouched[i] != state.grid[i]:
+				@warning_ignore("integer_division")
+				out.append(Vector3i(i % w, (i / w) % h, i / (w * h)))
+	return out
 
 
 func _ending() -> void:
 	Progress.together(func() -> void:
 		phase = "end"
 		_sure_over = false
-		hud.lay_card(false)
+		_seat_card.call_deferred()
 		NightBook.finish(place.id())
 		hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
 		refresh()
@@ -504,6 +537,7 @@ func _card_done() -> void:
 		return
 	_leave_front()
 	hud.card.visible = false
+	rig.standard(layer)
 	phase = "build"
 	if state.night == 1 and state.visit == 0 and history.is_empty() and view.first_words:
 		hud.say(view.first_words)
@@ -946,12 +980,33 @@ func _try_tile(p: Vector3i, first: bool, n: int = 0) -> void:
 	_done = p
 
 
+## With Shift in the hay: pull, crawl in, and stuff the way shut behind you. Each is a job like any other, and all of it is one
+## undo.
+func _crawl(p: Vector3i, first: bool, n: int = 0) -> void:
+	var steps := HayCrawl.steps(place, state, p)
+	if steps.is_empty():
+		_try_tile(p, first, n)
+		return
+	var was := _many
+	if not _struck:
+		_remember()
+		_struck = true
+	_many = true
+	for s in steps:
+		_perform(s[0], s[1], n)
+	_many = was
+	if not _many:
+		_show()
+		refresh()
+	_done = p
+
+
 func _end_stroke() -> void:
 	_stroke = false
 	_struck = false
 
 
-func _follow_mouse(mouse: Vector2) -> void:
+func _follow_mouse(mouse: Vector2, crawl: bool) -> void:
 	var p: Variant = view.tile_under(mouse, layer)
 	_hover = p
 	_keys_hover = false
@@ -967,7 +1022,10 @@ func _follow_mouse(mouse: Vector2) -> void:
 				at.x += signi(to.x - at.x)
 			else:
 				at.y += signi(to.y - at.y)
-			_try_tile(at, false, n)
+			if crawl and HayCrawl.can(place, job):
+				_crawl(at, false, n)
+			else:
+				_try_tile(at, false, n)
 			n += 1
 		_many = false
 		_last_tile = to
@@ -988,7 +1046,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif _drag == MOUSE_BUTTON_MIDDLE:
 			rig.slide(m.relative)
 		elif phase == "build":
-			_follow_mouse(m.position)
+			_follow_mouse(m.position, m.shift_pressed)
 	elif e is InputEventMagnifyGesture:
 		rig.zoom(1.0 / clampf((e as InputEventMagnifyGesture).factor, 0.5, 2.0), (e as InputEventMagnifyGesture).position)
 	elif e is InputEventPanGesture:
@@ -1022,7 +1080,10 @@ func _mouse_button(b: InputEventMouseButton) -> void:
 				_struck = false
 				_last_tile = p
 				_hover = p
-				_try_tile(p, true)
+				if b.shift_pressed and HayCrawl.can(place, job):
+					_crawl(p, true)
+				else:
+					_try_tile(p, true)
 		MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 			if b.pressed and _drag == 0:
 				_drag = b.button_index
@@ -1034,7 +1095,10 @@ func _mouse_button(b: InputEventMouseButton) -> void:
 				return
 			var up := b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_LEFT
 			if _modified(b): # some systems turn a wheel with shift into a sideways one
-				set_layer(layer + (1 if up else -1))
+				_swipe += (1.0 if up else -1.0) * maxf(0.05, b.factor) # a touchpad sends many small steps, and a pinch comes in as Ctrl and a wheel
+				if absf(_swipe) > 0.99:
+					set_layer(layer + (1 if _swipe > 0.0 else -1))
+					_swipe = 0.0
 			elif b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				rig.zoom(pow(0.9 if up else 1.0 / 0.9, maxf(0.2, b.factor)), b.position)
 
@@ -1051,7 +1115,7 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
-	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
+	if KeyPlaces.fullscreen(k):
 		_toggle_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
@@ -1062,7 +1126,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif phase in ["arriving", "search"] and not hud.covered() and _film_input(k):
 		get_viewport().set_input_as_handled()
-	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
+	elif KeyPlaces.undo(k) and not hud.covered():
 		undo()
 		get_viewport().set_input_as_handled()
 
@@ -1084,7 +1148,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
 		return
-	match k.keycode:
+	var code := KeyPlaces.of(k)
+	match code:
 		KEY_E:
 			set_layer(layer + 1)
 		KEY_Q:
@@ -1093,22 +1158,25 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			reset_view()
 	if phase != "build":
 		return
-	var n := k.keycode - KEY_1
+	var n := code - KEY_1
 	if n >= 0 and n < hud.tools.size() and not k.echo:
 		choose(hud.tools[n].job)
 		return
 	var step: Dictionary[int, Vector3i] = {KEY_LEFT: Vector3i(-1, 0, 0), KEY_RIGHT: Vector3i(1, 0, 0), KEY_UP: Vector3i(0, -1, 0), KEY_DOWN: Vector3i(0, 1, 0)}
-	if step.has(k.keycode):
+	if step.has(code):
 		var from: Vector3i = _hover if _hover != null else Vector3i(state.player.x, state.player.y, layer)
-		var to := from + step[k.keycode]
+		var to := from + step[code]
 		if state.inside(to) and view.can_point(to):
 			from = to
 		_hover = from
 		_keys_hover = true
 		get_viewport().set_input_as_handled()
-	elif (k.keycode == KEY_ENTER or k.keycode == KEY_SPACE) and _hover != null and not k.echo:
+	elif (code == KEY_ENTER or code == KEY_SPACE) and _hover != null and not k.echo:
 		_struck = false
-		_try_tile(_hover, true)
+		if k.shift_pressed and HayCrawl.can(place, job):
+			_crawl(_hover, true)
+		else:
+			_try_tile(_hover, true)
 		_struck = false
 		get_viewport().set_input_as_handled()
 
@@ -1154,8 +1222,9 @@ func set_paused(on: bool) -> void:
 func quit() -> void:
 	_save()
 	Settings.write()
+	process_mode = PROCESS_MODE_DISABLED # or the search goes on and makes new sounds
 	audio.stop()
-	await get_tree().create_timer(0.12).timeout # the sound thread lets go of the loops
+	await get_tree().create_timer(0.25).timeout # the sound thread lets go of the loops
 	get_tree().quit()
 
 
@@ -1193,7 +1262,7 @@ func _process(dt: float) -> void:
 			_save()
 	if not front.visible:
 		audio.follow(phase, place.id(), state.night, state.minutes_left / state.minutes_total)
-	if hud.pause.visible or front.visible:
+	if hud.halted() or front.visible:
 		return
 	match phase:
 		"build":

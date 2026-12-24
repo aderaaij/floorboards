@@ -97,8 +97,8 @@ func _draw() -> void:
 	var box := Vector2(wide + 24.0, text.y + 15.0)
 	var at := _place(r, box).round()
 	draw_colored_polygon([at + Vector2(3, 5), at + Vector2(box.x + 3, 4), at + box + Vector2(3, 5), at + Vector2(3, box.y + 5)], Color(0, 0, 0, 0.3 * _show))
-	draw_colored_polygon([at + Vector2(0, 1.5), at + Vector2(box.x - 1, 0), at + box, at + Vector2(1.5, box.y - 1)], Color(Paper.SHEET, _show))
-	draw_multiline_string(font, at + Vector2(12, 7 + font.get_ascent(16)), _said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16, -1, Color(Paper.INK, _show))
+	draw_colored_polygon([at + Vector2(0, 1.5), at + Vector2(box.x - 1, 0), at + box, at + Vector2(1.5, box.y - 1)], Color(PaperSheet.FACE, _show))
+	draw_multiline_string(font, at + Vector2(12, 7 + font.get_ascent(16)), _said, HORIZONTAL_ALIGNMENT_LEFT, wide, 16, -1, Color(PaperSheet.INK, _show))
 
 
 ## Beside what it is about, on the side where it covers the least. It stays there as long as nothing gets in under it.

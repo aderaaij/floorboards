@@ -13,13 +13,18 @@ var _face: Control
 var _shut := 0.0
 var _gleam := 0.0
 var _calm := false
+var _opening := false
 
 
-## Closes, calls the change, and opens. A second wish while the boards are moving is not heard.
+## Closes, calls the change, and opens. A second wish while they close is not heard. While they open it turns them round.
 static func through(from: Node, change: Callable) -> void:
-	if is_instance_valid(_running):
-		return
 	var s := Shutters.new()
+	if is_instance_valid(_running):
+		if not _running._opening:
+			s.free()
+			return
+		s._shut = _running._shut
+		_running.queue_free()
 	_running = s
 	from.get_tree().root.add_child(s) # it outlives the scene it was asked from
 	s._go(change)
@@ -40,13 +45,14 @@ func _ready() -> void:
 
 func _go(change: Callable) -> void:
 	var t := create_tween()
-	t.tween_method(_set_shut, 0.0, 1.0, IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_method(_set_shut, _shut, 1.0, IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await t.finished
 	await get_tree().process_frame
 	if change.is_valid():
 		change.call()
 	for i in 3: # the first pictures of something new come late
 		await get_tree().process_frame
+	_opening = true
 	t = create_tween()
 	t.tween_method(_set_shut, 1.0, 0.0, OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE

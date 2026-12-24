@@ -86,6 +86,7 @@ func _ready() -> void:
 	add_child(soldier)
 	soldier.scale = Vector3.ONE * SIZE
 	soldier.light.omni_range = 16.0
+	soldier.light.shadow_caster_mask = 0xffffffff & ~2 # not the torn stalks: 100,000 triangles, six times over
 	soldier.power = 10.0
 	soldier.visible = false
 	soldier.shine(0.0)
@@ -268,7 +269,7 @@ func job_hint(job: int) -> String:
 	var b := state as HaystackState
 	match job:
 		Place.Job.PULL:
-			return "Hay into your arms. They hold %d, and have %d now" % [HaystackPlace.ARMS, b.carried]
+			return "Hay into your arms. They hold %d, and have %d now.\n%s" % [HaystackPlace.ARMS, b.carried, HayCrawl.TIP]
 		Place.Job.STUFF:
 			return "Hay from your arms into a hole. It stays loose. You have %d" % b.carried
 		Place.Job.BOARD:

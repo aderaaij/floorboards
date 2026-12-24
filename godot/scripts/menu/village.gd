@@ -516,10 +516,6 @@ func _title() -> void:
 	_add(posts)
 
 
-func dot_of(i: int) -> int:
-	return 0 if i == 1 else 1 if i == 3 else -1
-
-
 ## Where they sit when nobody is near: on top of the i for its dot, in the bend of the others.
 func _peek_spot(i: int) -> Vector3:
 	var l := _letters[i]

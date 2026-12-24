@@ -185,8 +185,3 @@ static func open(id: String, night: int) -> Dictionary:
 	if evening == null:
 		evening = scratch(place, night)
 	return {"now": page.get("now", evening), "start": page.get("start", evening), "evening": evening, "phase": "build"}
-
-
-## What a night earned, 0 to 3.
-static func medal(id: String, night: int) -> int:
-	return clampi(Journal.medal(id, night), 0, 3)
