@@ -32,8 +32,8 @@ const NIGHTS: Dictionary[String, Array] = {
 	"horse": [
 		{"leave": 10, "dare": "no_straw", "words": "Not one straw. It gets into everything"},
 		{"leave": 9, "dare": "balance", "words": "Over the rut in perfect balance"},
-		{"leave": 15, "dare": "stay", "words": "Let everything slide but you, uphill and down"},
-		{"leave": 16, "dare": "in_head", "words": "Spend the second patrol in its head, behind the teeth"},
+		{"leave": 14, "dare": "stay", "words": "Let everything slide but you, uphill and down"},
+		{"leave": 22, "dare": "in_head", "words": "Spend the second patrol in its head, behind the teeth"},
 	],
 }
 

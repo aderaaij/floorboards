@@ -9,6 +9,7 @@ const Z := 0.32
 var _mesh: MeshInstance3D
 var _mat: ShaderMaterial
 var _label: Label3D
+var _tags: Node3D ## The word where a check would find something.
 
 
 func _ready() -> void:
@@ -33,10 +34,14 @@ func _ready() -> void:
 	_label.render_priority = 6
 	_label.outline_render_priority = 5
 	add_child(_label)
+	_tags = Node3D.new()
+	add_child(_tags)
 	clear()
 
 
 func clear() -> void:
+	for t in _tags.get_children():
+		t.queue_free()
 	_mesh.mesh = null
 	_label.visible = false
 
@@ -62,6 +67,16 @@ static func _tile(kit: MeshKit, p: Vector3i, colour: Color) -> void:
 static func _tip(kit: MeshKit, at: Vector3, way: Vector3, colour: Color) -> void:
 	var side := way.cross(Vector3.BACK) * 0.19
 	kit.tri(at + way * 0.3, at + side, at - side, Vector3.BACK, colour)
+
+
+## This check would end it, and there is where.
+func say_found(r: SearchResult) -> void:
+	var at := MeshKit.at(r.at) + Vector3(0, 0, 1.0)
+	if r.kind == "tips": # the balance has it
+		at = Vector3(6.0, -4.45, 1.0)
+	elif r.kind != "stuck":
+		at.y += 0.78
+	FoundMark.put(_tags, at, WARM)
 
 
 ## Where a stone or a bale would come down.
@@ -90,10 +105,10 @@ func show_light(s: HorseState, from: int, to: int) -> void:
 	for x in range(from, to + 1):
 		var line := HorseRide.light_from_below(s, x, x)
 		for p in line:
-			_tile(kit, p, Color(WARM, 0.4 if s.seat.has(p) else 0.09))
+			_tile(kit, p, Color(WARM, 0.5 if s.seat.has(p) else 0.24))
 		var top := 6.0 - (line[-1].y if not line.is_empty() else HorsePlace.FLOOR + 1) + (1.0 if not line.is_empty() else 1.0)
-		if line.is_empty():
-			top = 6.0 - HorsePlace.FLOOR
+		if line.is_empty(): # a leg that is full stops it there
+			top = 6.0 - HorsePlace.FLOOR - (1.0 if s.tile(Vector3i(x, HorsePlace.FLOOR + 1, 0)) != HorseState.Tile.HULL else 0.0)
 		_dashes(kit, Vector3(x + 0.5, -2.1, Z), Vector3(x + 0.5, top, Z), Color(WARM, 0.75), 0.04)
 		kit.box(Transform3D(Basis.IDENTITY, Vector3(x + 0.5, top, Z)), Vector3(0.8, 0.06, 0.01), WARM)
 	_show(kit)
@@ -166,7 +181,7 @@ func show_lean(lean: int, limit: int, rider: int) -> void:
 	var at := mid + Vector3(0, 0.3, 0) + turn * Vector3(clampf(lean, -9, 9) * 0.28, 0.24, 0)
 	kit.ball(Transform3D(Basis.IDENTITY, at), Vector3(0.15, 0.15, 0.01), 5, 12, ink)
 	_show(kit)
-	var words := "In balance" if lean == 0 else "%d too heavy %s" % [absi(lean), "in front" if lean > 0 else "at the tail"]
+	var words := "In balance" if lean == 0 else "%d heavier %s" % [absi(lean), "in front" if lean > 0 else "at the tail"]
 	if rider:
 		words += ", with him on it"
 	_label.text = words + (". It tips" if over else "")

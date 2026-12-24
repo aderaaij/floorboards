@@ -651,6 +651,7 @@ func reset_view() -> void:
 		rig.guided = true
 		_show()
 		refresh()
+		view.covered = hud.checks.get_global_rect().end.x
 		view.guide(0.0, fast)
 		if phase != "search":
 			view.frame_result()
@@ -792,7 +793,7 @@ func _finish() -> void:
 	hud.result_title.text = result.title if result.found else "They did not find you" if view.they else "He did not find you"
 	hud.result_hint.text = result.hint if result.found else view.near_words(result)
 	if result.found:
-		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the gap again"
+		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the second patrol again"
 	else:
 		var next := _following()
 		hud.onward.text = "Wait for morning" if next == null else "They are coming back" if next.visit > 0 else "On to the next night"
@@ -878,6 +879,7 @@ func _play(dt: float) -> void:
 			audio.play("creak" if climb else "step", lerpf(-14.0, 0.0, near), view.muffled)
 			_step_in = 0.65 if climb else 0.43
 		if rig.guided:
+			view.covered = hud.checks.get_global_rect().end.x
 			view.guide(playhead, quick)
 			feel.direct(playhead, near, quick)
 		if playhead >= frames.size() - 1:
@@ -927,7 +929,7 @@ func refresh() -> void:
 	hud.pause_fresh.visible = fresh and not phase in ["dawn", "end"]
 	hud.undo.disabled = history.is_empty()
 	hud.restart.disabled = _untouched()
-	hud.restart.text = "Restart night" if state.visit == 0 else "Restart gap"
+	hud.restart.text = "Restart night" if state.visit == 0 else "Restart second patrol"
 	hud.layers.visible = not phase in ["brief", "dawn", "end"] and state.depth > 1
 	hud.picker.layer = -1 if phase in ["search", "found", "survived"] and not _own_view else layer
 	hud.go_in.disabled = layer >= state.depth - 1 and hud.picker.layer >= 0

@@ -17,10 +17,9 @@ const YAWN := [[Place.Job.MOVE, 16, 9], [Place.Job.PULL, 15, 9], [Place.Job.PULL
 const LEVEL := [[Place.Job.REMOVE, 9, 8], [Place.Job.STONE, 2, 8], [Place.Job.STRAW, 8, 7], [Place.Job.STRAW, 5, 7], [Place.Job.STRAW, 4, 7],
 	[Place.Job.STRAW, 2, 7], [Place.Job.STRAW, 4, 6], [Place.Job.STRAW, 4, 5], [Place.Job.STRAW, 13, 2], [Place.Job.MOVE, 2, 6]]
 const STAYS := [
-	[Place.Job.STRAW, 9, 8], [Place.Job.STRAW, 2, 8], [Place.Job.STRAW, 10, 7], [Place.Job.STRAW, 9, 7], [Place.Job.STRAW, 8, 7], [Place.Job.STONE, 7, 7],
-	[Place.Job.STRAW, 3, 7], [Place.Job.STRAW, 2, 7], [Place.Job.STRAW, 1, 7], [Place.Job.STRAW, 10, 6], [Place.Job.STRAW, 8, 6], [Place.Job.STRAW, 7, 6],
-	[Place.Job.STRAW, 2, 6], [Place.Job.STRAW, 1, 6], [Place.Job.STRAW, 10, 5], [Place.Job.STRAW, 8, 5], [Place.Job.STRAW, 11, 3], [Place.Job.MOVE, 4, 7],
-	[Place.Job.MOVE, 4, 7], [Place.Job.STRAW, 6, 7], [Place.Job.STRAW, 5, 7], [Place.Job.STRAW, 6, 6], [Place.Job.MOVE, 3, 6]]
+	[Place.Job.BRACE, 1, 5], [Place.Job.BRACE, 3, 4], [Place.Job.STRAW, 9, 8], [Place.Job.STRAW, 2, 8], [Place.Job.STONE, 10, 7], [Place.Job.STRAW, 8, 7],
+	[Place.Job.STRAW, 7, 7], [Place.Job.STRAW, 3, 7], [Place.Job.STRAW, 1, 7], [Place.Job.STRAW, 10, 6], [Place.Job.MOVE, 9, 7], [Place.Job.STRAW, 6, 7],
+	[Place.Job.STRAW, 5, 7], [Place.Job.MOVE, 1, 4]]
 
 
 func run() -> bool:
@@ -80,7 +79,7 @@ func _cases() -> Array:
 		[o, 3, "quick", o.next_night(in_horse.n2a), in_horse.n2a3],
 		[o, 3, "dare", o.fresh_night(3), _work(o, o.fresh_night(3), STAYS)],
 		[o, 4, "quick", o.fresh_night(4), in_horse.n4a, in_horse.n4a5],
-		[o, 4, "dare", o.fresh_night(4), in_horse.n4b, in_horse.n4b5],
+		[o, 4, "dare", o.fresh_night(4), in_horse.n4a, in_horse.n4a6],
 	]
 
 
@@ -122,7 +121,7 @@ func _not_for_nothing() -> void:
 			[b.barrel, b.full, b.corner], [b.barrel, b.outlive(b.corner), b.wider], [b.barrel, b.outlive(b.air_hose), b.tall],
 			[h.hay, h.whole, h.foot_bend], [h.hay, h.hay.fresh_night(2), h.low], [h.hay, h.outlive(h.low), h.boarded],
 			[horses.horse, horses.horse.new_game(), horses.built.n1b], [horses.horse, horses.horse.fresh_night(2), horses.built.n2a],
-			[horses.horse, horses.horse.fresh_night(3), horses.built.n3a]]:
+			[horses.horse, horses.horse.fresh_night(3), horses.built.n3b]]:
 		var place: Place = c[0]
 		var j := Par.judge(place, {"evening": c[1], "searched": [c[2]], "results": [place.run_search(c[2])]})
 		ok(j.survived and not j.dare, "%s %d: hidden, and no dare" % [place.id(), c[2].night])

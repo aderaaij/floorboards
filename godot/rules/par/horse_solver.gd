@@ -13,7 +13,7 @@ const ROUND := 1500 ## After so many it begins again from the horse as it is, or
 const HOT := 3.0
 const COLD := 0.4
 const MOST := 45000 ## So many versions in all, or in the short time before a second patrol,
-const MOST_GAP := 14000
+const MOST_GAP := 24000
 const AFTER := 9000 ## and so many after the first way was found, for a cheaper one.
 
 var _checks: Array[Dictionary] = []
