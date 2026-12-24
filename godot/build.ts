@@ -221,7 +221,7 @@ for (const s of wanted) {
 }
 if (wanted.some(s => s.id === "mac") && process.platform === "darwin") {
   console.log("\nThe finished Mac app");
-  const r = await $`${out}/${"Hiding " + version + " macOS"}/Hiding.app/Contents/MacOS/Hiding --headless -- --check`.nothrow().quiet();
+  const r = await $`${out}/${"Hiding " + version + " macOS"}/Hiding.app/Contents/MacOS/Hiding --headless --audio-driver Dummy -- --check --fresh`.nothrow().quiet();
   check(r.exitCode === 0, r.stdout.toString().trim().split("\n").slice(-2).join(" "));
 }
 console.log(problems.length ? `\n${problems.length} PROBLEMS\n` + problems.join("\n") : "\nAll good.");

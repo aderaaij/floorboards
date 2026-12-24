@@ -31,11 +31,13 @@ static var level: int = HIGH
 static var squeeze := 1.0 ## Below 1 when even low is too slow: fewer lines still.
 
 static var _tree: SceneTree
+static var _old := false
 
 
 ## Called by Keeper before anything is drawn.
 static func start(tree: SceneTree) -> void:
 	_tree = tree
+	_old = old_renderer()
 	level = wanted()
 	tree.node_added.connect(treat)
 	Settings.bus.changed.connect(func(key: String) -> void:
@@ -170,7 +172,15 @@ static func treat(n: Node) -> void:
 			_switch(e, "volumetric_fog_enabled", level == HIGH)
 			_switch(e, "ssr_enabled", level == HIGH)
 			_switch(e, "ssil_enabled", level == HIGH)
-	elif n is MultiMeshInstance3D and n.has_meta("thin"):
+		return
+	if n is GeometryInstance3D:
+		var mat := (n as GeometryInstance3D).material_override
+		if _old and mat is BaseMaterial3D and (mat as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD:
+			# Drawn straight after something in the light of a lantern with a shadow, a glow comes out as a full square there.
+			mat.render_priority = 20
+		elif mat is ShaderMaterial and (mat as ShaderMaterial).shader and (mat as ShaderMaterial).shader.resource_path.ends_with("/smoke.gdshader"):
+			(mat as ShaderMaterial).set_shader_parameter("steps", [24, 36, 56][level])
+	if n is MultiMeshInstance3D and n.has_meta("thin"):
 		var mm := (n as MultiMeshInstance3D).multimesh
 		mm.visible_instance_count = -1 if level == HIGH else roundi(mm.instance_count * share())
 

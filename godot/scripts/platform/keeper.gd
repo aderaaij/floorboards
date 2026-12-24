@@ -71,9 +71,10 @@ func _notification(what: int) -> void:
 			_set_away(false)
 		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE:
 			_keep_window()
-			if _lock != "":
+			if _lock != "" and _second == 0.0: # the sign of another copy stays
 				DirAccess.remove_absolute(_lock)
-				_lock = ""
+			_lock = ""
+			_lock_in = 0.0
 
 
 func _process(dt: float) -> void:

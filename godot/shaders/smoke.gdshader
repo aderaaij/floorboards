@@ -19,7 +19,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 
 uniform vec3 low = vec3(0.0, -15.0, -5.0); // the box around everything that is open
 uniform vec3 high = vec3(40.0, 5.0, 0.0);
-const int STEPS = 56;
+uniform int steps = 56; // fewer on slower computers
 
 varying vec3 world;
 
@@ -37,12 +37,12 @@ void fragment() {
 	vec3 lo = min(a, b), hi = max(a, b);
 	float from = max(max(max(lo.x, lo.y), lo.z), 0.0), to = min(min(min(hi.x, hi.y), hi.z), solid);
 	if (to <= from) discard;
-	float stride = (to - from) / float(STEPS);
+	float stride = (to - from) / float(steps);
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float t = from + stride * jitter;
 	float through = 1.0;
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < STEPS; i++) {
+	for (int i = 0; i < steps; i++) {
 		vec3 p = eye + dir * t;
 		vec3 uv = tile_uv(p);
 		float open = texture(room, uv).r;
