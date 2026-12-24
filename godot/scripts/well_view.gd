@@ -176,6 +176,7 @@ func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> voi
 		elif job == Place.Job.BOARDS or was == Sim.Tile.BOARDS:
 			colour = Works.WOOD
 		world.dust.burst(at, colour)
+	_hands_on(job, at)
 	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
 
 
@@ -242,8 +243,8 @@ func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
 			gaze = (me - at) * Vector3(1, 0, 1)
 			gaze = gaze.normalized() * 0.8 + Vector3(0, 0, 0.35) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
 	soldier.set_pot(_pot_from >= 0 and i >= _pot_from, Vector3(state.well.x + 0.5, _pot_floor(), -state.well.y - 0.2))
-	# bent over the grass he still walks, and at a bush he is down on one knee as beside the pot
-	soldier.act(dt, at, {"yard": "walk", "cut": "smoke"}.get(a.pose, a.pose), gaze, over, 1.0 if not fast else 2.5)
+	_direct(a, i, phase)
+	soldier.act(dt, at, a.pose, gaze, over, 1.0 if not fast else 2.5)
 	world.show_frame(a, b, i, part)
 
 	var near := maxf(0.0, 1.0 - (a.soldier as Vector3).distance_to(Vector3(state.player)) / 16.0)

@@ -18,6 +18,7 @@ var tap: BarrelTap
 var _rod: Node3D
 var _iron: Node3D ## The heavy bar he chops with.
 var _hammer: Node3D
+var _hit := Vector3.ZERO ## Where the head of the hammer is.
 var _ladder: MeshInstance3D
 var _quiet := {} ## The grid that was drawn for a method.
 
@@ -335,11 +336,22 @@ func _climb_to(hit: Vector3, left: bool) -> void:
 ## The hammer in his free hand, drawn back by so much from what it hits.
 func _swing(hit: Vector3, back: float) -> void:
 	_hammer.visible = true
-	var grip := soldier._arm_l.to_global(Vector3(-0.02, -0.44, 0.08))
+	var grip := soldier.hand_l()
 	var head := hit + Vector3(0, 0.25 * back, 0.26 + 0.75 * back)
 	var y := (grip - head).normalized()
 	var z := (Vector3.BACK - y * y.dot(Vector3.BACK)).normalized()
+	_hit = head
 	_hammer.global_transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3(1, clampf(grip.distance_to(head), 0.5, 1.9), 1)), head)
+
+
+func _take_hold() -> void:
+	if _rod.visible:
+		soldier.grip(_rod.position, Vector3.UP, 0.3, -0.25 * soldier.push)
+	elif _iron.visible:
+		soldier.grip(_iron.position, Vector3.UP, 0.3, -0.25 * soldier.push)
+	elif _hammer.visible:
+		var shoulder := soldier.to_global(Vector3(-0.1, 0.85, 0.2))
+		soldier.hold(_hit + (shoulder - _hit).limit_length(0.95))
 
 
 func _strike(hit: Vector3, seconds: float) -> void:
@@ -540,6 +552,8 @@ func _retire() -> void:
 	if mine == _turn:
 		_pose = "look"
 		_gaze = Vector3(0.7, 0, -0.5)
+		if book and not book.history.is_empty():
+			soldier.does("shrug")
 
 
 ## Down the cellar, and a look through the hatch with the lantern.

@@ -69,6 +69,8 @@ func open(place_id: String, rig_: CameraRig, audio_: GameAudio) -> void:
 	_aim = _sheet(_aim_mat)
 	_dust = Dust.new()
 	add_child(_dust)
+	soldier.dress(Cast.DUEL[place_id])
+	soldier.spoke.connect(func(key: String) -> void: audio.cue(key))
 	get_viewport().size_changed.connect(settle)
 	settle()
 	rig.snap()
@@ -290,6 +292,7 @@ func _reveal(face: Vector3, mood := "seen") -> void:
 		hider = HiderFigure.new()
 		add_child(hider)
 		hider.grow(_figure())
+		hider.belong(id)
 		_beam = SpotLight3D.new()
 		_beam.light_color = Color("ffb765")
 		_beam.spot_angle = 24.0
@@ -362,9 +365,18 @@ func _come(to: Vector3, from: Vector3, seconds := 0.45) -> void:
 
 func _process(dt: float) -> void:
 	if soldier and soldier.visible:
+		soldier.easy = not busy and _pose == "look"
+		soldier.watch_for = hider.to_global(Vector3(0, 0.55, 0.2)) if hider and hider.visible else SoldierFigure.NOWHERE
+		_take_hold()
 		soldier.act(dt, _to, _pose, _gaze, _over, 1.6)
 	if hider and hider.visible:
+		hider.watch_for = _beam.global_position
 		hider.act(dt, 0.9, 0.0, -0.5, _mood, 0.3, 0.3)
+
+
+## His hands go to the tool he uses.
+func _take_hold() -> void:
+	pass
 
 
 ## Chips and crumbs that fly from a point.
