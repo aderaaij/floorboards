@@ -1,0 +1,51 @@
+class_name JobButton
+extends Button
+## One job in the dock: its key, its picture, its name and what it costs.
+
+var job: int
+var needs_tile := true
+var label := ""
+var key := 1
+var cost := "":
+	set(v):
+		if v != cost:
+			cost = v
+			queue_redraw()
+var short_of_time := false:
+	set(v):
+		if v != short_of_time:
+			short_of_time = v
+			queue_redraw()
+var spoil := 0:
+	set(v):
+		if v != spoil:
+			spoil = v
+			queue_redraw()
+
+
+func _init() -> void:
+	theme_type_variation = "JobButton"
+	custom_minimum_size = Vector2(93, 90)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+func _draw() -> void:
+	var on := button_pressed
+	var lit := on or is_hovered()
+	if lit:
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color(GameTheme.MOON, 0.15 if on else 0.06)
+		b.corner_radius_top_left = 9
+		b.corner_radius_top_right = 9
+		b.corner_radius_bottom_left = 3
+		b.corner_radius_bottom_right = 3
+		draw_style_box(b, Rect2(Vector2.ZERO, size))
+	var ink := GameTheme.MOON if lit else GameTheme.MOON_DIM
+	draw_string(GameTheme.SIGN, Vector2(9, 20), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if on else GameTheme.MOON_FAINT)
+	JobIcon.draw(self, job, Vector2(size.x / 2 - 18, 7), 0.45 if short_of_time else 1.0, spoil)
+	draw_string(GameTheme.TEXT_STRONG, Vector2(0, 62), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, ink)
+	var dim := GameTheme.MOON if on else GameTheme.MOON_DIM
+	draw_string(GameTheme.TEXT, Vector2(0, 79), cost, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, dim)
+	if short_of_time:
+		var w := GameTheme.TEXT.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_line(Vector2((size.x - w) / 2, 75), Vector2((size.x + w) / 2, 75), dim, 1.0)

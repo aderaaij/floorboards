@@ -1,0 +1,50 @@
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+// Everything built or alive: flat colour per vertex or a palette texture, with an optional cool rim.
+#include "lit.gdshaderinc"
+
+uniform sampler2D palette : source_color, filter_nearest, hint_default_white;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float recolour = 0.0; // 1: keep only how light the palette is, and take the colour from tint
+uniform int mask_mode = 1; // 0: any light, 1: only where the soldier looks, 2: by "exposed"
+uniform float exposed = 0.0;
+uniform vec4 rim : source_color = vec4(0.55, 0.78, 0.95, 0.0);
+uniform vec4 glow : source_color = vec4(0.0);
+uniform float front = 10.0; // the cut: what lies behind it, below ground, sits in the dark of a room
+uniform float sky_y = 0.0; // above this everything is in the open, and any light reaches it
+uniform float cut_z = 10.0; // hides what stands in front of the cut
+
+varying vec3 world;
+varying vec3 world_normal;
+varying float lit_here;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+void fragment() {
+	if (world.z > cut_z) discard;
+	vec3 c = texture(palette, UV).rgb;
+	if (recolour > 0.5) c = vec3(0.35 + dot(c, vec3(0.333)) * 0.9);
+	c *= pow(COLOR.rgb, vec3(2.2)) * tint.rgb; // vertex colours arrive as they were written, not linear
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	if (front < 5.0 && world.y < 0.0) {
+		AO = mix(1.0, 0.28, clamp((front - world.z) * 1.1, 0.0, 1.0));
+		AO_LIGHT_AFFECT = 0.5;
+	}
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION = rim.rgb * rim.a * f + glow.rgb * glow.a;
+	if (front < 5.0 && world.y < 0.0) // the same light off the walls as the rooms get
+		EMISSION += c * vec3(0.17, 0.22, 0.30) * clamp((front - world.z) * 0.8, 0.0, 1.0) * (0.6 + 0.4 * world_normal.y);
+	lit_here = mask_mode == 0 ? 1.0 : mask_mode == 2 ? exposed : max(lit_at(world + world_normal * 0.35), smoothstep(-0.35, 0.0, world.y - sky_y));
+}
+
+void light() {
+	float mask = 1.0;
+	if (!LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b) mask = lit_here;
+	float d = clamp((dot(NORMAL, LIGHT) + 0.25) / 1.25, 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * mask;
+}

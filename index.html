@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Hiding</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="The yard and the ground below it, 40 by 22 tiles. Arrow keys move the cursor, Enter does the chosen job."></canvas>
+
+<header id="top">
+  <div id="clock"><span id="minutes">0</span><span id="minutes-label">minutes until<br>the patrol</span></div>
+  <div id="night"><h1 id="night-title"></h1><p id="night-brief"></p></div>
+  <div id="switches">
+    <button id="pressure" class="switch" role="switch" aria-checked="false" title="The clock also runs while you think"><i></i>Pressure</button>
+    <button id="sound" class="switch" role="switch" aria-checked="true"><i></i>Sound</button>
+  </div>
+</header>
+
+<div id="tip" hidden></div>
+<p id="note" role="status"></p>
+
+<footer id="dock">
+  <section id="dock-build" aria-label="Building">
+    <div id="tools" role="toolbar" aria-label="Jobs"></div>
+    <div id="night-tools">
+      <button id="undo" class="plain" title="Cmd or Ctrl + Z">Undo</button>
+      <button id="restart" class="plain">Restart night</button>
+    </div>
+    <button id="come" class="main">Let the patrol come</button>
+  </section>
+  <section id="dock-search" aria-label="The search" hidden>
+    <p id="caption" aria-live="polite"></p>
+    <div id="air" hidden><span id="air-label">Air left</span><div id="air-bar" role="meter" aria-labelledby="air-label" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
+    <button id="fast" class="plain" aria-pressed="false">Fast-forward</button>
+  </section>
+  <section id="dock-result" aria-label="Result" hidden>
+    <div id="result-text" aria-live="polite"><h2 id="result-title"></h2><p id="result-hint"></p></div>
+    <button id="replay" class="plain">Replay the search</button>
+    <button id="onward" class="main"></button>
+  </section>
+</footer>
+
+<dialog id="card" aria-labelledby="card-title">
+  <h2 id="card-title"></h2>
+  <p id="card-text"></p>
+  <button id="card-go" class="main" autofocus></button>
+</dialog>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

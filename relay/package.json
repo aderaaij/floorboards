@@ -1,0 +1,9 @@
+{
+  "name": "hiding-game-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun bun.ts",
+    "test": "bun test"
+  }
+}

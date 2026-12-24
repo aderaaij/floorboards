@@ -1,0 +1,28 @@
+shader_type spatial;
+render_mode cull_disabled, specular_disabled, world_vertex_coords;
+// Stalks on the front of the haystack. INSTANCE_CUSTOM: r a random number, g 0 combed down and 1 torn, ba the tile.
+#include "stack.gdshaderinc"
+varying vec3 tone;
+
+void vertex() {
+	vec4 t = texelFetch(tiles, ivec2(INSTANCE_CUSTOM.ba + 1.5), 0);
+	float r = INSTANCE_CUSTOM.r;
+	bool torn = INSTANCE_CUSTOM.g > 0.5;
+	float upset = min(t.b * 1.8, 1.0);
+	float show = smoothstep(0.93, 1.0, t.r) * (torn ? smoothstep(r * 0.8, r * 0.8 + 0.15, upset) : 1.0 - smoothstep(r * 0.5, r * 0.5 + 0.2, upset));
+	vec3 root = MODEL_MATRIX[3].xyz;
+	VERTEX = root + (VERTEX - root) * show;
+	tone = (torn ? loose_c : crust_c) * (0.55 + 0.75 * fract(r * 7.31)) * mix(0.55, 1.15, UV.y);
+	NORMAL = normalize(vec3(0.0, 0.25, 1.0) + NORMAL * 0.6);
+}
+
+void fragment() {
+	ALBEDO = tone;
+	ROUGHNESS = 1.0;
+	EMISSION = tone * room_light * 0.17;
+}
+
+void light() {
+	float d = clamp((dot(NORMAL, LIGHT) + 0.3) / 1.3, 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+}

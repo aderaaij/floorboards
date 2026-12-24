@@ -1,0 +1,10 @@
+{
+  "name": "hiding-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun index.html",
+    "test": "bun test",
+    "build": "bun build.ts"
+  }
+}

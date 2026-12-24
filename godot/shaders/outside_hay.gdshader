@@ -1,0 +1,47 @@
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+// The front of the haystack, with its skin on. Like the outside in hay.gdshader, but seen flat on. It leaves out what is open.
+#include "stack.gdshaderinc"
+
+uniform sampler2D packed_tex : filter_linear_mipmap_anisotropic, repeat_enable; // rg normal, b height, a how light
+uniform sampler2D loose_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+
+varying vec3 world;
+varying vec3 world_normal;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+void fragment() {
+	vec3 n = normalize(world_normal);
+	vec4 p = texture(packed_tex, world.yx / vec2(4.3, 4.3));
+	vec4 l = texture(loose_tex, world.xy / 3.6);
+	vec2 stray = (l.rg - 0.5) * 0.34 + (p.rg - 0.5) * vec2(0.08, 0.2);
+	vec4 a = around(world.xy + stray);
+	if (a.r < 0.5) discard;
+	vec4 t = around(world.xy + stray * 0.8);
+	float upset = min(t.b * 1.8, 1.0);
+	float w = clamp((upset * 1.5 - (1.0 - l.b) * 0.6) * 2.4, 0.0, 1.0);
+	vec4 h = mix(p, l, w);
+	float light = mix(0.30 + p.a * 0.95, 0.10 + l.a * 1.25, w);
+	vec3 c = mix(packed_c, loose_c, w);
+	float skin = 1.0 - smoothstep(0.12, 0.42, upset);
+	c = mix(c, crust_c * (0.8 + 0.4 * p.b), skin * 0.86);
+	float broad = sin(world.x * 1.3 + world.y * 0.7) * sin(world.y * 1.9 - world.x * 0.4);
+	c *= light * (1.0 + 0.09 * broad);
+	// it darkens a little where somebody dug into it
+	c *= mix(0.5, 1.0, smoothstep(0.5, 0.95, a.r));
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	vec2 bump = (h.rg * 2.0 - 1.0) * mix(0.75, 1.25, w);
+	vec3 wn = normalize(n + vec3(bump.y, bump.x, 0.0));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	EMISSION = c * room_light * 0.16;
+}
+
+void light() {
+	float d = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+}

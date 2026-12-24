@@ -1,0 +1,879 @@
+extends Node
+## Runs the game: building, the search, the result, and which place it happens in. The rules are in Place, the picture and
+## the staging in a PlaceView, the words in Hud. Nothing here knows whether it is about a well or a barrel.
+
+const PRESSURE_SECONDS := 4.0 ## Real time per minute, in pressure mode.
+const FPS := 10.0
+const FAST := 4.0
+
+var place: Place
+var kept: Dictionary = {} ## For each place that was played: {now, start, evening, phase}.
+var state: GameState
+var night_start: GameState ## Where undo and restart end: the evening, or the gap between two patrols.
+var evening: GameState ## Where the whole night began.
+var phase := "brief" ## brief, build, arriving, search, found, survived, end
+var job := 0
+var layer := 0
+var history: Array[Dictionary] = [] ## {state, spent}
+var pressure := false
+var spent := 0.0 ## Minutes that pressure has taken, ever.
+var result: SearchResult
+var playhead := 0.0
+var fast := false
+
+var view: PlaceView
+var rig: CameraRig
+var hud: Hud
+var audio: GameAudio
+
+var _tick := 0.0
+var _zero_for := 0.0
+var _hover: Variant = null
+var _keys_hover := false
+var _at_once := -1 ## The job under the mouse that needs no tile, or -1.
+var _done: Variant = null ## The tile just worked on: do not greet it with "Nothing to dig here".
+var _stroke := false
+var _struck := false
+var _last_tile := Vector3i.ZERO
+var _approach := 0.0
+var _arrive_from := 0.0
+var _arrive_for := 0.0
+var _said := -1
+var _heart_in := 0.0
+var _step_in := 0.0
+var _over_for := 0.0
+var _checked := -1 ## The last check he began.
+var _drag := 0 ## The mouse button that is moving the view.
+var _swipe := 0.0
+var _save_in := -1.0
+var _own_view := false ## The player chose a layer during the search.
+var _fullscreen := false
+var _tip_time := 0.0
+var _coming: GameState ## What follows when this patrol is survived, and the state it was worked out for.
+var _coming_after: GameState
+
+
+func _ready() -> void:
+	Progress.start()
+	get_tree().auto_accept_quit = false
+	get_window().min_size = Vector2i(1024, 640)
+	get_window().size_changed.connect(_fit_pixels)
+	rig = CameraRig.new()
+	add_child(rig)
+	audio = GameAudio.new()
+	add_child(audio)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	hud = Hud.new()
+	canvas.add_child(hud)
+	_connect()
+	_fit_pixels()
+
+	var saved := Progress.read()
+	var set_: Dictionary = saved.settings
+	kept = saved.places
+	_set_sound(bool(set_.get("sound", true)))
+	pressure = bool(set_.get("pressure", false))
+	hud.pressure.set_pressed_no_signal(pressure)
+	if bool(set_.get("fullscreen", false)):
+		_set_fullscreen(true)
+	_enter(saved.place)
+
+
+# --- Places ------------------------------------------------------------------------------------------------------
+
+static func view_for(id: String) -> PlaceView:
+	return BarrelView.new() if id == "barrel" else HaystackView.new() if id == "haystack" else WellView.new()
+
+
+## Goes to a place and takes up where it was left.
+func _enter(id: String) -> void:
+	if view:
+		remove_child(view)
+		view.queue_free()
+	place = Place.by_id(id)
+	view = view_for(id)
+	add_child(view)
+	view.open(place, rig, audio)
+	var jobs := place.jobs()
+	job = jobs[0].job
+	_at_once = -1
+	var was: Dictionary = kept.get(id, {})
+	if was.has("now"):
+		_begin_night(was.start)
+		evening = was.evening
+		state = was.now
+		layer = state.player.z
+	else:
+		_begin_night(place.new_game())
+	hud.set_place(jobs, state.depth, view)
+	if was.get("phase", "") == "end":
+		_ending()
+	elif not _untouched():
+		phase = "build"
+		hud.card.visible = false
+	else:
+		_brief()
+	_show()
+	refresh()
+	rig.standard(layer)
+	rig.snap()
+
+
+func open_places() -> void:
+	_save()
+	var list: Array[Dictionary] = []
+	for id in Place.all_ids():
+		var p := Place.by_id(id)
+		var was: Dictionary = kept.get(id, {})
+		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": was.now.night if was.has("now") else 1,
+			"done": was.get("phase", "") == "end", "begun": was.has("now"), "here": id == place.id()})
+	hud.open_places(list)
+
+
+func _choose_place(id: String) -> void:
+	hud.close_places(false)
+	audio.play("click", -4.0)
+	if id != place.id():
+		_enter(id)
+		_save()
+	elif hud.card.visible:
+		hud.card_go.grab_focus(true)
+
+
+func _open_duel() -> void:
+	_save()
+	audio.stop()
+	SceneSwap.swap(self, "res://scenes/duel.tscn")
+
+
+func _connect() -> void:
+	hud.job_picked.connect(choose)
+	hud.job_hovered.connect(func(j: int) -> void: _at_once = j)
+	hud.check_hovered.connect(_point_check)
+	hud.places_wanted.connect(open_places)
+	hud.place_picked.connect(_choose_place)
+	hud.duel_wanted.connect(_open_duel)
+	hud.card_other.pressed.connect(_start_over)
+	hud.undo_pressed.connect(undo)
+	hud.restart_pressed.connect(restart)
+	hud.come_pressed.connect(let_him_come)
+	hud.pressure_toggled.connect(_on_pressure)
+	hud.sound_toggled.connect(_set_sound)
+	hud.layer_picked.connect(set_layer)
+	hud.layer_stepped.connect(func(by: int) -> void: set_layer(layer + by))
+	hud.view_reset.connect(reset_view)
+	hud.fast_toggled.connect(func() -> void: set_fast(not fast))
+	hud.replay_pressed.connect(watch)
+	hud.onward_pressed.connect(onward)
+	hud.card_done.connect(_card_done)
+	hud.pause_wanted.connect(func() -> void: set_paused(true))
+	hud.resumed.connect(func() -> void: set_paused(false))
+	hud.fullscreen_toggled.connect(func() -> void: _set_fullscreen(not _fullscreen))
+	hud.start_over.connect(_start_over)
+	hud.fresh_wanted.connect(_start_fresh)
+	hud.evening_wanted.connect(_start_evening)
+	hud.quit_wanted.connect(quit)
+
+
+## Very large windows are drawn at about 1600 lines and scaled up. The interface stays sharp.
+func _fit_pixels() -> void:
+	get_viewport().scaling_3d_scale = clampf(1600.0 / maxf(1.0, get_window().size.y), 0.5, 1.0)
+
+
+# --- Building ----------------------------------------------------------------------------------------------------
+
+## What a job costs at the least, asked of the rules: the cost comes back even when the job is refused.
+func price(j: int) -> int:
+	return place.check(state, j, Vector3i.ZERO).cost
+
+
+func needs_tile(j: int) -> bool:
+	for b in hud.tools:
+		if b.job == j:
+			return b.needs_tile
+	return true
+
+
+func choose(j: int) -> void:
+	if phase != "build":
+		return
+	if not needs_tile(j):
+		var c := place.check(state, j, Vector3i.ZERO)
+		if c.ok:
+			_remember()
+			_perform(j, Vector3i.ZERO)
+		else:
+			hud.say(c.reason)
+			audio.play("no")
+	else:
+		job = j
+		audio.play("click", -8.0)
+	refresh()
+
+
+## Shows on the hideout what one of his checks is about.
+func _point_check(c: Dictionary) -> void:
+	if phase == "build" and not c.is_empty():
+		_hover = null
+	view.show_check(c if phase == "build" else {})
+
+
+func _remember() -> void:
+	history.append({"state": state, "spent": spent})
+
+
+func _perform(j: int, at: Vector3i) -> void:
+	var was := state
+	state = place.apply(state, j, at)
+	view.worked(j, at, was, state)
+	if state.minutes_left <= 0.0 and not pressure:
+		hud.say("No minutes left. You can still move, undo, or let him come.")
+	_show()
+	refresh()
+	_save_soon()
+
+
+func undo() -> void:
+	if phase != "build" or history.is_empty():
+		return
+	var h: Dictionary = history.pop_back()
+	state = place.spend_minutes(h.state, spent - float(h.spent))
+	audio.play("undo")
+	_show()
+	refresh()
+	_save_soon()
+
+
+func restart() -> void:
+	if phase != "build" or _untouched():
+		return
+	_remember()
+	state = night_start
+	_tick = 0.0
+	audio.play("undo")
+	hud.say("The night starts over. Undo brings your work back." if state.visit == 0 else "Back to when the last patrol left. Undo brings your work back.")
+	_show()
+	refresh()
+	_save_soon()
+
+
+func _untouched() -> bool:
+	return Progress.same(state, night_start)
+
+
+func _begin_night(s: GameState) -> void:
+	state = s
+	night_start = s
+	if s.visit == 0:
+		evening = s
+	history.clear()
+	_tick = 0.0
+	_zero_for = 0.0
+	_approach = 0.0
+	result = null
+	_hover = null
+	layer = s.player.z
+	view.end_search()
+	view.begin_night(s)
+	audio.hush(0.0)
+
+
+func _brief() -> void:
+	phase = "brief"
+	var n := place.night_info(state.night, state.visit)
+	hud.open_card(n.title, n.briefing, "Back to work" if state.visit > 0 else view.start_words if state.night == 1 else "Get to work")
+	refresh()
+
+
+func _ending() -> void:
+	phase = "end"
+	hud.open_card(view.ending_title, view.ending_text, "Choose where to hide next", "Start over from the first night")
+	refresh()
+	_save()
+
+
+func _card_done() -> void:
+	audio.play("click", -4.0)
+	if phase == "end":
+		open_places()
+		return
+	hud.card.visible = false
+	phase = "build"
+	if state.night == 1 and state.visit == 0 and history.is_empty() and view.first_words:
+		hud.say(view.first_words)
+	refresh()
+
+
+func _start_over() -> void:
+	set_paused(false)
+	_begin_night(place.new_game())
+	_show()
+	rig.standard(layer)
+	_brief()
+	_save()
+
+
+## The same night in an untouched place, for a hideout that has gone wrong beyond repair.
+func _start_fresh() -> void:
+	hud.card.visible = false
+	set_paused(false)
+	_begin_night(place.fresh_night(state.night))
+	phase = "build"
+	audio.play("undo")
+	_leave_search()
+
+
+## The whole night again, for when the gap is too short to put things right.
+func _start_evening() -> void:
+	hud.card.visible = false
+	set_paused(false)
+	_begin_night(evening)
+	phase = "build"
+	audio.play("undo")
+	_leave_search()
+
+
+## What follows when this patrol is survived: the gap before the next, or the next night. Null after the last night.
+func _following() -> GameState:
+	if _coming_after != state:
+		_coming_after = state
+		_coming = place.next_visit(state)
+		if _coming == null:
+			_coming = place.next_night(state)
+	return _coming
+
+
+## Draws the tiles as they are now, for building or for the search.
+func _show() -> void:
+	var open_view := phase in ["search", "found", "survived"] and not _own_view
+	view.show_state(state, layer, open_view, phase in ["build", "brief", "arriving", "end"])
+	view.seat_player(state, history.is_empty() or phase == "search")
+
+
+func set_layer(z: int) -> void:
+	z = clampi(z, 0, state.depth - 1)
+	if state.depth == 1 or not phase in ["build", "search", "found", "survived"] or hud.pause.visible:
+		return
+	var searching := phase != "build"
+	if z == layer and not (searching and not _own_view):
+		return
+	layer = z
+	_own_view = searching
+	_end_stroke()
+	_hover = null
+	audio.play("layer")
+	rig.follow_layer(layer)
+	_show()
+	refresh()
+
+
+func reset_view() -> void:
+	if phase in ["search", "found", "survived"]:
+		_own_view = false
+		layer = state.player.z
+		rig.guided = true
+		_show()
+		refresh()
+		view.guide(0.0, fast)
+		if phase != "search":
+			view.frame_result()
+	else:
+		rig.standard(layer)
+
+
+# --- The search --------------------------------------------------------------------------------------------------
+
+func let_him_come() -> void:
+	if phase != "build":
+		return
+	result = place.run_search(state)
+	view.show_check({})
+	phase = "arriving"
+	_arrive_from = _approach
+	_arrive_for = 0.0
+	_hover = null
+	_end_stroke()
+	_save()
+	audio.hush(1.0)
+	rig.standard(layer)
+	hud.caption.text = ""
+	refresh()
+
+
+func watch() -> void:
+	phase = "search"
+	playhead = 0.0
+	_said = -1
+	_heart_in = 0.0
+	_step_in = 0.0
+	_own_view = false
+	layer = state.player.z
+	set_fast(false)
+	hud.caption.text = ""
+	_checked = -1
+	view.end_search()
+	view.start_search(result)
+	rig.guided = true
+	audio.hush(1.0)
+	_show()
+	refresh()
+	hud.fast.grab_focus(true)
+
+
+func set_fast(on: bool) -> void:
+	fast = on
+	hud.fast.text = "Normal speed" if on else "Fast-forward"
+
+
+func _finish() -> void:
+	phase = "found" if result.found else "survived"
+	_over_for = 0.0
+	hud.result_title.text = result.title if result.found else "He did not find you"
+	hud.result_hint.text = result.hint if result.found else result.closest
+	if result.found:
+		hud.onward.text = "Try this night again" if state.visit == 0 else "Try the gap again"
+	else:
+		var next := _following()
+		hud.onward.text = "Wait for morning" if next == null else "They are coming back" if next.visit > 0 else "On to the next night"
+	audio.play("found" if result.found else "safe")
+	if result.found:
+		view.show_giveaway()
+	else:
+		audio.hush(0.0)
+	refresh()
+	if rig.guided:
+		view.frame_result()
+	hud.onward.grab_focus(true)
+	_save()
+
+
+func onward() -> void:
+	if phase == "found":
+		var s := night_start
+		_begin_night(s)
+		phase = "build"
+		_leave_search()
+	elif phase == "survived":
+		var next := _following()
+		if next:
+			_begin_night(next)
+			_brief()
+			_leave_search()
+		else:
+			view.end_search()
+			_show()
+			_ending()
+
+
+func _leave_search() -> void:
+	_own_view = false
+	hud.release_focus_now()
+	_show()
+	rig.standard(layer)
+	refresh()
+	_save()
+
+
+func _play(dt: float) -> void:
+	var frames := result.frames
+	var speed := FAST if fast else 1.0
+	if phase == "search":
+		playhead = minf(frames.size() - 1.0, playhead + dt * FPS * speed * view.tempo(playhead))
+	var i := int(playhead)
+	var a := frames[i]
+	for n in range(_said + 1, i + 1):
+		if frames[n].caption != "":
+			hud.caption.text = frames[n].caption
+			if result.found and n > frames.size() - 25 and result.kind in ["smoke", "air"]:
+				audio.play("cough")
+	_said = maxi(_said, i)
+	hud.set_air_left(a.air)
+
+	var near := view.play(dt, playhead, phase, fast)
+	var check: int = a.get("check", -1)
+	if check > _checked:
+		_checked = check
+	hud.checks.follow(check if phase == "search" else -1, _checked, view.failed_check(place.night_info(state.night, state.visit).get("checks", [])) if phase == "found" else -1, phase)
+	if phase == "search":
+		_heart_in -= dt
+		if _heart_in <= 0.0:
+			audio.play("heart", lerpf(-16.0, 0.0, near))
+			_heart_in = 1.15 - near * 0.55
+		_step_in -= dt * speed
+		if _step_in <= 0.0 and a.pose in ["walk", "yard", "climb"]:
+			var climb: bool = a.pose == "climb"
+			audio.play("creak" if climb else "step", lerpf(-14.0, 0.0, near), view.muffled)
+			_step_in = 0.65 if climb else 0.43
+		if rig.guided:
+			view.guide(playhead, fast)
+		if playhead >= frames.size() - 1:
+			_finish()
+
+
+# --- Words -------------------------------------------------------------------------------------------------------
+
+func refresh() -> void:
+	var n := place.night_info(state.night, state.visit)
+	var building := phase in ["build", "brief", "end"]
+	hud.minutes.text = str(ceili(state.minutes_left))
+	hud.minutes_label.text = ("minute" if state.minutes_left == 1.0 else "minutes") + (view.clock_words if state.visit == 0 else " until\nthe next patrol")
+	hud.clock.visible = building
+	var heat := maxf(0.0, 1.0 - state.minutes_left / (state.minutes_total * 0.4))
+	hud.minutes.add_theme_color_override("font_color", GameTheme.MOON.lerp(GameTheme.LANTERN, heat))
+	var air := place.air_info(state)
+	hud.air_info.visible = building
+	hud.air_number.visible = not air.vented
+	hud.air_number.text = str(int(air.minutes + 0.001)) if not air.vented else ""
+	hud.air_text.text = view.vented_words if air.vented else view.air_words(state, n)
+	hud.night_title.text = "Night %d: %s" % [state.night, n.title]
+	hud.night_brief.text = n.briefing
+	hud.night_brief.visible = building
+	hud.pressure.visible = building
+	hud.dock_build.visible = building
+	var patrols: Array[Dictionary] = []
+	for v in place.visit_count(state.night):
+		patrols.append(place.night_info(state.night, v))
+	hud.checks.show_patrols(patrols, state.visit)
+	hud.checks.visible = phase != "brief" and phase != "end"
+	if building or phase == "arriving":
+		hud.checks.follow(-1, -1, -1, phase)
+	hud.dock_search.visible = phase in ["arriving", "search"]
+	hud.air_box.visible = hud.air_box.visible and phase == "search"
+	hud.fast.visible = phase == "search"
+	hud.dock_result.visible = phase in ["found", "survived"]
+	var fresh := state.night > 1 and place.fresh_night(state.night) != null
+	hud.fresh.text = view.fresh_words
+	hud.fresh.visible = fresh and phase == "found" and state.visit == 0
+	var again := state.visit > 0 and evening.visit == 0 and phase != "end"
+	hud.evening.visible = again and phase == "found"
+	hud.pause_evening.visible = again
+	hud.pause_fresh.text = view.fresh_words
+	hud.pause_fresh.visible = fresh and phase != "end"
+	hud.undo.disabled = history.is_empty()
+	hud.restart.disabled = _untouched()
+	hud.restart.text = "Restart night" if state.visit == 0 else "Restart gap"
+	hud.layers.visible = phase != "brief" and phase != "end" and state.depth > 1
+	hud.picker.layer = -1 if phase in ["search", "found", "survived"] and not _own_view else layer
+	hud.go_in.disabled = layer >= state.depth - 1 and hud.picker.layer >= 0
+	hud.go_out.disabled = layer <= 0 and hud.picker.layer >= 0
+	hud.picker.well_layer = state.well.y
+	hud.picker.you = state.player.z
+	hud.picker.depth = state.depth
+	hud.layer_name.text = "All cut open" if phase in ["search", "found", "survived"] and not _own_view else "Layer %d of %d" % [layer + 1, state.depth]
+	if not building:
+		hud.hush()
+	for b in hud.tools:
+		b.set_pressed_no_signal(b.job == job)
+		b.short_of_time = price(b.job) > state.minutes_left
+		b.spoil = state.spoil
+		b.tooltip_text = view.job_hint(b.job)
+		b.queue_redraw()
+
+
+func _point(dt: float) -> void:
+	if phase != "build":
+		view.hover(job, null, false)
+		hud.show_tip("", true, Rect2())
+		return
+	if _done != null and _hover != _done:
+		_done = null
+	var p: Variant = _hover
+	var c := {}
+	if p != null:
+		c = place.check(state, job, p)
+		if _done != null and not c.ok:
+			p = null
+	view.hover(job, p if _at_once < 0 else null, p != null and bool(c.ok))
+	if p == null or _at_once >= 0:
+		_tip_time = 0.0
+		hud.show_tip("", true, Rect2())
+	else:
+		_tip_time += dt
+		var name_ := view.job_name(job, p, hud.job_name(job))
+		hud.show_tip(name_ + (", %d min" % c.cost if c.cost else ", free") if c.ok else str(c.reason), c.ok, view.tile_rect(p))
+	# the clock, and where the hovered job would put him
+	if _at_once >= 0:
+		c = place.check(state, _at_once, Vector3i.ZERO)
+	var ghost := -1.0
+	if not c.is_empty() and c.ok and c.cost > 0:
+		ghost = 1.0 - (state.minutes_left - c.cost) / state.minutes_total
+	view.set_clock(_approach, ghost, true)
+
+
+# --- Input -------------------------------------------------------------------------------------------------------
+
+func _try_tile(p: Vector3i, first: bool) -> void:
+	if not place.check(state, job, p).ok:
+		if first:
+			audio.play("no")
+		return
+	if not _struck: # one stroke is one undo
+		_remember()
+		_struck = true
+	_perform(job, p)
+	_done = p
+
+
+func _end_stroke() -> void:
+	_stroke = false
+	_struck = false
+
+
+func _follow_mouse(mouse: Vector2) -> void:
+	var p: Variant = view.tile_under(mouse, layer)
+	_hover = p
+	_keys_hover = false
+	if _stroke and p != null and p != _last_tile:
+		# fill in the tiles a fast drag skipped, one side step at a time so that a tunnel stays connected
+		var to: Vector3i = p
+		var at := _last_tile
+		while at != to:
+			if absi(to.x - at.x) >= absi(to.y - at.y):
+				at.x += signi(to.x - at.x)
+			else:
+				at.y += signi(to.y - at.y)
+			_try_tile(at, false)
+		_last_tile = to
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if hud.covered():
+		return
+	if e is InputEventMouseButton:
+		_mouse_button(e)
+	elif e is InputEventMouseMotion:
+		var m := e as InputEventMouseMotion
+		if _drag == MOUSE_BUTTON_RIGHT:
+			rig.turn(m.relative * 0.0048)
+		elif _drag == MOUSE_BUTTON_MIDDLE:
+			rig.slide(m.relative)
+		elif phase == "build":
+			_follow_mouse(m.position)
+	elif e is InputEventMagnifyGesture:
+		rig.zoom(1.0 / clampf((e as InputEventMagnifyGesture).factor, 0.5, 2.0), (e as InputEventMagnifyGesture).position)
+	elif e is InputEventPanGesture:
+		var g := e as InputEventPanGesture
+		if _modified(g):
+			_swipe += g.delta.y + g.delta.x
+			if absf(_swipe) > 3.0:
+				set_layer(layer + (1 if _swipe < 0.0 else -1))
+				_swipe = 0.0
+		else:
+			rig.turn(Vector2(-g.delta.x, g.delta.y) * 0.028)
+
+
+static func _modified(e: InputEventWithModifiers) -> bool:
+	return e.alt_pressed or e.shift_pressed or e.is_command_or_control_pressed() or e.ctrl_pressed
+
+
+func _mouse_button(b: InputEventMouseButton) -> void:
+	match b.button_index:
+		MOUSE_BUTTON_LEFT:
+			if not b.pressed:
+				_end_stroke()
+			elif phase == "build":
+				hud.release_focus_now()
+				var p: Variant = view.tile_under(b.position, layer)
+				if p == null:
+					return
+				_stroke = true
+				_struck = false
+				_last_tile = p
+				_hover = p
+				_try_tile(p, true)
+		MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
+			if b.pressed and _drag == 0:
+				_drag = b.button_index
+				_end_stroke()
+			elif not b.pressed and _drag == b.button_index:
+				_drag = 0
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT:
+			if not b.pressed:
+				return
+			var up := b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_LEFT
+			if _modified(b): # some systems turn a wheel with shift into a sideways one
+				set_layer(layer + (1 if up else -1))
+			elif b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				rig.zoom(pow(0.9 if up else 1.0 / 0.9, maxf(0.2, b.factor)), b.position)
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and not (e as InputEventMouseButton).pressed:
+		# a release over the interface still ends a stroke or a turn
+		if (e as InputEventMouseButton).button_index == _drag:
+			_drag = 0
+		if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_end_stroke()
+			if phase == "build" and not hud.pause.visible:
+				hud.release_focus_now.call_deferred()
+	var k := e as InputEventKey
+	if k == null or not k.pressed:
+		return
+	if not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_F and k.meta_pressed and k.ctrl_pressed)):
+		_set_fullscreen(not _fullscreen)
+		get_viewport().set_input_as_handled()
+	elif not k.echo and k.keycode == KEY_ESCAPE:
+		if hud.places.visible:
+			hud.close_places(true)
+		else:
+			set_paused(not hud.pause.visible)
+		get_viewport().set_input_as_handled()
+	elif k.keycode == KEY_Z and (k.meta_pressed or k.ctrl_pressed) and not k.shift_pressed and not hud.covered():
+		undo()
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if not k.pressed or hud.covered() or k.meta_pressed or k.ctrl_pressed or k.alt_pressed:
+		return
+	match k.keycode:
+		KEY_E:
+			set_layer(layer + 1)
+		KEY_Q:
+			set_layer(layer - 1)
+		KEY_V:
+			reset_view()
+	if phase != "build":
+		return
+	var n := k.keycode - KEY_1
+	if n >= 0 and n < hud.tools.size() and not k.echo:
+		choose(hud.tools[n].job)
+		return
+	var step: Dictionary[int, Vector3i] = {KEY_LEFT: Vector3i(-1, 0, 0), KEY_RIGHT: Vector3i(1, 0, 0), KEY_UP: Vector3i(0, -1, 0), KEY_DOWN: Vector3i(0, 1, 0)}
+	if step.has(k.keycode):
+		var from: Vector3i = _hover if _hover != null else Vector3i(state.player.x, state.player.y, layer)
+		var to := from + step[k.keycode]
+		if state.inside(to) and view.can_point(to):
+			from = to
+		_hover = from
+		_keys_hover = true
+		get_viewport().set_input_as_handled()
+	elif (k.keycode == KEY_ENTER or k.keycode == KEY_SPACE) and _hover != null and not k.echo:
+		_struck = false
+		_try_tile(_hover, true)
+		_struck = false
+		get_viewport().set_input_as_handled()
+
+
+# --- The app -----------------------------------------------------------------------------------------------------
+
+func _on_pressure(on: bool) -> void:
+	pressure = on
+	_tick = 0.0
+	_zero_for = 0.0
+	if phase == "build":
+		hud.say("The clock runs while you think. A minute every four seconds." if on else "The clock waits for you again.")
+	_save_soon()
+
+
+func _set_sound(on: bool) -> void:
+	audio.set_on(on)
+	hud.sound.set_pressed_no_signal(on)
+	hud.pause_sound.set_pressed_no_signal(on)
+	hud.sound.queue_redraw()
+	hud.pause_sound.queue_redraw()
+	_save_soon()
+
+
+func _set_fullscreen(on: bool) -> void:
+	_fullscreen = on
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	hud.pause_full.set_pressed_no_signal(on)
+	hud.pause_full.queue_redraw()
+	_save_soon()
+
+
+func set_paused(on: bool) -> void:
+	if on == hud.pause.visible:
+		return
+	hud.open_pause(on)
+	_end_stroke()
+	_drag = 0
+	if not on:
+		if hud.card.visible:
+			hud.card_go.grab_focus(true)
+		else:
+			hud.release_focus_now()
+
+
+func quit() -> void:
+	_save()
+	audio.stop()
+	await get_tree().create_timer(0.12).timeout # the sound thread lets go of the loops
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and state:
+		quit()
+
+
+func _save_soon() -> void:
+	_save_in = 0.8
+
+
+func _save() -> void:
+	_save_in = -1.0
+	if state == null:
+		return
+	var now := state
+	var start := night_start
+	if phase == "found": # caught is caught, also after quitting
+		now = night_start
+	elif phase == "survived" and _following():
+		now = _following()
+		start = now
+	var done := phase == "end" or (phase == "survived" and _following() == null)
+	kept[place.id()] = {"now": now, "start": start, "evening": evening if start.visit > 0 else start, "phase": "end" if done else "build"}
+	Progress.save(place.id(), kept, {"sound": audio.on, "pressure": pressure, "fullscreen": _fullscreen})
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.25)
+	if _save_in > 0.0:
+		_save_in -= dt
+		if _save_in <= 0.0:
+			_save()
+	if hud.pause.visible or hud.places.visible:
+		return
+	match phase:
+		"build":
+			_run_clock(dt)
+			var left := maxf(0.0, state.minutes_left - (_tick / PRESSURE_SECONDS if pressure else 0.0))
+			_approach += (1.0 - left / state.minutes_total - _approach) * (1.0 - exp(-dt / 0.16))
+		"arriving":
+			_arrive_for += dt
+			var k := minf(1.0, _arrive_for / (0.5 + 1.1 * (1.0 - _arrive_from)))
+			_approach = lerpf(_arrive_from, 1.0, k * k * (3.0 - 2.0 * k))
+			if k >= 1.0:
+				watch()
+		"found", "survived":
+			_over_for += dt
+	if phase in ["search", "found", "survived"]:
+		_play(dt)
+		view.set_clock(1.0, -1.0, false)
+	else:
+		view.set_clock(_approach, -1.0, true)
+		view.idle(dt)
+	_point(dt)
+
+
+func _run_clock(dt: float) -> void:
+	if not pressure:
+		return
+	_tick += dt
+	while _tick >= PRESSURE_SECONDS and state.minutes_left > 0.0:
+		_tick -= PRESSURE_SECONDS
+		var before := state.minutes_left
+		state = place.spend_minutes(state, 1.0)
+		spent += before - state.minutes_left
+		refresh()
+	if state.minutes_left > 0.0:
+		_zero_for = 0.0
+	else:
+		_tick = 0.0
+		_zero_for += dt
+		if _zero_for > 1.2:
+			let_him_come()

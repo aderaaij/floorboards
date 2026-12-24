@@ -1,0 +1,321 @@
+class_name WellView
+extends PlaceView
+## The well: the block of earth, the road that is the clock, and how the soldier gets from the grass to the bottom of the shaft.
+
+const FPS_POT := 4 ## Frames between lighting the pot and seeing it burn.
+const SOUND: Dictionary[int, String] = {Place.Job.DIG: "dig", Place.Job.BOARDS: "boards", Place.Job.CLAY: "clay", Place.Job.PIPE: "pipe",
+	Place.Job.REMOVE: "remove", Place.Job.MOVE: "move", Place.Job.SCATTER: "scatter"}
+
+var world: Diorama
+var scenery: Scenery
+var _pot_from := -1
+var _was := -1
+var _look := 0.4
+var _front := 2 ## The layer the block is cut at now.
+var _standing := -1 ## How many bushes are shown.
+var _stumps: Array[MeshInstance3D] = []
+var _pointers: Node3D
+
+
+func _init() -> void:
+	ending_title = "He stops coming"
+	fresh_words = "Start with a clay room"
+	ending_text = "Five nights, one hole in the ground, and he never found you. In the morning there is only an old well and some trodden grass."
+	start_words = "Start digging"
+	first_words = "The block has five layers. Q and E step through them."
+	air_hint = "How long the space you are in would last if he stayed. More open room holds more air, and so does a way to the surface."
+
+
+func _ready() -> void:
+	world = Diorama.new()
+	add_child(world)
+	scenery = world.scenery
+	hider = world.hider
+	soldier = world.soldier
+	marks = world.marks
+	_pointers = Node3D.new()
+	add_child(_pointers)
+
+
+func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
+	super(place_, rig_, audio_)
+	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.2, Rect2(0, -15, 40, 17), 19.0)
+	audio.night("yard")
+
+
+func begin_night(s: GameState) -> void:
+	super(s)
+	scenery.set_night(s.minutes_total)
+
+
+func set_clock(way: float, ghost: float, on_road: bool) -> void:
+	scenery.set_clock(way, ghost, on_road)
+
+
+func show_state(s: GameState, layer: int, open_view: bool, building: bool) -> void:
+	super(s, layer, open_view, building)
+	_front = s.well.y if open_view else layer
+	world.show_state(s, layer, open_view, building)
+	if not result:
+		_show_bushes(s.bushes)
+
+
+## What still stands in the yard, and what is left of the rest.
+func _show_bushes(standing: Array[Vector2i]) -> void:
+	if standing.size() != _standing:
+		_standing = standing.size()
+		scenery.set_bushes(standing)
+		for m in _stumps:
+			m.queue_free()
+		_stumps.clear()
+		for n in Yard.BUSHES.size():
+			if not standing.has(Yard.BUSHES[n]):
+				_stumps.append(_stump(Yard.BUSHES[n], n))
+	scenery.set_cut(-_front)
+	for m in _stumps: # as the bushes: what stood before the cut is only hinted at
+		var gone := m.position.z > -_front
+		(m.material_override as ShaderMaterial).set_shader_parameter("tint", Color(0.6, 0.6, 0.6) if gone else Color.WHITE)
+		m.transparency = 0.5 if gone else 0.0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if gone else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Stubs cut off at a slant, pale where the blade went through, and the leaves that fell.
+func _stump(at: Vector2i, n: int) -> MeshInstance3D:
+	var kit := MeshKit.new()
+	for i in 7:
+		var turn := i * 2.4 + n
+		var far := 0.0 if i == 0 else 0.1 + 0.16 * MeshKit.rnd(n, i, 1)
+		var foot := Vector3(cos(turn) * far, 0, sin(turn) * far)
+		var top := foot * 1.5 + Vector3(0, 0.12 + 0.12 * MeshKit.rnd(n, i, 2), 0)
+		kit.bar(foot, top, 0.035, 0.028, 5, Color("5a4a3c"))
+		kit.bar(top, top + (top - foot).normalized() * 0.02, 0.03, 0.026, 5, Color("d9c39a"))
+	for i in 16:
+		var turn := MeshKit.rnd(n, i, 5) * TAU
+		var far := 0.3 + 0.55 * MeshKit.rnd(n, i, 6)
+		kit.ball(Transform3D(Basis(Vector3.UP, turn), Vector3(cos(turn) * far, 0.03, sin(turn) * far * 0.8)), Vector3(0.1, 0.03, 0.06), 3, 5,
+			Color("48695f") * (0.6 + 0.5 * MeshKit.rnd(n, i, 7)), 0.3, n * 20 + i)
+	var m := scenery._add(kit.mesh(), Color.WHITE, 0)
+	m.position = Vector3(at.x + 0.5, 0, -at.y - 0.5)
+	return m
+
+
+func can_point(p: Vector3i) -> bool:
+	return p.y >= Sim.SURFACE
+
+
+func job_name(job: int, at: Vector3i, name_: String) -> String:
+	var stone := state.tile(at) == Sim.Tile.STONE
+	match job:
+		Place.Job.MOVE:
+			return "Move here"
+		Place.Job.DIG:
+			return "Dig stone" if stone else "Dig"
+		Place.Job.PIPE:
+			return "Pipe through stone" if stone else "Pipe"
+		Place.Job.REMOVE:
+			return "Pull out pipe" if state.tile(at) == Sim.Tile.PIPE else name_
+	return name_
+
+
+func price_words(price: String) -> String:
+	return super(price.replace(", stone ", " or "))
+
+
+func job_hint(job: int) -> String:
+	match job:
+		Place.Job.SCATTER:
+			return "Spread the heap over the yard. It holds %d now." % state.spoil
+		Place.Job.REMOVE:
+			return "Boards, clay, or the end of a pipe" if state.night >= Sim.PULL_NIGHT else ""
+		Place.Job.DIG, Place.Job.PIPE:
+			var stone := state.grid.find(Sim.Tile.STONE)
+			return "%d min in dirt, %d in stone" % [place.check(state, job, Vector3i.ZERO).cost, place.check(state, job, Senses.pos_of(maxi(stone, 0))).cost]
+	return ""
+
+
+func air_words(s: GameState, info: Dictionary) -> String:
+	if not info.has("stay"):
+		return super(s, info)
+	var longer := maxi(0, s.spoil - Sim.NORMAL_HEAP)
+	return "minutes of air\nand he stays %d" % (info.stay + longer)
+
+
+## The yard: every pipe that comes up in the grass, whatever still grows over it. The bushes, when they are to be cut.
+func show_check(check: Dictionary) -> void:
+	for c in _pointers.get_children():
+		_pointers.remove_child(c)
+		c.queue_free()
+	var spots: Array[Vector2i] = []
+	match check.get("kind", ""):
+		"cut":
+			spots = state.bushes
+		"yard":
+			for z in state.depth:
+				for x in Sim.W:
+					if state.tile(Vector3i(x, Sim.SURFACE, z)) == Sim.Tile.PIPE:
+						spots.append(Vector2i(x, z))
+			if spots.is_empty():
+				spots = Yard.BUSHES
+	for p in spots:
+		var m := MeshInstance3D.new()
+		m.mesh = Marks._frame_mesh(0.62, 0.035)
+		m.material_override = marks._mark(Marks.WARM, 6)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(p.x + 0.5, 0.5, -p.y - 0.5)
+		_pointers.add_child(m)
+
+
+func worked(job: int, at: Vector3i, before: GameState, _after: GameState) -> void:
+	var was := before.tile(at)
+	if job != Place.Job.SCATTER and job != Place.Job.MOVE:
+		var colour := Color("77707b")
+		if was == Sim.Tile.STONE:
+			colour = Color("93a5b0")
+		elif job == Place.Job.CLAY or was == Sim.Tile.CLAY:
+			colour = Works.CLAY_LIGHT
+		elif job == Place.Job.BOARDS or was == Sim.Tile.BOARDS:
+			colour = Works.WOOD
+		world.dust.burst(at, colour)
+	audio.play("stone" if job == Place.Job.DIG and was == Sim.Tile.STONE else SOUND[job])
+
+
+# --- The search --------------------------------------------------------------------------------------------------
+
+func start_search(r: SearchResult) -> void:
+	super(r)
+	world.start_search()
+	_show_bushes(state.bushes)
+	_was = -1
+	_pot_from = -1
+	for i in r.frames.size():
+		if r.frames[i].pose == "smoke":
+			_pot_from = i + FPS_POT
+			break
+	soldier.place(_spot(r.frames[0]))
+	rig.standard(state.well.y)
+
+
+func end_search() -> void:
+	super()
+	world.end_search()
+
+
+## Where his feet are. He stands beside a hole he looks into, not over it.
+func _spot(f: Dictionary) -> Vector3:
+	var p: Vector3 = f.soldier
+	if f.roams:
+		# behind the well and the heap, and just short of what he is at
+		var round_ := smoothstep(17.4, 18.8, p.x) * (1.0 - smoothstep(24.0, 25.6, p.x))
+		return Vector3(p.x - 0.3, 0.0, -lerpf(maxf(p.z, 2.4), 4.9, round_) - 0.5)
+	if p.y <= Sim.SURFACE - 0.99:
+		var goal := float(result.at.x) - 0.75 if result.kind == "pipe" else state.well.x - 0.98
+		return Vector3(minf(p.x, goal) + 0.5, 0.0, -p.z - 0.5)
+	return Vector3(p.x + 0.5, Sim.SURFACE - 1.0 - p.y, -p.z - 0.42)
+
+
+func play(dt: float, playhead: float, phase: String, fast: bool) -> float:
+	var frames := result.frames
+	var i := int(playhead)
+	var part := playhead - i
+	var a := frames[i]
+	var b := frames[mini(i + 1, frames.size() - 1)]
+	if _was < _pot_from and i >= _pot_from:
+		audio.play("pot", 0.0, true)
+	_was = i
+	if (a.bushes as Array).size() != _standing:
+		var bush: Vector2i = state.bushes[(a.bushes as Array).size()] if (a.bushes as Array).size() < _standing else Vector2i(-1, 0)
+		_show_bushes(a.bushes)
+		if bush.x >= 0:
+			audio.play("scatter")
+			world.dust.burst(Vector3i(bush.x, Sim.SURFACE - 1, bush.y), Color("48695f"))
+	var at := _spot(a)
+	var next := _spot(b)
+	if at.y == next.y:
+		at = at.lerp(next, part)
+	var above: bool = (a.soldier as Vector3).y <= Sim.SURFACE - 0.99
+	var over: bool = above and not a.pose in ["walk", "cut"]
+	var me := MeshKit.at(state.player)
+	var gaze := Vector3(a.facing, 0, 0)
+	if not above:
+		gaze = Vector3(a.facing * 0.85, 0, 0.55)
+		if a.pose == "found" and result.kind == "seen":
+			gaze = (me - at) * Vector3(1, 0, 1)
+			gaze = gaze.normalized() * 0.8 + Vector3(0, 0, 0.35) if gaze.length() > 0.3 else Vector3(0.6, 0, 0.8)
+	soldier.set_pot(_pot_from >= 0 and i >= _pot_from, Vector3(state.well.x + 0.5, _pot_floor(), -state.well.y - 0.2))
+	# bent over the grass he still walks, and at a bush he is down on one knee as beside the pot
+	soldier.act(dt, at, {"yard": "walk", "cut": "smoke"}.get(a.pose, a.pose), gaze, over, 1.0 if not fast else 2.5)
+	world.show_frame(a, b, i, part)
+
+	var near := maxf(0.0, 1.0 - (a.soldier as Vector3).distance_to(Vector3(state.player)) / 16.0)
+	var me_lit := 1.0 if (a.lit as PackedInt32Array).has(state.idx(state.player)) else 0.0
+	var gone: bool = result.found and a.pose == "found"
+	if phase == "survived":
+		near = 0.0
+	var breath := 1.0 - float(a.air) if a.air >= 0.0 else 0.0
+	_look = clampf((at.x - me.x) * 0.22, -1.1, 1.1) if absf(at.x - me.x) > 0.4 else 0.3
+	hider.act(dt, near, breath * breath, _look, mood_of(result.kind) if gone else "", me_lit, 0.3)
+	return near
+
+
+func _pot_floor() -> float:
+	return Sim.SURFACE - 1.0 - Senses.shaft_bottom(state.grid, state.well)
+
+
+## The camera closes in on the well and the player while he works his way down.
+func guide(head: float, fast: bool) -> void:
+	var a := result.frames[mini(int(head), result.frames.size() - 1)]
+	var me := MeshKit.at(state.player)
+	var well := Vector3(state.well.x + 0.5, 0, -state.well.y)
+	var aside := 0.0 if state.player.z == state.well.y else 0.1 if me.x < well.x else -0.1
+	if a.pose == "walk" and head < 14.0:
+		return
+	var low := Vector3(minf(me.x, well.x) - 0.6, minf(me.y, -4.6), well.z)
+	var high := Vector3(maxf(me.x, well.x) + 0.6, 2.6, well.z)
+	var down: bool = (a.soldier as Vector3).y > Sim.SURFACE - 0.9
+	if a.roams: # the whole yard, and the player under it
+		rig.pace = 0.8 if not fast else 1.8
+		rig.frame(Vector3(minf(me.x - 1.0, 13.0), minf(me.y, -4.6), well.z), Vector3(36.0, 2.6, well.z), 0.8, 0.0, 0.2)
+		return
+	if down:
+		high.y = 0.6
+	if result.kind == "pipe":
+		high.x = maxf(high.x, result.at.x + 1.0)
+		low.x = minf(low.x, result.at.x - 1.5)
+	var margin := 2.6 if a.pose == "walk" else 1.9
+	margin *= 1.0 - 0.3 * clampf(head / result.frames.size(), 0.0, 1.0)
+	rig.pace = 0.65 if not fast else 1.6
+	rig.frame(low, high, margin, aside, 0.15)
+
+
+func frame_result() -> void:
+	var me := MeshKit.at(state.player)
+	var low := me
+	var high := me
+	if result.found:
+		for p in result.path + ([result.at] as Array[Vector3i]):
+			low = low.min(MeshKit.at(p))
+			high = high.max(MeshKit.at(p))
+		rig.pace = 2.2
+	else:
+		low = low.min(Vector3(20, -4, -2))
+		high = high.max(Vector3(21, 1.5, -2))
+		if state.bushes.size() > (result.frames[-1].bushes as Array).size(): # what they did to the yard
+			low.x = minf(low.x, 14.5)
+			high.x = 35.5
+		rig.pace = 0.8
+	low.z = -state.well.y
+	high.z = low.z
+	var layers := {}
+	for p in result.path:
+		layers[p.z] = true
+	rig.frame(low, high, 2.6, (0.16 if me.x < 20.5 else -0.16) if layers.size() > 1 else rig.to_yaw, 0.2 if layers.size() > 1 else 0.15)
+
+
+## On the nights with one patrol the rules of the well only tell for the smoke.
+func failed_check(checks: Array) -> int:
+	if result.failed_check >= 0:
+		return result.failed_check
+	for i in checks.size():
+		if result.kind == "smoke" and checks[i].kind == "smoke":
+			return i
+	return -1

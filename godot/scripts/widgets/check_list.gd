@@ -1,0 +1,123 @@
+class_name CheckList
+extends VBoxContainer
+## What he is going to do, in order. While building it is the plan to work against; during the search it keeps his place.
+## With more than one patrol in a night all of them are there from the start, and the next one is lit.
+
+signal pointed(check: Dictionary) ## The check under the mouse or the keyboard, or an empty one.
+
+const WIDE := 330.0
+
+const ORDER: Array[String] = ["First", "Second", "Third", "Fourth"]
+const WAITING := 0.65 ## How bright a patrol is that is not the next one.
+
+var _list: Array = []
+var _now := 0 ## The patrol that is next, or here.
+var _rows: Array[CheckRow] = [] ## Of the patrol that is next.
+var _all: Array[Control] = []
+var _title: Label
+var _shade := StyleBoxFlat.new() ## Keeps the words apart from whatever the camera brings behind them.
+var _shaded := 0.0
+
+
+func _init() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 1)
+	custom_minimum_size.x = WIDE
+
+
+func _ready() -> void:
+	_shade.set_corner_radius_all(4)
+	_shade.set_expand_margin_all(8)
+	_title = _heading("What he will do", 0)
+
+
+func _heading(text: String, above: int) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "Quiet"
+	l.text = text
+	var inset := StyleBoxEmpty.new()
+	inset.content_margin_left = 10
+	inset.content_margin_top = above
+	inset.content_margin_bottom = 3
+	l.add_theme_stylebox_override("normal", inset)
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+## patrols: night_info of each. now: the one that comes next.
+func show_patrols(patrols: Array[Dictionary], now: int) -> void:
+	var list := [now]
+	for p in patrols:
+		list.append(p.get("checks", []))
+	if list == _list:
+		return
+	_list = list.duplicate(true)
+	_now = now
+	for c in _all:
+		remove_child(c)
+		c.queue_free()
+	_all.clear()
+	_rows.clear()
+	_title.visible = patrols.size() == 1 and not (list[1] as Array).is_empty()
+	for v in patrols.size():
+		var from := _all.size()
+		if patrols.size() > 1:
+			var head := _heading(_who(patrols[v], v), 0 if v == 0 else 8)
+			if v == now:
+				head.add_theme_color_override("font_color", GameTheme.MOON)
+			_all.append(head)
+		_add_rows(list[v + 1], v)
+		if v != now:
+			for c in _all.slice(from):
+				c.modulate.a = WAITING
+	reset_size.call_deferred()
+
+
+static func _who(p: Dictionary, v: int) -> String:
+	var text := "%s patrol" % ORDER[mini(v, ORDER.size() - 1)]
+	if v > 0:
+		text += ", %d minutes later" % p.minutes
+	return text + (". Stays %d" % p.stay if p.has("stay") else "")
+
+
+func _add_rows(list: Array, v: int) -> void:
+	for i in list.size():
+		var c: Dictionary = list[i]
+		var r := CheckRow.new(i + 1, c.text)
+		for s: Signal in [r.mouse_entered, r.focus_entered]:
+			s.connect(func() -> void: pointed.emit(c))
+		for s: Signal in [r.mouse_exited, r.focus_exited]:
+			s.connect(func() -> void: pointed.emit({}))
+		add_child(r)
+		_all.append(r)
+		if v == _now:
+			_rows.append(r)
+		elif v < _now:
+			r.how = CheckRow.PASSED
+
+
+## running: the check he is at, or -1. begun: the last one he started. failed: the one that gave the player away, or -1.
+func follow(running: int, begun: int, failed: int, phase: String) -> void:
+	_title.text = "What he will do" if phase in ["build", "brief", "arriving"] else "What he does" if phase == "search" else "What he did"
+	var shaded := 0.0 if phase in ["build", "brief", "arriving"] else 0.6
+	if shaded != _shaded:
+		_shaded = shaded
+		queue_redraw()
+	for i in _rows.size():
+		var how := CheckRow.TO_COME
+		if i == failed:
+			how = CheckRow.FAILED
+		elif i == running:
+			how = CheckRow.RUNNING
+		elif phase == "survived" or i < failed or (failed < 0 and i <= begun):
+			how = CheckRow.PASSED
+		elif phase == "found" and failed >= 0:
+			how = CheckRow.NEVER
+		_rows[i].how = how
+
+
+func _draw() -> void:
+	if _shaded > 0.0 and not _rows.is_empty():
+		_shade.bg_color = Color(GameTheme.NIGHT, _shaded)
+		draw_style_box(_shade, Rect2(Vector2.ZERO, size))

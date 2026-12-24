@@ -1,0 +1,31 @@
+class_name KeyButton
+extends Button
+## A key cap and what it does. Works as a button too.
+
+var key := ""
+var label := ""
+
+
+func _init(key_: String = "", label_: String = "") -> void:
+	key = key_
+	label = label_
+	accessibility_name = label_
+	theme_type_variation = "KeyButton"
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	custom_minimum_size = Vector2(34 + GameTheme.TEXT.get_string_size(label_, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 30)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+func _draw() -> void:
+	var ink := GameTheme.MOON if is_hovered() and not disabled else GameTheme.MOON_DIM
+	if disabled:
+		ink = Color(GameTheme.MOON_FAINT, 0.6)
+	var b := StyleBoxFlat.new()
+	b.bg_color = Color(GameTheme.NIGHT, 0.6)
+	b.border_color = ink
+	b.set_border_width_all(1)
+	b.border_width_bottom = 2
+	b.set_corner_radius_all(4)
+	draw_style_box(b, Rect2(0, size.y / 2 - 11, 23, 22))
+	draw_string(GameTheme.SIGN, Vector2(0, size.y / 2 + 5.5), key, HORIZONTAL_ALIGNMENT_CENTER, 23, 16, ink)
+	draw_string(GameTheme.TEXT, Vector2(32, size.y / 2 + 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
