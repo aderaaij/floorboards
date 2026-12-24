@@ -34,6 +34,8 @@ func _draw() -> void:
 		_barrel()
 	elif place.id == "haystack":
 		_haystack()
+	elif place.id == "horse":
+		_horse()
 	else:
 		_well()
 	if not lit:
@@ -172,3 +174,52 @@ func _haystack() -> void:
 	draw_line(Vector2(6, 118), Vector2(92, 139), Color("a08d70"), 3.4, true)
 	for d: float in [-4.0, 4.0]:
 		draw_polyline([Vector2(92, 139), Vector2(97, 140 + d), Vector2(132, 149 + d)], Color("aebbc4"), 2.0, true)
+
+
+## The horse on its board, cut open, on a hill, and the light of those who come for it.
+func _horse() -> void:
+	draw_rect(PICTURE, Color("18242f"))
+	for i in 16:
+		draw_circle(Vector2(MeshKit.rnd(i, 1) * 380, MeshKit.rnd(i, 2) * 90), 0.9, Color(GameTheme.MOON, 0.25 + 0.4 * MeshKit.rnd(i, 3)), true, -1, true)
+	draw_colored_polygon([Vector2(0, 150), Vector2(90, 128), Vector2(210, 140), Vector2(380, 112), Vector2(380, 250), Vector2(0, 250)], Color("20303c"))
+	draw_colored_polygon([Vector2(0, 226), Vector2(380, 190), Vector2(380, 250), Vector2(0, 250)], Color("39444a"))
+	_lamp(Vector2(340, 146))
+	draw_line(Vector2(262, 194), Vector2(338, 168), Color("a99b7c"), 1.6, true)
+	var wood := Color("9c8768")
+	var dark := Color("2e2723")
+	var put := Transform2D(-0.095, Vector2(66, 216))
+	draw_set_transform_matrix(put)
+	for i in 6: # Its tail.
+		draw_arc(Vector2(10 - i * 1.5, -74), 24.0 + i, PI * 0.62, PI * 1.42, 14, Color("a99b7c") * (0.6 + 0.07 * i), 2.6, true)
+	draw_colored_polygon([Vector2(118, -112), Vector2(142, -190), Vector2(150, -196), Vector2(186, -196), Vector2(214, -176), Vector2(216, -152), Vector2(204, -138), Vector2(182, -138), Vector2(178, -112)], wood)
+	for x: float in [150.0, 176.0]: # Ears.
+		draw_colored_polygon([Vector2(x - 6, -194), Vector2(x + 7, -194), Vector2(x + (2 if x < 160.0 else 9), -213)], wood * 0.8)
+	for i in 8: # The mane.
+		draw_colored_polygon([Vector2(143 - i * 3.3, -194 + i * 10.5), Vector2(131 - i * 3.3, -190 + i * 10.5), Vector2(139 - i * 3.3, -180 + i * 10.5)], Color("5b6675"))
+	var hull := StyleBoxFlat.new()
+	hull.bg_color = wood
+	hull.set_corner_radius_all(26)
+	hull.draw(get_canvas_item(), Rect2(12, -118, 172, 76))
+	for x: float in [32.0, 138.0]:
+		draw_colored_polygon([Vector2(x, -48), Vector2(x + 30, -48), Vector2(x + 25, -18), Vector2(x + 5, -18)], wood * 0.88)
+	draw_rect(Rect2(30, -106, 138, 50), dark) # The room inside.
+	draw_rect(Rect2(128, -128, 40, 30), dark)
+	draw_rect(Rect2(146, -182, 22, 60), dark)
+	draw_rect(Rect2(146, -160, 52, 18), dark)
+	draw_circle(Vector2(184, -174), 8.5, Color("e6e4da"), true, -1, true) # A noble eye.
+	draw_circle(Vector2(187, -173), 4.0, Color("22262e"), true, -1, true)
+	draw_line(Vector2(174, -183), Vector2(194, -180), wood * 0.7, 4.0, true)
+	draw_circle(Vector2(208, -162), 2.4, dark, true, -1, true)
+	draw_line(Vector2(199, -147), Vector2(212, -148), Color("d8d3c2"), 3.0, true)
+	for b: Vector2 in [Vector2(31, -76), Vector2(51, -76), Vector2(31, -96)]: # Straw, a stone.
+		draw_rect(Rect2(b, Vector2(19, 19)), Color("a99a63") if b.x < 50.0 else Color("b5a56c"))
+		for k in 2:
+			draw_line(b + Vector2(5 + k * 8, 0), b + Vector2(5 + k * 8, 19), Color("6f653f"), 1.2, true)
+	draw_circle(Vector2(156, -66), 9.5, Color("76858f"), true, -1, true)
+	draw_rect(Rect2(2, -20, 206, 7), wood * 0.62)
+	for x: float in [46.0, 156.0]:
+		draw_circle(Vector2(x, -8), 15.0, Color("6e5c49"), true, -1, true)
+		draw_circle(Vector2(x, -8), 11.5, Color("7d3a3c"), true, -1, true)
+		draw_circle(Vector2(x, -8), 9.0, Color("8f7a5f"), true, -1, true)
+		draw_circle(Vector2(x, -8), 2.6, Color("39424c"), true, -1, true)
+	_person(put * Vector2(92, -73), 1.05)

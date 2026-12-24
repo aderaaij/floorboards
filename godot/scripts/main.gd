@@ -181,7 +181,7 @@ func go_to_night(id: String, night: int) -> void:
 # --- Places ------------------------------------------------------------------------------------------------------
 
 static func view_for(id: String) -> PlaceView:
-	return BarrelView.new() if id == "barrel" else HaystackView.new() if id == "haystack" else WellView.new()
+	return BarrelView.new() if id == "barrel" else HaystackView.new() if id == "haystack" else HorseView.new() if id == "horse" else WellView.new()
 
 
 ## Goes to a place and takes up where it was left.
