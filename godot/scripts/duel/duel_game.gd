@@ -1620,7 +1620,8 @@ func _input(e: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	if KeyPlaces.fullscreen(k):
-		_set_fullscreen(not Graphics.fullscreen())
+		Settings.put("fullscreen", not Graphics.fullscreen())
+		SettingsPanel.apply_fullscreen()
 		get_viewport().set_input_as_handled()
 	elif not k.echo and k.keycode == KEY_ESCAPE:
 		if hud.question.visible:
