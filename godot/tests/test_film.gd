@@ -35,6 +35,8 @@ func run() -> bool:
 			var r := place.run_search(s)
 			var untouched := r.frames.duplicate(true)
 			var film := Film.new(place, s, r, func(_i: float) -> float: return 1.0)
+			if id == "horse" and not r.found and r.closest in LINES: # what the end says, the film must have shown
+				_ok(film.all.any(func(m: Dictionary) -> bool: return m.line == r.closest), "horse %d.%d, search %d ends with: %s" % [s.night, s.visit, n, r.closest])
 			_ok(r.frames == untouched, "%s: reading a search changes nothing in it" % id)
 			if n % 5 == 0:
 				_same_again(place, film, r, s)
@@ -396,8 +398,8 @@ func _horse_is_so(s: HorseState, f: Dictionary, line: String, checks: Array[Dict
 				if roundi(f.soldier.x) != p.x or at.call(q, f) != HorseState.Tile.STRAW:
 					continue
 				var bare := true
-				for y in range(q.y + 1, HorsePlace.FLOOR + 1):
-					bare = bare and at.call(Vector3i(p.x, y, 0), f) == HorseState.Tile.OPEN
+				for y in range(q.y + 1, s.height):
+					bare = bare and at.call(Vector3i(p.x, y, 0), f) in [HorseState.Tile.OPEN, HorseState.Tile.HULL]
 				if bare:
 					return f.pose == "light"
 		"He knocked right beside you, and thought of something else.":

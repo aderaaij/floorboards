@@ -8,7 +8,8 @@ const G := HorseBody.GROUND
 const STEPS := 3.1 ## On tiptoe,
 const AWAY := 4.6 ## and once the last of them is behind.
 const DOUBTER_AT := Vector3(-3.4, G + 1.6, -1.6)
-const GIFT := Vector3(15.9, G + 0.2, 0.55)
+const HERE := Vector3(15.0, G, 0.9)
+const GIFT := Vector3(14.1, G + 0.26, 1.35)
 
 var _stage := "tiptoe"
 var _stage_for := 0.0
@@ -26,11 +27,20 @@ func begin(view_: PlaceView, size: float) -> void:
 	_night = Weather.grey(Weather.of_night(view.state.night))
 	_day = Weather.morning()
 	walker.visible = true
-	walker.put(Vector3(8.6, G, 1.4), Vector3.RIGHT)
-	_take_way([walker.position, Vector3(12.4, G, 1.6), Vector3(15.2, G, 0.9)])
+	# from wherever they had come to on tiptoe. Whoever was past the sleepers comes back once more
+	var at := (view as HorseView).walker.position
+	var way: Array[Vector3] = [Vector3(8.6, G, 1.4) if at == Vector3.ZERO else Vector3(clampf(at.x, 6.9, 23.5), G, at.z)]
+	if way[0].x < 7.5:
+		way[0].z = 1.1
+	for p: Vector3 in [Vector3(18.6, G, -2.4), Vector3(14.4, G, -2.6)]:
+		if at.x > p.x + 0.3:
+			way.append(p)
+	way.append(HERE)
+	walker.put(way[0], way[1] - way[0])
+	_take_way(way)
 	_toy = walker._props["toy"].duplicate()
 	add_child(_toy)
-	_toy.scale = Vector3.ONE * size * 1.5
+	_toy.scale = Vector3.ONE * size * 2.0
 	_toy.position = GIFT
 	_toy.rotation.y = PI - 0.35 # it looks at the big one
 	_toy.visible = false
@@ -76,7 +86,7 @@ func _go(dt: float, before: float) -> void:
 		"gift":
 			walker.gives = BodyRig.swell(_stage_for, 2.0, 0.5, 0.6)
 			walker.offer(_stage_for > 0.1 and _stage_for < 1.1)
-			_stand(dt, Vector3(0.5, 0, 0.6))
+			_stand(dt, Vector3(-0.8, 0, 0.42))
 			if _now(time - _stage_for + 1.1, before):
 				_toy.visible = true
 				view.audio.play("move", -8.0)
@@ -100,7 +110,7 @@ func _to_road() -> void:
 	walker.offer(false)
 	_toy.visible = true
 	if _stage == "tiptoe":
-		walker.put(Vector3(15.2, G, 0.9), Vector3.RIGHT)
+		walker.put(HERE, Vector3.RIGHT)
 	var way: Array[Vector3] = [walker.position]
 	for p: Vector3 in [Vector3(15.6, 0, -2.4), Vector3(18.6, 0, -2.6), Vector3(23.5, 0, -3.0), Vector3(34.0, 0, -6.5), Vector3(46.0, 0, -9.0)]:
 		way.append(p + Vector3(0, G, 0))
@@ -112,5 +122,5 @@ func finish() -> void:
 	super()
 	if not _stage in ["away", "gone"]:
 		_to_road()
-	view.rig.pace = 0.75
-	view.rig.frame(Vector3(-5.5, G, -1), Vector3(23.0, 7.6, -1), 0.6, 0.22, 0.1)
+	view.rig.pace = 0.75 # the card lies over the right half
+	view.rig.frame(Vector3(-5.5, G, -1), Vector3(29.5, 7.6, -1), 0.6, 0.22, 0.1)

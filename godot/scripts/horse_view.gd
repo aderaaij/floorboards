@@ -60,7 +60,7 @@ var _shake := 0.0
 
 func _init() -> void:
 	ending_title = "Four presents"
-	ending_text = "Four garrisons, and nobody looked inside. Well, one of them said so every night. In the morning there is a stove full of tail, a horse with an open belly, and a rope that nobody can explain."
+	ending_text = "Four garrisons, and nobody looked inside. Well, one of them said so every night. In the morning there is a stove full of tail, a horse with an open belly, a rope that nobody can explain, and a very small horse."
 	start_words = "Climb in"
 	first_words = "They will drag this horse uphill, with you in it. Whatever is loose will slide. Point at what they will do to see it."
 	air_hint = "How far the horse leans. A stone weighs as much as you do, and everything weighs more the further it is from the middle. The head counts for 3 in front."
@@ -299,16 +299,18 @@ func asleep_still(dt: float, up: float, gaze: Vector3, lantern: float) -> void:
 		f.act(dt, _on_road(bed, 0.0), "walk", Vector3.RIGHT if i == DOUBTER else ((bed - TABLE) * Vector3(1, 0, 1)).normalized(), false, 1.0)
 		f.rotation.x = 0.0
 		if i in [3, 5]:
-			f.rotation.x = -PI / 2 * down * 0.72
+			f.rotation.x = -PI / 2 * down * (0.72 if i == 5 else 0.97)
 		else:
 			f.rotation.z = PI / 2 * down * 0.97
-		f.position.y += (0.42 if i in [3, 5] else 0.5) * down
+		f.position.y += (0.42 if i == 5 else 0.36 if i == 3 else 0.5) * down
 	soldier.shine(lantern)
 	soldier.power = 2.6 * lantern
 	var hand := crew[DOUBTER].to_global(Vector3(0.24, 0.82, 0.22))
 	var turn := Basis(Vector3.BACK, 0.06)
 	_spear.visible = true
-	_spear.transform = Transform3D(turn, hand + turn * Vector3(3.6, 0, 0))
+	var beside := _on_road(BEDS[DOUBTER] + Vector3(2.6, 0.14, 1.15), 0.0)
+	_spear.transform = Transform3D(Basis(Vector3.UP, 0.1), crew[DOUBTER].get_parent_node_3d().to_global(beside)).interpolate_with(
+		Transform3D(turn, hand + turn * Vector3(3.6, 0, 0)), up)
 
 
 func set_clock(way: float, ghost: float, on_road: bool) -> void:

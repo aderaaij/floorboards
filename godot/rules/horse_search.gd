@@ -396,7 +396,7 @@ func _do_light(c: Dictionary) -> bool:
 			return _found("\"It has buttons.\"", "seen", line[-1], line, "The light came up through the floor, and found you",
 				"It shines up between the planks until something stops it. Straw will do.")
 		for q in _s.seat:
-			if q.x == x and _s.tile(q + Vector3i(0, 1, 0)) == T.STRAW and (line.is_empty() or line[-1].y == q.y + 2):
+			if q.x == x and _s.tile(q + Vector3i(0, 1, 0)) == T.STRAW and (line[-1].y == q.y + 2 if not line.is_empty() else _s.tile(q + Vector3i(0, 2, 0)) == T.HULL):
 				_miss(0.4, "There was one layer of straw between you and the lantern.")
 	_lit = PackedInt32Array()
 	return true

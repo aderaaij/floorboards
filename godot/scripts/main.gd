@@ -526,7 +526,7 @@ func _dawn() -> void:
 	_show()
 	view.begin_dawn(false)
 	hud.caption.text = ""
-	hud.fast.text = "Go on"
+	hud.fast.rename("Go on")
 	refresh()
 	hud.fast.grab_focus(true)
 	_save()

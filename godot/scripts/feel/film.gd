@@ -408,7 +408,7 @@ func _read_horse() -> void:
 					for p in s.seat:
 						var under := p + Vector3i(0, 1, 0)
 						if _frames[i].pose == "light" and absf(_frames[i].soldier.x - p.x) < 0.1 and s.tile(under) == HorseState.Tile.STRAW \
-								and (under.y == HorsePlace.FLOOR or (_frames[i].lit as PackedInt32Array).has(s.idx(under + Vector3i(0, 1, 0)))):
+								and (s.tile(under + Vector3i(0, 1, 0)) == HorseState.Tile.HULL or (_frames[i].lit as PackedInt32Array).has(s.idx(under + Vector3i(0, 1, 0)))):
 							_miss(i, 0.4, "There was one layer of straw between you and the lantern.", MeshKit.at(under))
 			"knock":
 				for i in range(first, last + 1):
