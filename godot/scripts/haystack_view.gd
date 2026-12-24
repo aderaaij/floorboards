@@ -1046,6 +1046,9 @@ func guide(head: float, fast: bool) -> void:
 				rig.frame(low, Vector3(high.x, maxf(high.y, 2.5), -0.5), 1.0, 0.16, 0.10)
 			else:
 				rig.frame(Vector3(minf(low.x, -3.0), g, -1), Vector3(maxf(high.x, 17.0), 8.0, -1), 0.8, 0.24, 0.16)
+				if _spots[i].z < -2.5 and a.check >= 0: # out of sight. Only the one who listens is left to look at
+					rig.lean_in(mine, mine, 0.62)
+					rig.pace = 0.75 if not fast else 2.0
 
 
 func show_giveaway() -> void:

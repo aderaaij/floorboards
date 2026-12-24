@@ -74,7 +74,7 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("open", lerpf(0.52, 0.2, _tense * _film) - _pulse * 0.05 * (0.4 + _tense))
 		_mat.set_shader_parameter("soft", lerpf(0.75, 0.5, _tense))
 		_mat.set_shader_parameter("dark", clampf(dark + _pulse * 0.07, 0.0, 0.97))
-		_mat.set_shader_parameter("warm", _warm * _warm * 0.42)
+		_mat.set_shader_parameter("warm", _warm * _warm * 0.2)
 	_grade()
 
 

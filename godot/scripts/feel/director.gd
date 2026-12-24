@@ -4,7 +4,6 @@ extends Node
 ## changes no state of the game, and main.gd would play the same night without it.
 
 const CLOSE := 0.92 ## How much of the picture a near miss takes.
-const FREEZE := 0.3 ## Seconds that the world stands still when he finds something.
 
 var lens: Lens
 var cinema: Cinema
@@ -17,6 +16,7 @@ var _view: PlaceView
 var _tags: PriceTags
 var _chips: Chips
 var _ghost: JobGhost
+var _cracks: Cracks
 var _frozen := 0.0
 var _near := 0.0
 var _since_check := 0.0
@@ -44,6 +44,8 @@ func _ready() -> void:
 	add_child(_chips)
 	_ghost = JobGhost.new()
 	add_child(_ghost)
+	_cracks = Cracks.new()
+	add_child(_cracks)
 	cinema = Cinema.new(_hud)
 	_hud.get_parent().add_child(cinema)
 	_hud.get_parent().move_child(cinema, 0) # the controls lie over it
@@ -178,14 +180,22 @@ func moved(playhead: float) -> void:
 	cinema.say(film.caption_at(int(playhead)))
 
 
-## How fast the film runs now, against the speed the view gives it.
-func pace(dt: float, playhead: float, fast: bool) -> float:
+## Where the film is after dt, when it would have gone on by so many frames.
+func advance(dt: float, playhead: float, by: float, fast: bool) -> float:
 	if cinema.held:
-		return 0.0
-	if _frozen > 0.0:
-		_frozen -= dt * (4.0 if fast else 1.0)
-		return 0.0
-	return 1.0 if fast else film.pace(playhead)
+		return playhead
+	if _frozen > 0.0 and not fast:
+		_frozen -= dt
+		return playhead
+	if fast:
+		_frozen = 0.0
+		return playhead + by
+	var to := playhead + by * film.pace(playhead)
+	var stop := film.stop_between(playhead, to)
+	if stop >= 0: # to the very frame, for that is where the fork is deepest
+		_frozen = film.stop_for(stop)
+		return stop
+	return to
 
 
 ## Out of a slow moment. False when there was none.
@@ -202,7 +212,6 @@ func passed(from: int, to: int, frames: Array[Dictionary], result: SearchResult)
 		if frames[n].caption != "":
 			cinema.say(frames[n].caption, n == film.caught)
 		if n == film.caught:
-			_frozen = FREEZE
 			lens.shock()
 			_rig.shake(0.55)
 			_audio.cue("reveal_found")
@@ -236,7 +245,7 @@ func direct(playhead: float, near: float, fast: bool) -> void:
 		_rig.to_pitch = lerpf(_rig.to_pitch, 0.05, by * 0.8)
 		_rig.pace = lerpf(_rig.pace, 3.0 if fast else 1.9, by)
 	elif film.leaves < 0 or playhead < film.leaves:
-		_rig.lean_in(me, me, near * near * 0.3)
+		_rig.lean_in(me, me, near * near * 0.6)
 
 
 ## The end of what gave the player away that is worth a close look.
@@ -257,6 +266,7 @@ func watch(dt: float, playhead: float, near: float, frame: Dictionary, over: boo
 	lens.tense = 0.0 if over else clampf(maxf(_near * 0.7, by) + short, 0.0, 1.0) * (0.35 if gone else 1.0)
 	lens.focus = _rig.distance
 	_rig.tremble = 0.0 if over else lens.tense
+	_cracks.show_light(_view.state, frame, _view.soldier.lantern.global_position, not over)
 	# first at him, for what he is going to do, and then at the one who waits for it
 	var me := _view.me()
 	var him := _view.soldier.global_position + Vector3(0, _view.soldier.scale.y, 0)
@@ -288,6 +298,7 @@ func finished(found: bool) -> void:
 func leave() -> void:
 	film = null
 	lens.clear()
+	_cracks.show_light(null, {}, Vector3.ZERO, false)
 	cinema.on = false
 	cinema.quiet()
 	_rig.tremble = 0.0

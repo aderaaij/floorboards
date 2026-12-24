@@ -538,7 +538,7 @@ func guide(head: float, fast: bool) -> void:
 			var y := BarrelBody.TOP - float(a.rod.get("depth", 0.0))
 			rig.frame(Vector3(minf(mine.x - 1.2, 3.0), minf(mine.y - 1.0, y - 0.6), -0.5), Vector3(maxf(mine.x + 1.2, 6.0), 9.6, -0.5), 1.1, 0.16, 0.1)
 		"lean":
-			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.24)
+			rig.frame(Vector3(minf(mine.x - 1.2, 2.0), mine.y - 1.2, -0.5), Vector3(maxf(mine.x + 1.2, 7.0), 10.2, -0.5), 1.0, 0.1, 0.05) # from below: a lantern, and then a face
 		"pour":
 			rig.frame(Vector3(minf(mine.x - 1.2, 1.0), Cellar.GROUND, -0.5), Vector3(13.0, maxf(mine.y + 1.2, wine.surface(4.5) + 1.0), -0.5), 0.9, 0.34, 0.12)
 		_:

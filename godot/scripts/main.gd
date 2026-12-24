@@ -581,7 +581,7 @@ func _play(dt: float) -> void:
 	var frames := result.frames
 	var speed := FAST if fast else 1.0
 	if phase == "search":
-		playhead = minf(frames.size() - 1.0, playhead + dt * FPS * speed * view.tempo(playhead) * feel.pace(dt, playhead, fast))
+		playhead = minf(frames.size() - 1.0, feel.advance(dt, playhead, dt * FPS * speed * view.tempo(playhead), fast))
 	var i := int(playhead)
 	var a := frames[i]
 	for n in range(_said + 1, i + 1):

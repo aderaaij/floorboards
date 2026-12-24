@@ -8,7 +8,7 @@ const ARRIVING := 0.7 ## What the lantern's arrival already took of that, in sec
 const NEAR_LIGHT := "His light stopped one step away from you."
 const LEAD := 16.0 ## Frames in which the camera closes in before the moment.
 const TAIL := 9.0
-const WAIT := [0.03, 0.05, 0.09, 0.15, 0.24, 0.26, 0.12, 0.06] ## How a pause is spread over the frames around a moment: two after it.
+const WAIT := [0.04, 0.08, 0.12, 0.14, 0.12] ## How a pause is spread over the frames before a moment. The rest of it is a full stop.
 
 var starts: Array[int] = [] ## For each check the frame it begins with, or -1 when he never got to it.
 var leaves := -1 ## The frame in which he gives up.
@@ -21,6 +21,7 @@ var _result: SearchResult
 var _state: GameState
 var _checks: Array = []
 var _slow := PackedFloat32Array() ## For each frame, the part of its normal speed.
+var _stops: Dictionary[int, float] = {} ## Frames where everything holds its breath, and for how many seconds.
 
 
 ## tempo: how fast the view itself runs the film at a frame.
@@ -298,7 +299,7 @@ func _time(tempo: Callable) -> void:
 		all += length[i]
 	var spare := all * MOST - ARRIVING
 	if caught >= 0:
-		spare = _pause(caught - 1, minf(0.9, spare * 0.6), spare, length)
+		spare = _pause(caught, minf(1.2, spare * 0.7), spare, length)
 	for m in misses:
 		if m.slow:
 			spare = _pause(m.frame, minf(1.9, spare * 0.7), spare, length)
@@ -308,13 +309,27 @@ func _time(tempo: Callable) -> void:
 func _pause(at: int, seconds: float, spare: float, length: PackedFloat32Array) -> float:
 	if seconds < 0.15:
 		return spare
+	var left := seconds
 	for k in WAIT.size():
-		var i := at - 5 + k
-		if i >= 0 and i < _slow.size() and (caught < 0 or i < caught):
+		var i := at - WAIT.size() + k
+		if i >= 0:
 			var now := length[i] / _slow[i]
 			_slow[i] = length[i] / (now + seconds * WAIT[k])
-			spare -= seconds * WAIT[k]
-	return spare
+			left -= seconds * WAIT[k]
+	_stops[at] = left
+	return spare - seconds
+
+
+## The first full stop after one moment and up to another, or -1.
+func stop_between(from: float, to: float) -> int:
+	for i in range(int(from) + 1, int(to) + 1):
+		if _stops.has(i):
+			return i
+	return -1
+
+
+func stop_for(frame: int) -> float:
+	return _stops.get(frame, 0.0)
 
 
 ## The part of normal speed at which the film runs here.
@@ -330,6 +345,7 @@ func let_go(playhead: float) -> bool:
 	while i < _slow.size() and _slow[i] < 1.0:
 		_slow[i] = 1.0
 		i += 1
+	_stops.erase(i)
 	return true
 
 

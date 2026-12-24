@@ -19,6 +19,8 @@ var held := false:
 		held = v
 		_hold.text = "Go on" if v else "Pause"
 
+var _hud: Hud
+var _front := Control.new() ## The words lie over the interface, the bars under it.
 var _in := 0.0
 var _awake := 0.0
 var _line: Label
@@ -32,10 +34,12 @@ var _quiet: Array[Dictionary] = [] ## {node, least}
 
 
 func _init(hud: Hud) -> void:
+	_hud = hud
 	mouse_filter = MOUSE_FILTER_IGNORE
+	_front.mouse_filter = MOUSE_FILTER_IGNORE
 	_hold = Button.new()
 	_hold.text = "Pause"
-	theme = GameTheme.build()
+	_front.theme = GameTheme.build()
 	_line = _words(36)
 	_hint = _words(17)
 	_hint.text = "Space or a click to hurry"
@@ -43,7 +47,7 @@ func _init(hud: Hud) -> void:
 	_bar = HBoxContainer.new()
 	_bar.add_theme_constant_override("separation", 26)
 	_bar.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_bar)
+	_front.add_child(_bar)
 	for b: Array in [["Check before", "back", "Left arrow"], ["", "hold", "P"], ["Next check", "on", "Right arrow"], ["To the end", "end", "End"]]:
 		var button: Button = _hold if b[1] == "hold" else Button.new()
 		if b[0]:
@@ -63,6 +67,8 @@ func _init(hud: Hud) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_hud.add_sibling.call_deferred(_front)
+	_front.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 
 func _words(size_: int) -> Label:
@@ -74,7 +80,7 @@ func _words(size_: int) -> Label:
 	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.55))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.modulate.a = 0.0
-	add_child(l)
+	_front.add_child(l)
 	return l
 
 
@@ -109,6 +115,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	_front.visible = not _hud.covered()
 	var fade := 1.0 if on else 0.0
 	_in = move_toward(_in, fade, dt * (1.5 if on else 2.2))
 	_awake = maxf(0.0, _awake - dt)
