@@ -65,7 +65,8 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = FarmHud.new()
 	canvas.add_child(hud)
-	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
+	hud.marks.where = func(i: int) -> Vector2: return lens.mark_at(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
+	hud.marks.him = func() -> Vector2: return lens.on_screen(room.on_board(visit.officer.board) + Vector3(0, 2.8, 0)) * hud.size
 	_connect()
 	_fit_pixels()
 	audio.set_on(bool(Settings.get_value("sound")))
@@ -247,10 +248,10 @@ func begin_visit() -> void:
 	hud.dim(0.0)
 	room.point({})
 	visit = Visit.new(state, tries)
-	lens.open = Rect2(0, 0.07, 1, 0.68) # above are his words, and below the answers
 	visit.calm = _calm()
 	visit.known = known.duplicate()
 	visit.times = FarmTalk.time_of
+	visit.reads = FarmTalk.reading
 	visit.spoke.connect(func(id: StringName) -> void: known[id] = true)
 	visit.noted.connect(func(_n: Dictionary) -> void: hud.show_notes(visit))
 	visit.ended.connect(_on_ended)
@@ -258,6 +259,8 @@ func begin_visit() -> void:
 	room.show_state(state)
 	_lit(0.0)
 	lens.begin(visit)
+	lens.leave_room(hud.size, hud.notebook.get_rect())
+	lens.snap()
 	sounds.begin(visit, FarmPlace.CREAKING)
 	hud.begin_talk(visit)
 	hud.get_viewport().gui_release_focus()
@@ -281,19 +284,23 @@ func _on_ended(how: StringName) -> void:
 		if best != "clean" and how != &"found":
 			f.set_value(ID, "best", String(how)))
 	if how != &"found":
-		Journal.add({"place": ID, "night": 1, "text": FarmTalk.page(how, visit.glass, tries), "left": int(state.minutes_left), "medals": 0})
+		Journal.add({"place": ID, "night": 1, "text": FarmTalk.page(how, visit.glass, tries, FarmTalk.key_of(visit.log_, visit.key)), "left": int(state.minutes_left), "medals": 0})
 
 
 func _open_result() -> void:
 	var e := FarmTalk.ending(visit.over, visit.glass)
 	var words: String = e[1]
-	for n in visit.notes: # what did it, in the order in which he wrote it down
-		words += "\n\n" + FarmTalk.why(n)
+	var told: Array[String] = []
+	for n in visit.notes: # what did it, in the order in which he wrote it down, and each reason once
+		var why := FarmTalk.why(n)
+		if not told.has(why):
+			told.append(why)
+			words += "\n\n" + why
 	hud.talk.visible = false
 	if visit.over == &"found":
-		hud.open_card(e[0], words, "Back to the evening", "The same morning again")
+		hud.open_card(e[0], words, "Back to the evening", "The same visit again", true)
 	else:
-		hud.open_card(e[0], words, "Lift the board", "Back to the evening")
+		hud.open_card(e[0], words, "Lift the board", "Back to the evening", true)
 
 
 func _on_go() -> void:
@@ -355,7 +362,7 @@ func _process(dt: float) -> void:
 				var by := dt * lens.pace
 				visit.step(by, _breath or _mouse_breath)
 				if phase == &"visit":
-					hud.refresh_talk(visit, _pick)
+					hud.refresh_talk(visit, _pick, by)
 					hud.teach(_lesson.visiting(by, visit.listening != &"", visit.folk.reduce(func(most: float, f: Dictionary) -> float: return maxf(most, f.cough), 0.0),
 						visit.holding, visit.hold, "Space").get("words", ""))
 			&"result":
@@ -378,9 +385,11 @@ func _show(dt: float) -> void:
 	match phase:
 		&"visit", &"result":
 			people.play(visit, dt * lens.pace)
+			lens.leave_room(hud.size, hud.notebook.get_rect())
 			lens.watch(visit, dt)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
+			room.key = visit.key
 			_lit(1.0 if visit.beat in [&"turn", &"table"] else float(visit.officer.mood) * 0.5)
 			sounds.below = clampf(inverse_lerp(1.6, -0.5, lens.camera.position.y), 0.0, 1.0)
 			sounds.ear = visit.officer.board
@@ -393,11 +402,13 @@ func _show(dt: float) -> void:
 			lens.idle(dt)
 
 
+## While he waits for an answer all three have to be seen, however near the camera was: the points it must show move from him to them.
 func _lit(cold: float) -> void:
 	room.cold = lerpf(room.cold, cold, 0.03) if cold > 0.0 else 0.0
 	if cold == 0.0:
 		room.still = 0.0
 		room.kettle_boils = 0.4
+		room.key = &"his"
 
 
 # --- Keys and mouse ------------------------------------------------------------------------------------------------------------

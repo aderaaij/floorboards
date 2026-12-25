@@ -20,6 +20,7 @@ func play(s: FarmState, seed_: int, calm := false) -> Visit:
 	visit = Visit.new(s, seed_)
 	visit.calm = calm
 	visit.times = FarmTalk.time_of
+	visit.reads = FarmTalk.reading
 	_rng.seed = seed_ * 7919 + 13
 	var guard := 0
 	while visit.over == &"" and guard < 9000:
@@ -59,7 +60,7 @@ func _holds() -> bool:
 	var v := visit
 	var want := false
 	if v.cover < Visit.COVERS:
-		if v.listening == &"now" or (v.listening == &"soon" and v.listen_left < 0.3):
+		if v.listening == &"now" or (v.listening == &"soon" and v.listen_left < 0.8):
 			want = range(3).any(func(i: int) -> bool: return v.state.far(i, v.officer.board) <= v.reach)
 		for i in 3:
 			if v.folk[i].cough < 0.6:

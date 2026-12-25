@@ -2,7 +2,7 @@ class_name AnswerCard
 extends Button
 ## One answer: its key, what is said, and what the farmer does for it. The price is in the deed, never in a number.
 
-const WIDE := 296.0
+const WIDE := 270.0
 const QUIET := 190.0 ## The one for saying nothing.
 
 var key := 1
