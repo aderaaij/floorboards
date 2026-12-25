@@ -7,7 +7,7 @@ First step: ONE night, complete, that makes somebody nervous. More nights only w
 ## What it is about
 Suspense, not surprise. The player knows who lies under the floor and sees them, knows where the officer will walk, and has
 to be pleasant. Everything that can go wrong can be seen coming. What is left to the player is doing it, calmly, in time.
-- He does not search. He talks, asks for a glass of milk, fills his pipe, walks about, sits down again.
+- He does not search. He talks, asks for a glass of milk, winds his watch, walks about, sits down again.
 - Politeness is the threat. He never shouts. The quieter he gets, the worse it is.
 - Silence is a sound. The clock on the wall is most of the music.
 - The camera sinks through the floor: his boots above, their eyes below, a hand's width of wood between.
@@ -28,7 +28,7 @@ A floor of 14 boards, numbered 0 to 13 from the left. Door at 0 to 1, stove at 3
 10, window at 12. Under the boards a hollow one person high, from board 2 to 12, with room for three people lying: each takes 2
 boards. Three boards creak; which ones is fixed, seen (a slightly raised end) and heard when pointed at.
 
-## The evening: 24 minutes to prepare
+## The evening: 14 minutes to prepare
 | Job | Min | What it does |
 |---|---|---|
 | Nail | 3 | The board never creaks again. Fresh nail heads show, unless something lies over them |
@@ -42,7 +42,7 @@ path over the boards, what he sees from the chair, from the window, from the sto
 
 ## The visit: about 4 minutes, in real time
 The list of what he will do is known, as always: comes in and wipes his boots; sits down and opens his notebook; asks for milk; gets up
-and looks at the dresser; fills his pipe by the window, and drops the match; sits down again; the turn; leaves.
+and looks at the dresser; winds his watch by the window and drops the key; the kettle; sits down again; the turn; leaves.
 Two things run at once, one above and one below the floor, and the player has one pair of hands.
 
 **Above: the talk.** He says something and waits. Two or three answers, with a ring that slowly closes. Each answer has a price that can be
@@ -60,6 +60,16 @@ goes dull and the heart is heard. A cough is seen coming for at least 3 seconds.
 **The notebook is the only meter.** What he notices, he writes down: the pen scratches, a line appears in his own words ("Four cups. He lives
 alone."). Three lines and the turn goes wrong. He never notices anything that is not there, and each line names its cause. No bar, no
 number, no hidden dice: chance only in which of his lines he says, never in what he can hear or see.
+
+**The key.** The middle peak of the evening. By the window he takes out his pocket watch, sets it by the farmer's clock and winds it with a small
+key. The key slips from his glove, rolls over the boards and falls through the crack beside board 11, down to the three. It lies in a thread of light. He
+stands still, looks at the crack, goes down on one knee and looks after it. All of that can be seen coming: the list says that he drops it, and
+pointing at the line shows the board. A rug over board 11 keeps the key on top, and then there is no kneeling and no question. Without
+it: hold the breath while he kneels; whoever lies right under that board and breathes is seen (a line, "light"); further off a breath is heard as always.
+Then he asks how to get it back: fetch a wire (loud and long, right over them), say that it is gone (a lie, if he has heard somebody), give him
+the key of the farmer's own clock (he likes it, and the clock stops early, which makes the turn a little longer), or, only when the child
+lies there, ask who is on the road: he looks out and the child pushes the key up through the crack. With a cough on its way the child cannot.
+At the turn the clock that stops is the one by which he set his watch.
 
 **The turn** asks for nothing but nerve: a long hold, longer than one breath, so that the player has to breathe once, and there is exactly one
 noise that covers it (he puts the glass down). It is announced by the clock.
@@ -93,4 +103,26 @@ scripts/farmhouse/people.gd (FarmPeople: officer, farmer, three below; play(visi
 scripts/farmhouse/lens.gd (FarmLens: the camera and everything that makes hearts beat: sinking through the floor, focus, slow, light; number 6)
 scripts/farmhouse/sounds.gd (FarmSounds: listens to the Visit's signals and values; number 5)
 scripts/farmhouse/farmhouse.gd (the scene: phases title card, build, visit, result, dawn; the screens; puts all of it together; number 10)
+
+### What the contract became in code (the skeleton; everything here can be called now)
+- One board is one metre: board b goes from x = b to b + 1, the floor is y = 0, the hollow goes down to -1.25, the back wall is z = -4, the cut z = 0. FarmRoom.WALK and LIE
+  say where people walk and lie. Room spots: door, his_chair, my_chair, stove, dresser, window, milk, kettle, cup, mitten, sawdust, blanket, folk_0 to folk_2.
+- FarmState: FarmState.Flag, his_chair(), my_chair(), rug(), creaks(board), shows_nails(board), far(who, board), clue_at(clue).
+- FarmPlace: aims are a leftmost board (nail, rug, table), a clue (tidy), a number (blanket) or Vector2i(who, board) (move). plan(state) gives {id, from, at, path, sees, clues, listens}.
+- Visit.step(dt, holding), answer(index), foresee(index) -> {path, creaks, him, cover, secs, against}: what an answer will do, for showing before it is chosen.
+  Also to be read: question, holding, listening (soon, now), listen_left, reach, kettle, glass, winded(), creaked(board), log_. calm and known are set before the first step.
+- officer.pose: outside, enter, wipe, walk, shift (a board gave), sit, write, look_up, wait, stand, still (is about to listen), listen, watch (takes it out and sets it),
+  wind, slip (the key goes), kneel (goes down, is about to look), peer (looks through the crack: this is the listening), bend (picks the key up), look_out (of the window),
+  warm, pen_down, glass_up, watch_up (the same moment without milk: he closes the watch), lean, point, turn_round, nod.
+  looks_at: door, farmer, floor, notebook, window, clock, watch, key, dresser, stove, ahead. farmer.pose: stand, think, walk, pump, reach, wire (on the knees, fishing), kettle, sit.
+  does: at_once, slow, fetch, poke, scrape, look_there.
+- beats: arrive, sit, milk, dresser, window, stove, again, turn, leave, or table when it is lost. heard(kind): step, creak, cough, gasp, breath, knock, wipe, chair, pump, rain, kettle, laugh,
+  poke, scrape, glass, watch (its lid, in the turn), key (rolls), key_falls, key_rug (falls softly), key_up, wire. notes: sawdust, blanket, cup, mitten, lie, nails, board, light, cough, gasp, breath.
+- The key: Visit.key is his, rolls, below, rug, up or back; it lies beside board FarmPlace.KEY; plan line window has "key". Visit.clock_runs is false after the turn begins, or when he got the farmer's own key.
+- The words of the key: lines clock, key, key_rug, ask_key, key_back, to_wire, to_gone, to_own_key, to_look_there; answers wire, gone, own_key, look_there; notes light (now: seen beside the key) and lie_gone.
+- Visit.say_nothing() closes the ring at once. Visit.times is a Callable from a line's id to the seconds it takes to read. cough, breath, gasp, creak and aside are said by the way.
+- FarmRoom.build/show_state/point/board_at/spot; FarmPeople.open(room), idle(state, dt), play(visit, dt); FarmLens.begin(visit), watch(visit, dt), rest(), idle(dt), on_screen(at), pace;
+  FarmSounds.begin(visit, creaky), evening(), dawn(), job(id, board), cue(name), stop(), below and ear.
+- Words: FarmTalk.line(id), does(id), of(list, id). His lines are id_1, id_2 and so on; Visit.WAYS says how many there are of each.
+
 Each part must run by itself with a stub Visit until the others are there. Calm: longer rings, no slow motion, no heartbeat shake. All by keyboard.

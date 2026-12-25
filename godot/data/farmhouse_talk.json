@@ -1,0 +1,869 @@
+{
+	"title": "The farmhouse",
+	"evening": [
+		"The visit",
+		"This time you do not hide. Three people lie under your kitchen floor, and an officer will come, alone. He is polite, and he likes to sit. He writes down what he notices. If he writes nothing, he will not come back. After three lines he moves the table, and finds them."
+	],
+	"plan": {
+		"arrive": "Comes in and wipes his boots",
+		"sit": "Sits down and opens his notebook. Then he listens",
+		"milk": "Asks for a glass of milk",
+		"dresser": "Wants to look at the dresser. Then he listens",
+		"window": "Winds his watch at the window, and drops the key",
+		"stove": "Goes to the kettle, if you let him, and listens",
+		"again": "Sits down again, and asks about the floor",
+		"turn": "Says nothing, and listens longer than one breath",
+		"leave": "Goes home, if he wrote fewer than three lines",
+		"table": "Asks for help with the table"
+	},
+	"shows": {
+		"arrive": "His boots are loud, and then they are over somebody",
+		"sit": "He sees the floor round his chair, and hears who breathes there",
+		"milk": "You walk these boards. The pump is loud",
+		"dresser": "He counts the cups, unless you bring him something",
+		"window": "It falls through here. He kneels and looks after it",
+		"stove": "He sees what lies beside the stove",
+		"again": "The same boards, once more",
+		"turn": "He hears all three now. Breathe when he sets something down",
+		"leave": "With none he will not come back",
+		"table": "He knows"
+	},
+	"jobs": {
+		"nail": [
+			"Nail",
+			"This board never creaks again. New nails shine, unless something stands or lies on them"
+		],
+		"rug": [
+			"Rug",
+			"Hides what is on 3 boards, and the light between them. Creaks are softer under it"
+		],
+		"table": [
+			"Table",
+			"He sits at its left end, wherever it stands. Every board takes 4 minutes"
+		],
+		"tidy": [
+			"Tidy",
+			"Takes away one thing that he would write down"
+		],
+		"blanket": [
+			"Blanket",
+			"Give it to one of the three. Their cough is half as loud. The second one hangs over the chair, where he sees it"
+		],
+		"move": [
+			"Move",
+			"One of the three lies down somewhere else"
+		]
+	},
+	"clues": {
+		"cup": "The fourth cup",
+		"mitten": "A small mitten by the stove",
+		"sawdust": "Sawdust on the floor",
+		"blanket": "A second blanket on the chair"
+	},
+	"folk": {
+		"hider": "The one with the scarf",
+		"old": "The old one. Dust makes him cough",
+		"small": "The small one. Boots frighten her"
+	},
+	"where": [
+		[
+			"by the door",
+			0,
+			1
+		],
+		[
+			"by the stove",
+			2,
+			4
+		],
+		[
+			"in the middle",
+			5,
+			8
+		],
+		[
+			"by the dresser",
+			9,
+			10
+		],
+		[
+			"by the window",
+			11,
+			13
+		]
+	],
+	"lines": {
+		"greet_1": {
+			"who": "officer",
+			"text": "Forgive me. I saw your smoke, and no other.",
+			"cue": "hat"
+		},
+		"greet_2": {
+			"who": "officer",
+			"text": "You are at home. I am so glad.",
+			"cue": "hat"
+		},
+		"greet_3": {
+			"who": "officer",
+			"text": "I knocked softly. One never knows who is asleep.",
+			"cue": "hat"
+		},
+		"sits_1": {
+			"who": "officer",
+			"text": "Do not mind the book. It only knows what I have seen.",
+			"cue": "pen"
+		},
+		"sits_2": {
+			"who": "officer",
+			"text": "Two chairs. Then we are complete.",
+			"cue": "pen"
+		},
+		"sits_3": {
+			"who": "officer",
+			"text": "Most days I need one page. Some days, one line.",
+			"cue": "pen"
+		},
+		"ask_alone_1": {
+			"who": "officer",
+			"text": "Do you live here alone?",
+			"cue": "pen"
+		},
+		"ask_alone_2": {
+			"who": "officer",
+			"text": "So you have the whole house for yourself?",
+			"cue": "pen"
+		},
+		"ask_alone_3": {
+			"who": "officer",
+			"text": "Is it always only you here?",
+			"cue": "pen"
+		},
+		"to_alone_1": {
+			"who": "officer",
+			"text": "Yes. You said that well.",
+			"cue": "smile"
+		},
+		"to_alone_2": {
+			"who": "officer",
+			"text": "I am sorry. One goes on laying the table for two.",
+			"cue": "smile"
+		},
+		"to_alone_3": {
+			"who": "officer",
+			"text": "All this floor, for one man.",
+			"cue": "smile"
+		},
+		"to_sister_1": {
+			"who": "officer",
+			"text": "A boy. Then it is never this quiet.",
+			"cue": "smile"
+		},
+		"to_sister_2": {
+			"who": "officer",
+			"text": "How nice. And does he like it here, the boy?",
+			"cue": "smile"
+		},
+		"ask_milk_1": {
+			"who": "officer",
+			"text": "Could I ask you for a glass of milk?",
+			"cue": "smile"
+		},
+		"ask_milk_2": {
+			"who": "officer",
+			"text": "Is there a glass of milk in this house?",
+			"cue": "smile"
+		},
+		"ask_milk_3": {
+			"who": "officer",
+			"text": "I have walked here thinking of milk.",
+			"cue": "smile"
+		},
+		"to_one_glass_1": {
+			"who": "officer",
+			"text": "Slowly. I love to hear a house at work.",
+			"cue": "pen"
+		},
+		"to_one_glass_2": {
+			"who": "officer",
+			"text": "I am in no hurry at all.",
+			"cue": "pen"
+		},
+		"to_two_glasses_1": {
+			"who": "officer",
+			"text": "So we drink together. That is better.",
+			"cue": "smile"
+		},
+		"to_two_glasses_2": {
+			"who": "officer",
+			"text": "Two. I do not like to drink alone.",
+			"cue": "smile"
+		},
+		"thanks_milk_1": {
+			"who": "officer",
+			"text": "Thank you. You carried it all that way.",
+			"cue": "glass"
+		},
+		"thanks_milk_2": {
+			"who": "officer",
+			"text": "Thank you. Your hand is quite steady.",
+			"cue": "glass"
+		},
+		"thanks_milk_3": {
+			"who": "officer",
+			"text": "So cold. Where do you keep it, I wonder.",
+			"cue": "glass"
+		},
+		"no_milk_1": {
+			"who": "officer",
+			"text": "Sour already? In this cold?",
+			"cue": "still"
+		},
+		"no_milk_2": {
+			"who": "officer",
+			"text": "A pity. I would have sat here so quietly.",
+			"cue": "still"
+		},
+		"no_milk_3": {
+			"who": "officer",
+			"text": "Sour. And I smelled nothing when I came in.",
+			"cue": "still"
+		},
+		"ask_dresser_1": {
+			"who": "officer",
+			"text": "What a fine dresser. May I look?",
+			"cue": "look_up"
+		},
+		"ask_dresser_2": {
+			"who": "officer",
+			"text": "I like old wood. May I go closer?",
+			"cue": "look_up"
+		},
+		"ask_dresser_3": {
+			"who": "officer",
+			"text": "An old dresser. May I see what it holds?",
+			"cue": "look_up"
+		},
+		"at_dresser_1": {
+			"who": "officer",
+			"text": "Everything has its place here.",
+			"cue": "look_up"
+		},
+		"at_dresser_2": {
+			"who": "officer",
+			"text": "A shelf like this makes it easy to look.",
+			"cue": "look_up"
+		},
+		"at_dresser_3": {
+			"who": "officer",
+			"text": "One learns so much from a shelf.",
+			"cue": "look_up"
+		},
+		"brought_1": {
+			"who": "officer",
+			"text": "A plate with a crack. And yet you keep it.",
+			"cue": "look_up"
+		},
+		"brought_2": {
+			"who": "officer",
+			"text": "You chose this one for me. I wonder about the others.",
+			"cue": "look_up"
+		},
+		"brought_3": {
+			"who": "officer",
+			"text": "How softly you walk. Is it always so?",
+			"cue": "look_up"
+		},
+		"ask_cups_1": {
+			"who": "officer",
+			"text": "So many cups for one man. Which is yours?",
+			"cue": "pen"
+		},
+		"ask_cups_2": {
+			"who": "officer",
+			"text": "I count cups. It is a habit. Which one is yours?",
+			"cue": "pen"
+		},
+		"ask_cups_3": {
+			"who": "officer",
+			"text": "Which of these do you drink from?",
+			"cue": "pen"
+		},
+		"to_mother_1": {
+			"who": "officer",
+			"text": "And she let you keep them all.",
+			"cue": "still"
+		},
+		"to_mother_2": {
+			"who": "officer",
+			"text": "Mothers always think that somebody may still come.",
+			"cue": "still"
+		},
+		"laughs_1": {
+			"who": "officer",
+			"text": "Ha. Only the clean one. I must tell my wife.",
+			"cue": "laugh"
+		},
+		"laughs_2": {
+			"who": "officer",
+			"text": "Ha. Forgive me. One laughs so rarely in a kitchen.",
+			"cue": "laugh"
+		},
+		"not_funny_1": {
+			"who": "officer",
+			"text": "I was not joking.",
+			"cue": "still"
+		},
+		"not_funny_2": {
+			"who": "officer",
+			"text": "You make jokes when I count.",
+			"cue": "still"
+		},
+		"ask_kettle_1": {
+			"who": "officer",
+			"text": "Your kettle has something to say. Shall I?",
+			"cue": "look_up"
+		},
+		"ask_kettle_2": {
+			"who": "officer",
+			"text": "The kettle. May I take it off for you?",
+			"cue": "look_up"
+		},
+		"ask_kettle_3": {
+			"who": "officer",
+			"text": "How it sings. Shall I see to it?",
+			"cue": "look_up"
+		},
+		"at_stove_1": {
+			"who": "officer",
+			"text": "It is warm here. One could forget the time.",
+			"cue": "still"
+		},
+		"at_stove_2": {
+			"who": "officer",
+			"text": "A good corner. Somebody sits here often.",
+			"cue": "still"
+		},
+		"at_stove_3": {
+			"who": "officer",
+			"text": "How quiet it is, without the kettle.",
+			"cue": "still"
+		},
+		"back_1": {
+			"who": "officer",
+			"text": "There. My chair is still warm.",
+			"cue": "smile"
+		},
+		"back_2": {
+			"who": "officer",
+			"text": "I like this. One sits, and one is quiet.",
+			"cue": "smile"
+		},
+		"back_3": {
+			"who": "officer",
+			"text": "I sleep badly. It is quieter here.",
+			"cue": "smile"
+		},
+		"ask_floor_1": {
+			"who": "officer",
+			"text": "I hear something, now and then. What is it?",
+			"cue": "look_down"
+		},
+		"ask_floor_2": {
+			"who": "officer",
+			"text": "This floor is never quite still, is it?",
+			"cue": "look_down"
+		},
+		"ask_floor_3": {
+			"who": "officer",
+			"text": "Your floor makes small noises. What is it?",
+			"cue": "look_down"
+		},
+		"to_mice_1": {
+			"who": "officer",
+			"text": "The wind. Then it knows this house well.",
+			"cue": "still"
+		},
+		"to_mice_2": {
+			"who": "officer",
+			"text": "And tonight it hardly blows.",
+			"cue": "still"
+		},
+		"to_old_house_1": {
+			"who": "officer",
+			"text": "It breathes. At night one can hear it.",
+			"cue": "look_down"
+		},
+		"to_old_house_2": {
+			"who": "officer",
+			"text": "Old boards. They know what they have to carry.",
+			"cue": "look_down"
+		},
+		"silence_1": {
+			"who": "officer",
+			"text": "You are a quiet man.",
+			"cue": "still"
+		},
+		"silence_2": {
+			"who": "officer",
+			"text": "As you like. I have time.",
+			"cue": "still"
+		},
+		"silence_3": {
+			"who": "officer",
+			"text": "You are tired. I will not stay long.",
+			"cue": "still"
+		},
+		"creak_1": {
+			"who": "officer",
+			"text": "There. That one talks.",
+			"cue": "look_down"
+		},
+		"creak_2": {
+			"who": "officer",
+			"text": "Every board has its own voice.",
+			"cue": "look_down"
+		},
+		"creak_3": {
+			"who": "officer",
+			"text": "Did you hear that? I ask because you did not look.",
+			"cue": "look_down"
+		},
+		"cough_1": {
+			"who": "officer",
+			"text": "You are not ill, I hope?",
+			"cue": "still"
+		},
+		"cough_2": {
+			"who": "officer",
+			"text": "You should look after that cough.",
+			"cue": "still"
+		},
+		"cough_3": {
+			"who": "officer",
+			"text": "It is the damp. It settles on the chest.",
+			"cue": "still"
+		},
+		"breath_1": {
+			"who": "officer",
+			"text": "Did you say something?",
+			"cue": "look_down"
+		},
+		"breath_2": {
+			"who": "officer",
+			"text": "Such a long breath. You must be tired.",
+			"cue": "look_down"
+		},
+		"gasp_1": {
+			"who": "officer",
+			"text": "What was that? Never mind.",
+			"cue": "look_down"
+		},
+		"gasp_2": {
+			"who": "officer",
+			"text": "You look tired. Shall I talk a little less?",
+			"cue": "look_down"
+		},
+		"covered_1": {
+			"who": "officer",
+			"text": "What was I saying?",
+			"cue": "look_up"
+		},
+		"covered_2": {
+			"who": "officer",
+			"text": "One hears nothing at all just now.",
+			"cue": "look_up"
+		},
+		"aside_1": {
+			"who": "officer",
+			"text": "Your neighbours say you are a good man. They said it twice.",
+			"cue": "pen"
+		},
+		"aside_2": {
+			"who": "officer",
+			"text": "Nobody here has seen anything. They told me before I asked.",
+			"cue": "pen"
+		},
+		"aside_3": {
+			"who": "officer",
+			"text": "Everybody speaks well of you. They were in such a hurry.",
+			"cue": "pen"
+		},
+		"aside_4": {
+			"who": "officer",
+			"text": "I love these visits. Nobody ever asks me to leave.",
+			"cue": "pen"
+		},
+		"turn_1": {
+			"who": "officer",
+			"text": "Now we will both be quiet.",
+			"cue": "pen_down"
+		},
+		"turn_2": {
+			"who": "officer",
+			"text": "I have no more questions. Let us listen.",
+			"cue": "pen_down"
+		},
+		"turn_3": {
+			"who": "officer",
+			"text": "No. Do not say anything now.",
+			"cue": "pen_down"
+		},
+		"praise_1": {
+			"who": "officer",
+			"text": "It was good milk. Thank you.",
+			"cue": "glass"
+		},
+		"praise_2": {
+			"who": "officer",
+			"text": "The milk was good. I had forgotten that taste.",
+			"cue": "glass"
+		},
+		"clean_1": {
+			"who": "officer",
+			"text": "Thank you. Now you can have your quiet back.",
+			"cue": "door"
+		},
+		"clean_2": {
+			"who": "officer",
+			"text": "I know the way. I have looked at it long enough.",
+			"cue": "door"
+		},
+		"clean_3": {
+			"who": "officer",
+			"text": "Thank you. I have not sat so well for weeks.",
+			"cue": "door"
+		},
+		"suspicious_1": {
+			"who": "officer",
+			"text": "It is a pleasant house. I will come again.",
+			"cue": "door"
+		},
+		"suspicious_2": {
+			"who": "officer",
+			"text": "I will come again. I think I have forgotten something.",
+			"cue": "door"
+		},
+		"suspicious_3": {
+			"who": "officer",
+			"text": "There is still room on this page. I will come again.",
+			"cue": "door"
+		},
+		"found_1": {
+			"who": "officer",
+			"text": "Would you help me with the table, please?",
+			"cue": "still"
+		},
+		"found_2": {
+			"who": "officer",
+			"text": "Take the other end of the table. It is heavy, I think.",
+			"cue": "still"
+		},
+		"found_3": {
+			"who": "officer",
+			"text": "You can rest soon. Only the table is left.",
+			"cue": "still"
+		},
+		"clock_1": {
+			"who": "officer",
+			"text": "Your clock is slow. Or my watch is fast.",
+			"cue": "look_up"
+		},
+		"clock_2": {
+			"who": "officer",
+			"text": "I set my watch by yours. One should agree on the time.",
+			"cue": "look_up"
+		},
+		"clock_3": {
+			"who": "officer",
+			"text": "Four minutes between us. Who is right, I wonder?",
+			"cue": "look_up"
+		},
+		"key_1": {
+			"who": "officer",
+			"text": "Oh. My little key.",
+			"cue": "look_down"
+		},
+		"key_2": {
+			"who": "officer",
+			"text": "There it goes. I heard it land.",
+			"cue": "look_down"
+		},
+		"key_rug_1": {
+			"who": "officer",
+			"text": "There. A rug is a kind thing.",
+			"cue": "look_down"
+		},
+		"key_rug_2": {
+			"who": "officer",
+			"text": "It lies on the rug. How lucky I am.",
+			"cue": "look_down"
+		},
+		"ask_key_1": {
+			"who": "officer",
+			"text": "It lies there, in the light. How do we get it?",
+			"cue": "look_down"
+		},
+		"ask_key_2": {
+			"who": "officer",
+			"text": "I can see it shine. What would you do?",
+			"cue": "look_down"
+		},
+		"key_back_1": {
+			"who": "officer",
+			"text": "There it is. Thank you. I would have missed it.",
+			"cue": "smile"
+		},
+		"key_back_2": {
+			"who": "officer",
+			"text": "Now I can wind it again. Thank you.",
+			"cue": "smile"
+		},
+		"to_wire_1": {
+			"who": "officer",
+			"text": "You have done this before, I think.",
+			"cue": "still"
+		},
+		"to_wire_2": {
+			"who": "officer",
+			"text": "How handy you are.",
+			"cue": "still"
+		},
+		"to_gone_1": {
+			"who": "officer",
+			"text": "Gone. It is strange how quickly you say that.",
+			"cue": "still"
+		},
+		"to_gone_2": {
+			"who": "officer",
+			"text": "As you say. I will remember where it is.",
+			"cue": "still"
+		},
+		"to_own_key_1": {
+			"who": "officer",
+			"text": "It fits. And your own clock?",
+			"cue": "smile"
+		},
+		"to_own_key_2": {
+			"who": "officer",
+			"text": "You give me your time. That is kind.",
+			"cue": "smile"
+		},
+		"to_look_there_1": {
+			"who": "officer",
+			"text": "No. Nobody. Only the rain.",
+			"cue": "look_up"
+		},
+		"to_look_there_2": {
+			"who": "officer",
+			"text": "I see nothing. But I am glad that you look out too.",
+			"cue": "look_up"
+		}
+	},
+	"answers": {
+		"alone": {
+			"text": "Only me. Since last winter.",
+			"does": "Say yes at once. A lie, if he sees signs of others"
+		},
+		"sister": {
+			"text": "My sister comes, with her boy.",
+			"does": "Think first. No noise, but he watches your face"
+		},
+		"scrape": {
+			"text": "This chair is old.",
+			"does": "Move the chair. Loud, and he looks up"
+		},
+		"poke": {
+			"text": "The fire is low.",
+			"does": "See to the stove. Loud, and he looks up"
+		},
+		"one_glass": {
+			"text": "I will get it.",
+			"does": "Fetch it, over the boards. The pump on the can is loud"
+		},
+		"two_glasses": {
+			"text": "I will drink one too.",
+			"does": "Fetch it, and use up one cup. The pump is loud for longer"
+		},
+		"sour": {
+			"text": "It has gone sour.",
+			"does": "Stay where you are. No noise, and he does not like it"
+		},
+		"go_on": {
+			"text": "Go on.",
+			"does": "Let him look. He walks over the boards"
+		},
+		"bring": {
+			"text": "I will bring you a plate.",
+			"does": "Fetch it, over the boards. He stays in his chair"
+		},
+		"dust": {
+			"text": "It is full of dust.",
+			"does": "Think first. He watches your face, and looks all the same"
+		},
+		"joke": {
+			"text": "Only the clean one.",
+			"does": "Answer at once. He laughs loudly, or not at all if he has doubts"
+		},
+		"mother": {
+			"text": "They were my mother's.",
+			"does": "Think first. No noise, but he watches your face"
+		},
+		"leave_it": {
+			"text": "If you like.",
+			"does": "He walks to the stove. The kettle sings until he is there"
+		},
+		"take_off": {
+			"text": "I will do it.",
+			"does": "Go yourself, over the boards. It is quiet after that"
+		},
+		"mice": {
+			"text": "The wind. It gets in everywhere.",
+			"does": "Answer at once. A lie, if he has heard somebody"
+		},
+		"old_house": {
+			"text": "The house is old.",
+			"does": "Think first. No noise, but he watches your face"
+		},
+		"wire": {
+			"text": "I have a bit of wire.",
+			"does": "Fetch it and fish. It scratches loudly, over their heads"
+		},
+		"gone": {
+			"text": "Then it is gone.",
+			"does": "At once. He keeps thinking about it"
+		},
+		"own_key": {
+			"text": "Take the key of my clock.",
+			"does": "Slowly. Your clock will stop early"
+		},
+		"look_there": {
+			"text": "Who is that on the road?",
+			"does": "He looks out. She pushes it up, if no cough is coming"
+		}
+	},
+	"quiet": [
+		"Say nothing",
+		"Let the ring close. He does as he likes"
+	],
+	"notes": {
+		"cup": [
+			"Four cups. He lives alone.",
+			"Four cups, and all four are wet."
+		],
+		"mitten": [
+			"A small mitten by the stove.",
+			"One mitten, still warm."
+		],
+		"sawdust": [
+			"Sawdust, and it is fresh.",
+			"Fresh sawdust. Nothing new in the room."
+		],
+		"blanket": [
+			"Two blankets, one man.",
+			"A second blanket, folded small."
+		],
+		"nails": [
+			"New nails in an old floor.",
+			"One board was nailed today."
+		],
+		"board": [
+			"The same board again {where}.",
+			"It creaks {where}. Twice now."
+		],
+		"light": [
+			"Something moved down there, in the light.",
+			"Beside my key, something breathes."
+		],
+		"cough": [
+			"A cough {where}. Not his.",
+			"Somebody coughs. He did not."
+		],
+		"breath": [
+			"Somebody breathes {where}.",
+			"A breath. Not his, not mine."
+		],
+		"gasp": [
+			"Somebody needed air {where}.",
+			"A deep breath. Not his, not mine."
+		],
+		"lie": [
+			"What he says does not fit the room."
+		],
+		"lie_cup": [
+			"Alone, he says. Four cups."
+		],
+		"lie_mitten": [
+			"Alone, he says. Whose mitten?"
+		],
+		"lie_blanket": [
+			"Alone, he says. Two blankets."
+		],
+		"lie_mice": [
+			"The wind, he says. The wind does not breathe.",
+			"The wind, he says. I heard no wind."
+		],
+		"lie_gone": [
+			"Gone, he says. The floor says otherwise.",
+			"Only earth, he says. I heard it breathe."
+		]
+	},
+	"why": {
+		"cup": "Four wet cups stood on the dresser, for one man.",
+		"mitten": "The small mitten was still by the stove.",
+		"sawdust": "The sawdust was still on the floor.",
+		"blanket": "The second blanket was still on the chair.",
+		"nails": "The new nails shone. The rug or the table would have covered them.",
+		"board": "A board creaked twice {where}. A nail or the rug keeps it quiet.",
+		"light": "He looked after his key, and saw somebody breathe {where}. Hold on, lie elsewhere, or use the rug.",
+		"cough": "He heard a cough {where}. Hold their breath, or make a louder noise.",
+		"breath": "He listened, and somebody breathed {where}. Hold their breath when he goes still.",
+		"gasp": "They held their breath too long. Let go sooner, best under a noise.",
+		"lie": "What you said did not fit what he saw in the room.",
+		"lie_mice": "You said it was the wind, and he had heard somebody.",
+		"lie_gone": "You said it was gone, and he had heard somebody."
+	},
+	"ends": {
+		"clean": [
+			"His page stayed empty",
+			"He closed the door softly behind him."
+		],
+		"clean_glass": [
+			"His page stayed empty",
+			"He left the glass on the floor, right over somebody's head."
+		],
+		"suspicious": [
+			"He will come again",
+			"He turned round in the door and looked at the floor."
+		],
+		"found": [
+			"He asked about the table",
+			"He was very kind about it."
+		]
+	},
+	"morning": [
+		"The morning after",
+		"You knock twice, softly, and lift the board. Nobody speaks yet. Then there are three of them on the road, and you wash the glasses. You wash them again."
+	],
+	"morning_suspicious": [
+		"The morning after",
+		"You lift the board before it is light. He said that he would come again. Three of them on the road, and they walk fast."
+	],
+	"page": {
+		"clean": [
+			"This time I only had to lie still. It was the farmer who had to be pleasant. I heard his voice above me, not fast and not slow, and I breathed when I was told to. Afterwards I saw his hands. They were shaking then.",
+			"I know what boots look like from below. I heard the farmer say very little, and after every word I waited. Afterwards I wanted to thank him. He shook his head and held the door."
+		],
+		"clean_glass": [
+			"This time I only had to lie still. It was the farmer who had to be pleasant. He carried a glass of milk across the room, over the three of us, and not one drop came down. Afterwards I saw his hands. They were shaking then."
+		],
+		"suspicious": [
+			"That man will come again, he said so, and we cannot be here then. The farmer cut the bread in three and kept no slice. He had stood over us with his few words the whole time. He asked if we had been cold.",
+			"This time somebody else had to find the words. I heard him look for them. He found very few. We went before it was light. I did not look back, because he had asked us not to."
+		]
+	},
+	"teach": {
+		"plan": "Point at a line. See where he will be",
+		"hold": "Hold {key}. All three hold their breath",
+		"let_go": "Let go in time, best under a noise"
+	}
+}
