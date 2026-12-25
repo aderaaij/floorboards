@@ -54,8 +54,8 @@ func _places() -> Array[Array]:
 
 
 ## Where BreathMarks draws it.
-func _ring(at: Vector2, window: Vector2) -> Vector2:
-	return at.clamp(Vector2(46, 90), Vector2(window.x - 46, window.y - FarmHud.EARTH - 46))
+func _ring(at: Vector2, window: Vector2, asks: bool) -> Vector2:
+	return at.clamp(Vector2(46, 90), Vector2(window.x - 46, window.y - (FarmHud.EARTH + 46.0 if asks else 90.0)))
 
 
 func _paper(window: Vector2) -> Rect2:
@@ -117,7 +117,7 @@ func _watch(window: Vector2, table: int, folk: Array, seed_: int, deaf := false)
 		var low := FarmHud.EARTH if not v.answers.is_empty() else FarmLens.LOW - 10.0
 		var clear := Rect2(0, 0, window.x, window.y - low)
 		for i in 3:
-			var ring := _ring(lens.on_screen(Vector3(folk[i] + 1.0, -lens.hollow + 0.62, FarmLens.LIE)) * window, window)
+			var ring := _ring(lens.on_screen(Vector3(folk[i] + 1.0, -lens.hollow + 0.62, FarmLens.LIE)) * window, window, not v.answers.is_empty())
 			var room := minf(minf(ring.x, window.x - ring.x), minf(ring.y - 60.0, clear.end.y - ring.y))
 			_closest = minf(_closest, room)
 			if room < RING * 0.7:

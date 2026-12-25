@@ -55,6 +55,7 @@ func _ready() -> void:
 	lens.stands = 1.75 * 1.9
 	lens.sits = 1.22 * 1.9
 	lens.also = []
+	lens.key = people.officer.key
 	lens.rest()
 	lens.snap()
 	sounds = FarmSounds.new()
