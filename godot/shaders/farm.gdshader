@@ -32,7 +32,9 @@ void fragment() {
 	vec3 e = around(world, n);
 	float t = through(world + n * 0.01);
 	if (t > 0.0) e += lamp_colour() * t * 1.5 * clamp(dot(n, normalize(lamp - world)) * 0.8 + 0.35, 0.0, 1.0);
-	EMISSION = c * e;
+	float mist = day * 0.8 * smoothstep(-6.5, -25.0, world.z);
+	ALBEDO *= 1.0 - mist;
+	EMISSION = mix(c * e, vec3(0.34, 0.39, 0.415), mist);
 }
 
 void light() {

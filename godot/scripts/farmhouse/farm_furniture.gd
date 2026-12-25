@@ -26,6 +26,8 @@ var clues: Dictionary[StringName, Node3D] = {}
 var kettle: Node3D
 var fire: OmniLight3D
 var lamp: Node3D
+var door: Node3D ## The leaf, with its hinge at its origin. Shut at 0, and turned inward when it is open.
+var cups: Array[Node3D] = [] ## Those that hang on the dresser. One of them can be taken.
 var hour: Node3D
 var minute: Node3D
 var pendulum: Node3D
@@ -159,7 +161,11 @@ func _dresser() -> void:
 	for i in 5: # plates on their edge
 		plate(kit, Transform3D(Basis(Vector3.RIGHT, 1.35), Vector3(-0.70 + i * 0.35, 3.20, -0.28)), 0.17)
 	for i in 3: # and three cups on hooks, for the two who live here and a guest
-		cup(kit, Transform3D(Basis.IDENTITY, Vector3(-0.62 + i * 0.4, 2.66, -0.14)))
+		var one := _node(Vector3(-0.62 + i * 0.4, 2.66, -0.14), n)
+		var c := MeshKit.new()
+		cup(c, Transform3D.IDENTITY)
+		room.add(c, "plain", one)
+		cups.append(one)
 		kit.bar(Vector3(-0.62 + i * 0.4, 2.95, -0.14), Vector3(-0.62 + i * 0.4, 2.86, -0.14), 0.008, 0.008, 4, IRON)
 	kit.lathe(Transform3D(Basis.IDENTITY, Vector3(0.62, 2.28, -0.2)), [Vector2(0.1, 0), Vector2(0.17, 0.12), Vector2(0.13, 0.3), Vector2(0.10, 0.36), Vector2(0.12, 0.42)], 10, Color("9fb4bb"))
 	for i in 3:
@@ -355,8 +361,20 @@ func _bits() -> void:
 	kit.quad(Vector3(7.95, 3.06, BACK + 0.085), Vector3(8.35, 3.06, BACK + 0.085), Vector3(8.28, 2.98, BACK + 0.085), Vector3(8.02, 2.98, BACK + 0.085), Vector3.BACK, Color("4a3a34"))
 	kit.tri(Vector3(8.13, 3.09, BACK + 0.085), Vector3(8.34, 3.11, BACK + 0.085), Vector3(8.13, 3.42, BACK + 0.085), Vector3.BACK, Color("dcd6c4"))
 	kit.tri(Vector3(8.10, 3.09, BACK + 0.085), Vector3(7.95, 3.11, BACK + 0.085), Vector3(8.10, 3.34, BACK + 0.085), Vector3.BACK, Color("cdc6b2"))
-	# the door
+	_door()
+	# the mat, and a broom in the corner
+	_block(kit, Vector3(0.35, 0.0, BACK + 0.25), Vector3(1.75, 0.035, BACK + 1.05), Color("6b6350"), 0.03, 3)
+	kit.bar(Vector3(13.72, 0.35, BACK + 0.35), Vector3(13.84, 2.5, BACK + 0.12), 0.022, 0.022, 5, OAK)
+	for i in 9:
+		kit.bar(Vector3(13.72, 0.42, BACK + 0.35), Vector3(13.55 + i * 0.04, 0.02, BACK + 0.36 + 0.05 * (i % 3)), 0.03, 0.022, 4, Color("a08c5c"))
+	room.add(kit, "plain", self)
+
+
+func _door() -> void:
 	var d := FarmShell.DOOR
+	var hinge := Vector3(d.position.x, 0, BACK)
+	door = _node(hinge)
+	var kit := MeshKit.new()
 	for i in 5:
 		var x := d.position.x + i * d.size.x / 5.0
 		_block(kit, Vector3(x + 0.012, 0.02, BACK - 0.12), Vector3(x + d.size.x / 5.0 - 0.012, d.end.y - 0.02, BACK - 0.03), Color("5e6f64") * (0.9 + 0.2 * MeshKit.rnd(i, 70)))
@@ -365,12 +383,7 @@ func _bits() -> void:
 		_block(kit, Vector3(d.position.x - 0.02, y + 0.05, BACK), Vector3(d.position.x + 0.7, y + 0.12, BACK + 0.025), IRON)
 	kit.bar(Vector3(d.end.x - 0.2, 1.72, BACK), Vector3(d.end.x - 0.2, 1.72, BACK + 0.10), 0.02, 0.02, 5, IRON)
 	kit.bar(Vector3(d.end.x - 0.36, 1.72, BACK + 0.10), Vector3(d.end.x - 0.17, 1.72, BACK + 0.10), 0.024, 0.024, 6, IRON * Color(1.6, 1.6, 1.6))
-	# the mat, and a broom in the corner
-	_block(kit, Vector3(0.35, 0.0, BACK + 0.25), Vector3(1.75, 0.035, BACK + 1.05), Color("6b6350"), 0.03, 3)
-	kit.bar(Vector3(13.72, 0.35, BACK + 0.35), Vector3(13.84, 2.5, BACK + 0.12), 0.022, 0.022, 5, OAK)
-	for i in 9:
-		kit.bar(Vector3(13.72, 0.42, BACK + 0.35), Vector3(13.55 + i * 0.04, 0.02, BACK + 0.36 + 0.05 * (i % 3)), 0.03, 0.022, 4, Color("a08c5c"))
-	room.add(kit, "plain", self)
+	room.add(kit, "plain", door).position = -hinge
 
 
 # --- What there should not be ------------------------------------------------------------------------------------
@@ -430,8 +443,9 @@ static func blanket_over(kit: MeshKit) -> void:
 func breathe(dt: float, still: float) -> void:
 	_time += dt * (1.0 - still)
 	var k := 0.5 + 0.5 * sin(_time * 7.3) * sin(_time * 4.1 + 1.0)
-	fire.light_energy = 1.3 + 0.5 * k
-	_coals.albedo_color = Color(1.35 + 0.3 * k, 0.46 + 0.12 * k, 0.13)
+	var low := 1.0 - 0.8 * room.day # by the morning it has burnt down
+	fire.light_energy = (1.3 + 0.5 * k) * low
+	_coals.albedo_color = Color(1.35 + 0.3 * k, 0.46 + 0.12 * k, 0.13) * low
 	for i in _steam.size():
 		var p := fposmod(_time * 0.33 + i / float(_steam.size()), 1.0)
 		_steam[i].position = Vector3(0.42 + 0.12 * sin(p * 5.0 + i) * p, 0.36 + p * 1.5, 0.02 * i)
