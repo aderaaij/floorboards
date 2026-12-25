@@ -34,11 +34,18 @@ levels and not as absolute numbers:
 | barrel | 3.2 / 3.3 | 5.2 / 5.0 | 5.8 / 7.2 |
 | haystack | 4.0 / 5.2 | 7.5 / 7.3 | 9.1 / 8.8 |
 | horse | 3.0 / 2.7 | 7.3 / 3.4 | 5.9 / 10.0 |
+| farmhouse, building / visit | 3.1 / 3.5 | 4.5 / 4.4 | 4.7 / 6.8 |
 | textures, MB | 81 to 94 | 194 to 213 | 239 to 280 |
 
 Low draws fewer lines (three quarters of the window at the most), smooths edges in a cheaper way, and has one shadow map for
-the moon, no ambient shadow or glow and less grass. The number of draw calls is the same at every level (180 to 520), so a slow
-processor gains little.
+the moon, no ambient shadow or glow and less grass. The number of draw calls is the same at every level (180 to 520, farmhouse
+600 to 800), so a slow processor gains little. In the farmhouse the processor needs about 1 ms for the scripts and 0.5 ms to draw,
+on this Mac. The farmhouse was measured on another day than the rest; the well was then 4.5 / 5.2, 6.7 / 6.1 and 5.1 / 6.5.
+
+Do not judge speed by the frames per second of a window without focus: after about 20 seconds macOS stretches the short sleep
+with which Engine.max_fps waits, and every place drops from 60 to about 42, with an idle card. Set Engine.max_fps to 0 and
+switch vsync off, or read viewport_get_measured_render_time_gpu. In the real game this does not matter: without focus the
+Keeper goes to 20 by itself.
 
 The first run ever makes the shaders fit for the card. With shaders this Mac had never seen, opening the three places lost
 about 7 s in all; preparing them during the title brings that to about 4 s (OpenGL: 8 s to 2 to 5 s). Later runs lose about

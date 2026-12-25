@@ -95,7 +95,7 @@
 	"lines": {
 		"greet_1": {
 			"who": "officer",
-			"text": "Forgive me. I saw your smoke, and no other.",
+			"text": "Forgive me. I saw your smoke. There was no other.",
 			"cue": "hat"
 		},
 		"greet_2": {
@@ -130,12 +130,12 @@
 		},
 		"ask_alone_2": {
 			"who": "officer",
-			"text": "So you have the whole house for yourself?",
+			"text": "So you have the whole house to yourself?",
 			"cue": "pen"
 		},
 		"ask_alone_3": {
 			"who": "officer",
-			"text": "Is it always only you here?",
+			"text": "Is it just you here?",
 			"cue": "pen"
 		},
 		"to_alone_1": {
@@ -170,12 +170,12 @@
 		},
 		"ask_milk_2": {
 			"who": "officer",
-			"text": "Is there a glass of milk in this house?",
+			"text": "Would there be a glass of milk in the house?",
 			"cue": "smile"
 		},
 		"ask_milk_3": {
 			"who": "officer",
-			"text": "I have walked here thinking of milk.",
+			"text": "I was thinking of milk the whole way here.",
 			"cue": "smile"
 		},
 		"to_one_glass_1": {
@@ -190,7 +190,7 @@
 		},
 		"to_two_glasses_1": {
 			"who": "officer",
-			"text": "So we drink together. That is better.",
+			"text": "Then we drink together. That is better.",
 			"cue": "smile"
 		},
 		"to_two_glasses_2": {
@@ -250,7 +250,7 @@
 		},
 		"at_dresser_2": {
 			"who": "officer",
-			"text": "A shelf like this makes it easy to look.",
+			"text": "How tidy. One hardly has to look.",
 			"cue": "look_up"
 		},
 		"at_dresser_3": {
@@ -260,7 +260,7 @@
 		},
 		"brought_1": {
 			"who": "officer",
-			"text": "A plate with a crack. And yet you keep it.",
+			"text": "A cup with a crack. And yet you keep it.",
 			"cue": "look_up"
 		},
 		"brought_2": {
@@ -270,7 +270,7 @@
 		},
 		"brought_3": {
 			"who": "officer",
-			"text": "How softly you walk. Is it always so?",
+			"text": "How softly you walk. Do you always?",
 			"cue": "look_up"
 		},
 		"ask_cups_1": {
@@ -315,17 +315,17 @@
 		},
 		"not_funny_2": {
 			"who": "officer",
-			"text": "You make jokes when I count.",
+			"text": "You joke while I am counting.",
 			"cue": "still"
 		},
 		"clock_1": {
 			"who": "officer",
-			"text": "May I take the time from your clock?",
+			"text": "May I set my watch by your clock?",
 			"cue": "look_up"
 		},
 		"clock_2": {
 			"who": "officer",
-			"text": "Your clock is ahead of my watch. I will believe it.",
+			"text": "Your clock is ahead of my watch. I will trust the clock.",
 			"cue": "look_up"
 		},
 		"clock_3": {
@@ -340,7 +340,7 @@
 		},
 		"key_2": {
 			"who": "officer",
-			"text": "Oh. So small a key, and it has found the crack.",
+			"text": "Oh. Such a small key, and it found the crack.",
 			"cue": "look_down"
 		},
 		"key_3": {
@@ -360,7 +360,7 @@
 		},
 		"ask_key_3": {
 			"who": "officer",
-			"text": "The air is warm down there. How do we get it out?",
+			"text": "It is warm down there. How do we reach my key?",
 			"cue": "look_down"
 		},
 		"key_rug_1": {
@@ -370,7 +370,7 @@
 		},
 		"key_rug_2": {
 			"who": "officer",
-			"text": "How lucky. A rug, just here.",
+			"text": "How lucky. A rug, right here.",
 			"cue": "smile"
 		},
 		"to_wire_1": {
@@ -495,12 +495,12 @@
 		},
 		"to_mice_2": {
 			"who": "officer",
-			"text": "And tonight it hardly blows.",
+			"text": "The wind. There is hardly any today.",
 			"cue": "still"
 		},
 		"to_old_house_1": {
 			"who": "officer",
-			"text": "It breathes. At night one can hear it.",
+			"text": "It breathes. One can hear it.",
 			"cue": "look_down"
 		},
 		"to_old_house_2": {
@@ -585,7 +585,7 @@
 		},
 		"aside_1": {
 			"who": "officer",
-			"text": "I like small things. They are always where one forgot them.",
+			"text": "I like small things. They are always where one left them.",
 			"cue": "pen"
 		},
 		"aside_2": {
@@ -640,7 +640,7 @@
 		},
 		"clean_3": {
 			"who": "officer",
-			"text": "Thank you. I have not sat so well for weeks.",
+			"text": "Thank you. I have not sat so comfortably in weeks.",
 			"cue": "door"
 		},
 		"suspicious_1": {
@@ -680,7 +680,7 @@
 			"does": "Say yes at once. A lie, if he sees signs of others"
 		},
 		"sister": {
-			"text": "My sister comes, with her boy.",
+			"text": "My sister comes by, with her boy.",
 			"does": "Think first. No noise, but he watches your face"
 		},
 		"scrape": {
@@ -696,7 +696,7 @@
 			"does": "Fetch it, over the boards. The pump on the can is loud"
 		},
 		"two_glasses": {
-			"text": "I will drink one too.",
+			"text": "I will have one too.",
 			"does": "Fetch it, and use up one cup. The pump is loud for longer"
 		},
 		"sour": {
@@ -708,7 +708,7 @@
 			"does": "Let him look. He walks over the boards"
 		},
 		"bring": {
-			"text": "I will bring you a plate.",
+			"text": "Stay. I will bring you a cup.",
 			"does": "Fetch it, over the boards. He stays in his chair"
 		},
 		"dust": {
@@ -732,7 +732,7 @@
 			"does": "Answer at once, and he minds. A lie, if he has heard somebody"
 		},
 		"own_key": {
-			"text": "Take the key of my clock.",
+			"text": "Take the key to my clock.",
 			"does": "Think first. Your clock stops, and he listens a little longer"
 		},
 		"look_there": {
@@ -830,7 +830,7 @@
 		"nails": "The new nails shone. The rug or the table would have covered them.",
 		"board": "A board creaked twice {where}. A nail or the rug keeps it quiet.",
 		"light": "He knelt {where} and saw somebody breathe. Hold their breath, or lay the rug over the crack.",
-		"cough": "He heard a cough {where}. Hold their breath, or make a louder noise.",
+		"cough": "He heard a cough {where}. Hold their breath, or let a pump, a kettle or a chair cover it.",
 		"breath": "He listened, and somebody breathed {where}. Hold their breath when he goes still.",
 		"gasp": "They held their breath too long. Let go sooner, best under a noise.",
 		"lie": "What you said did not fit what he saw in the room.",
@@ -848,7 +848,7 @@
 		],
 		"suspicious": [
 			"He will come again",
-			"He turned round in the door and looked at the floor."
+			"He turned round in the doorway and looked at the floor."
 		],
 		"found": [
 			"He asked about the table",
@@ -872,33 +872,35 @@
 			"This time I only had to lie still. It was the farmer who had to be pleasant. He carried a glass of milk across the room, over the three of us, and not one drop came down. Afterwards I saw his hands. They were shaking then."
 		],
 		"suspicious": [
-			"That man will come again, he said so, and we cannot be here then. The farmer cut the bread in three and kept no slice. He had stood over us with his few words the whole time. He asked if we had been cold.",
+			"That man will come again, he said so, and we cannot be here then. The farmer cut the bread in three and kept none. He had stood over us with his few words the whole time. He asked if we had been cold.",
 			"This time somebody else had to find the words. I heard him look for them. He found very few. We went before it was light. I did not look back, because he had asked us not to."
 		]
 	},
 	"page_key": {
 		"wire": "A wire came down through the crack, and the small one hung his key on it.",
 		"gone": "His little key still lies here beside us. Nobody wants to touch it.",
-		"own_key": "The farmer gave away the key of his clock. It has not ticked since.",
+		"own_key": "The farmer gave away the key to his clock. It has not ticked since.",
 		"look_there": "The small one pushed his key back up through the crack. I had not dared to.",
 		"rug": "Something small fell on the rug above us and stayed there. I had stopped breathing."
 	},
 	"teach": {
 		"plan": "Point at a line. See where he will be",
 		"hold": "Hold {key}. All three hold their breath",
-		"let_go": "Let go in time, best under a noise"
+		"let_go": "Let go in time, best under a noise",
+		"covers": "Nobody heard that cough. The noise covered it",
+		"too_late": "Let go this late, and he hears them gasp"
 	},
 	"covers": {
-		"knock": "The knocking covers a cough",
+		"knock": "His knocking covers a cough",
 		"chair": "The chair covers a cough",
 		"pump": "The pump covers a cough",
 		"rain": "The rain covers a cough",
 		"kettle": "The kettle covers a cough",
 		"laugh": "His laugh covers a cough",
 		"poke": "The poker covers a cough",
-		"scrape": "The chair covers a cough",
+		"scrape": "Your chair covers a cough",
 		"wire": "The wire covers a cough",
-		"glass": "The glass covers a breath",
-		"watch": "The watch covers a breath"
+		"glass": "His glass covers a breath",
+		"watch": "His watch covers a breath"
 	}
 }

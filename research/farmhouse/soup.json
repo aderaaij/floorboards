@@ -1,0 +1,176 @@
+{
+	"about": "An alternative to the milk, not in the game. The words in replace go over the same ids in godot/data/farmhouse_talk.json; add is new. The rules would keep their ids: one_glass is one plate, two_glasses is a plate and a cup, sour is the pig, glass is the plate.",
+	"why_it_works": "He smells soup before he sits down. The pot on the stove is much too large for one person. Nobody says it for a while, and then he does.",
+	"noise": {
+		"instead_of": "pump",
+		"ladle": {
+			"what": "The ladle against the iron pot",
+			"loud": 0.85,
+			"secs_one": 5,
+			"secs_two": 8
+		},
+		"chair": {
+			"what": "The farmer's chair, when he sits down again. As now",
+			"loud": 0.65,
+			"secs": 0.9
+		},
+		"spoon": {
+			"what": "In the turn he puts down his spoon on the plate. Instead of the glass",
+			"loud": 0.8,
+			"secs": 2
+		}
+	},
+	"for_the_rules": [
+		"The farmer walks to the stove and not to the pump: other boards, so the balance has to be played again.",
+		"The kettle stays on the stove, beside the pot.",
+		"Optional: the clue pot. It is seen from the stove, and it costs one minute in the evening to pour half of it into the milk can. Without it nothing else changes."
+	],
+	"replace": {
+		"plan": {
+			"milk": "Smells the soup, and asks for a plate of it"
+		},
+		"shows": {
+			"milk": "You walk to the stove. The ladle is loud"
+		},
+		"answers": {
+			"one_glass": {
+				"text": "I will fill you a plate.",
+				"does": "Fetch it, over the boards. The ladle on the iron pot is loud"
+			},
+			"two_glasses": {
+				"text": "I will eat too, from a cup.",
+				"does": "Fill a plate, and use up one cup. The ladle is loud for longer"
+			},
+			"sour": {
+				"text": "It is for the pig.",
+				"does": "Stay where you are. No noise, and he does not like it"
+			}
+		},
+		"ends": {
+			"clean_glass": [
+				"His page stayed empty",
+				"He left his plate scraped clean. Below it somebody had not eaten all day."
+			]
+		},
+		"morning": [
+			"The morning after",
+			"You knock twice, softly, and lift the board. Nobody speaks yet. The soup is still warm, and they eat it standing. Then there are three of them on the road, and you wash the plates. You wash them again."
+		],
+		"page": {
+			"clean_glass": [
+				"This time I only had to lie still. It was the farmer who had to be pleasant. He carried a full plate across the room, over the three of us, and I could smell it. Afterwards he gave us the rest of the pot. His hands were shaking then."
+			]
+		}
+	},
+	"lines": {
+		"ask_milk": [
+			{
+				"who": "officer",
+				"text": "I can smell soup. Might I have a plate of it?",
+				"cue": "smile"
+			},
+			{
+				"who": "officer",
+				"text": "Such a large pot. Would there be a plate for me?",
+				"cue": "smile"
+			},
+			{
+				"who": "officer",
+				"text": "I have smelled your soup since the gate. May I?",
+				"cue": "smile"
+			}
+		],
+		"to_one_glass": [
+			{
+				"who": "officer",
+				"text": "Slowly. I love to hear a spoon in a pot.",
+				"cue": "pen"
+			},
+			{
+				"who": "officer",
+				"text": "Right to the edge, please. There is plenty.",
+				"cue": "pen"
+			}
+		],
+		"to_two_glasses": [
+			{
+				"who": "officer",
+				"text": "Then we eat together. That is better.",
+				"cue": "smile"
+			},
+			{
+				"who": "officer",
+				"text": "From a cup. You are short of plates?",
+				"cue": "smile"
+			}
+		],
+		"thanks_milk": [
+			{
+				"who": "officer",
+				"text": "Thank you. And the pot is still nearly full.",
+				"cue": "glass"
+			},
+			{
+				"who": "officer",
+				"text": "Thank you. You did not spill a drop.",
+				"cue": "glass"
+			},
+			{
+				"who": "officer",
+				"text": "It is good. You cook as if you had guests.",
+				"cue": "glass"
+			}
+		],
+		"no_milk": [
+			{
+				"who": "officer",
+				"text": "The pig. And you salt it for him?",
+				"cue": "still"
+			},
+			{
+				"who": "officer",
+				"text": "A fortunate pig. It smells better than my supper.",
+				"cue": "still"
+			},
+			{
+				"who": "officer",
+				"text": "Then I will not take it from him. A pity.",
+				"cue": "still"
+			}
+		],
+		"praise": [
+			{
+				"who": "officer",
+				"text": "The soup was good. You must be eating it all week.",
+				"cue": "glass"
+			},
+			{
+				"who": "officer",
+				"text": "My plate is empty. It is a long time since I could say that.",
+				"cue": "glass"
+			}
+		]
+	},
+	"add": {
+		"clues": {
+			"pot": "A pot of soup for five"
+		},
+		"notes": {
+			"pot": [
+				"Soup for five. One chair is used.",
+				"A large pot. He is a thin man."
+			],
+			"lie_pot": [
+				"Alone, he says. Soup for five.",
+				"Alone, he says. He cooks for a table."
+			]
+		},
+		"why": {
+			"pot": "The pot on the stove was full, and much too large for one person."
+		},
+		"covers": {
+			"ladle": "The ladle covers a cough",
+			"spoon": "His spoon covers a breath"
+		}
+	}
+}
