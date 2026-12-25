@@ -1,4 +1,4 @@
-# Hiding Game in 3D (Godot 4.8)
+# Floorboards in 3D (Godot 4.8)
 
 The browser prototype in the parent folder showed that the loop works. This version makes it 3D and releasable as a desktop app.
 Read ../DESIGN.md first: every rule there still holds unless this file says otherwise. ../src is the reference implementation.

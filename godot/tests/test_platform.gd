@@ -10,7 +10,19 @@ func run() -> bool:
 	_windows()
 	_keys()
 	_shaders()
+	_folder()
 	return true
+
+
+## The game was called Hiding until 0.7. Everybody's progress is in the folder with that name, and Godot would look in a new one.
+func _folder() -> void:
+	const OLD := "Godot/app_userdata/Hiding"
+	ok(ProjectSettings.get_setting("application/config/use_custom_user_dir") == true, "the folder does not follow the name of the game")
+	ok(ProjectSettings.get_setting("application/config/custom_user_dir_name") == OLD, "it is the first one")
+	ok(ProjectSettings.get_setting("application/config/custom_user_dir_name.linuxbsd") == OLD.replace("Godot", "godot"), "in small letters on Linux, where that matters")
+	var here := OLD.replace("Godot", "godot") if OS.has_feature("linuxbsd") else OLD
+	ok(OS.get_user_data_dir() == OS.get_data_dir().path_join(here), "and that is where it is kept: %s" % OS.get_user_data_dir().right(30))
+	ok(Progress.PATH == "user://progress.cfg" and Progress.HEAD == "; hiding-save ", "under the same names as ever")
 
 
 func _cards() -> void:

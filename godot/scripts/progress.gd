@@ -14,7 +14,7 @@ extends RefCounted
 
 const PATH := "user://progress.cfg"
 const VERSION := 2
-const HEAD := "; hiding-save "
+const HEAD := "; hiding-save " ## The first name of the game. It stays: older versions and older files know no other.
 const HEAD_END := " Take this line away before changing anything by hand."
 
 static var read_only := false ## A second copy of the game reads the file, but only the first one writes it. See Keeper.
