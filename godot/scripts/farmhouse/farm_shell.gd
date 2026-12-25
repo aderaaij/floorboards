@@ -5,8 +5,8 @@ extends Node3D
 
 const BACK := -5.2
 const HIGH := 5.3 ## The ceiling.
-const GROUND := -1.55 ## The bottom of the hollow.
-const UNDER := -0.16
+const GROUND := -1.20 ## The bottom of the hollow.
+const UNDER := -0.09
 const HOLLOW := Vector2(2.0, 13.0)
 const WIDE := 14.0
 const WALL := 0.42
@@ -184,10 +184,10 @@ func _hollow() -> void:
 	for side in 2: # and at both ends
 		var x := HOLLOW.x if side == 0 else HOLLOW.y
 		var out := -1.0 if side == 0 else 1.0
-		for k in 4:
+		for k in 3:
 			for i in 8:
 				var z0 := BACK + i * 0.65 + 0.2 * (k % 2)
-				stones.box(Transform3D(Basis.IDENTITY, Vector3(x + out * 0.2, GROUND + 0.18 + k * 0.35, minf(z0 + 0.32, -0.34))), Vector3(0.44, 0.33, 0.62), _shade(STONE, i, k + side * 9, 0.4), 0.06, i + k * 9)
+				stones.box(Transform3D(Basis.IDENTITY, Vector3(x + out * 0.2, GROUND + 0.18 + k * 0.36, minf(z0 + 0.32, -0.34))), Vector3(0.44, 0.34, 0.62), _shade(STONE, i, k + side * 9, 0.4), 0.06, i + k * 9)
 	room.add(stones, "plaster", self)
 	var ground := MeshKit.new()
 	for i in 22:

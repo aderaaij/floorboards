@@ -4,16 +4,20 @@ extends Node3D
 
 const BACK := FarmShell.BACK
 const STOVE := Vector3(3.45, 0, -4.35)
-const DRESSER := Vector3(10.35, 0, -4.75)
+const DRESSER := Vector3(10.62, 0, -4.75)
+const MILK := Vector3(9.3, 0, -4.3)
 const CLOCK := Vector3(6.05, 3.55, BACK + 0.12)
 const PAINT := Color("56707a")
 const PAINT_LIGHT := Color("6d8890")
 const CHINA := Color("e3e0d4")
 const IRON := Color("353a42")
 const OAK := Color("8f6a48")
-const TABLE_WIDE := 3.0
+const TABLE_WIDE := 3.0 ## With the chairs.
+const TABLE_LEFT := 0.66 ## The top itself.
+const SEAT := 0.27 ## The middle of a chair, from either end.
 const TABLE_TOP := 1.42
-const TABLE_Z := -2.6
+const TABLE_Z := -2.8
+const TABLE_DEEP := 0.8 ## Half of it.
 
 var room: FarmRoom
 var table: Node3D ## Its origin is the left edge of its leftmost board.
@@ -36,6 +40,7 @@ func build(room_: FarmRoom) -> void:
 	room = room_
 	_stove()
 	_dresser()
+	_milk()
 	_table()
 	_hooks()
 	_clock()
@@ -159,8 +164,8 @@ func _dresser() -> void:
 	kit.lathe(Transform3D(Basis.IDENTITY, Vector3(0.62, 2.28, -0.2)), [Vector2(0.1, 0), Vector2(0.17, 0.12), Vector2(0.13, 0.3), Vector2(0.10, 0.36), Vector2(0.12, 0.42)], 10, Color("9fb4bb"))
 	for i in 3:
 		kit.lathe(Transform3D(Basis.IDENTITY, Vector3(-0.72 + i * 0.27, 2.28, -0.2)), [Vector2(0.09, 0), Vector2(0.09, 0.2 + 0.05 * i), Vector2(0.10, 0.2 + 0.05 * i), Vector2(0.0, 0.24 + 0.05 * i)], 9, [Color("7b8f7a"), Color("a07f6c"), Color("8a7d94")][i])
-	# the milk can and a loaf under a cloth
-	kit.lathe(Transform3D(Basis.IDENTITY, Vector3(0.58, 1.52, 0.02)), [Vector2(0.17, 0), Vector2(0.17, 0.3), Vector2(0.09, 0.42), Vector2(0.09, 0.5), Vector2(0.12, 0.52), Vector2(0.0, 0.56)], 11, Color("a3adb3"))
+	# a crock of salt and a loaf
+	kit.lathe(Transform3D(Basis.IDENTITY, Vector3(0.66, 1.52, -0.05)), [Vector2(0.13, 0), Vector2(0.15, 0.22), Vector2(0.13, 0.30), Vector2(0.14, 0.31), Vector2(0.0, 0.36)], 10, Color("8a7568"))
 	kit.ball(Transform3D(Basis.IDENTITY, Vector3(-0.55, 1.60, 0.0)), Vector3(0.27, 0.15, 0.17), 5, 9, Color("a97a4d"), 0.15, 4)
 	room.add(kit, "plain", n)
 
@@ -179,29 +184,43 @@ static func plate(kit: MeshKit, t: Transform3D, r: float) -> void:
 	kit.lathe(t, [Vector2(r * 0.74, 0.021), Vector2(r * 0.84, 0.032)], 14, Color("5c7f97"))
 
 
+## A can as high as a table, with a pump on it that can be heard in the yard.
+func _milk() -> void:
+	var n := _node(MILK)
+	var kit := MeshKit.new()
+	var tin := Color("a9b4ba")
+	kit.lathe(Transform3D.IDENTITY, [Vector2(0.25, 0), Vector2(0.27, 0.04), Vector2(0.25, 0.08), Vector2(0.25, 0.72), Vector2(0.27, 0.76), Vector2(0.15, 0.98), Vector2(0.15, 1.12), Vector2(0.18, 1.14), Vector2(0.17, 1.20), Vector2(0.0, 1.24)], 14, tin)
+	kit.bar(Vector3(0, 1.2, 0), Vector3(0, 1.72, 0), 0.045, 0.035, 8, IRON * Color(1.5, 1.5, 1.5))
+	kit.bar(Vector3(0, 1.62, 0), Vector3(0.20, 1.60, 0.12), 0.03, 0.03, 6, IRON * Color(1.5, 1.5, 1.5))
+	kit.bar(Vector3(0.20, 1.60, 0.12), Vector3(0.21, 1.50, 0.12), 0.03, 0.026, 6, IRON * Color(1.5, 1.5, 1.5))
+	kit.bar(Vector3(0.02, 1.72, 0), Vector3(-0.24, 1.94, 0.10), 0.02, 0.02, 5, IRON * Color(1.5, 1.5, 1.5))
+	kit.bar(Vector3(-0.24, 1.94, 0.10), Vector3(-0.32, 1.90, 0.13), 0.035, 0.035, 6, OAK)
+	room.add(kit, "plain", n)
+
+
 # --- The table ---------------------------------------------------------------------------------------------------
 
 func _table() -> void:
 	table = _node(Vector3(6, 0, TABLE_Z))
 	var kit := MeshKit.new()
 	for i in 4:
-		_block(kit, Vector3(0.16, TABLE_TOP - 0.10, -0.88 + i * 0.44), Vector3(TABLE_WIDE - 0.16, TABLE_TOP, -0.88 + i * 0.44 + 0.425), OAK * (0.92 + 0.16 * MeshKit.rnd(i, 77)))
+		_block(kit, Vector3(TABLE_LEFT, TABLE_TOP - 0.10, -TABLE_DEEP + i * 0.4), Vector3(TABLE_WIDE - TABLE_LEFT, TABLE_TOP, -TABLE_DEEP + i * 0.4 + 0.385), OAK * (0.92 + 0.16 * MeshKit.rnd(i, 77)))
 	room.add(kit, "beam", table)
 	var legs := MeshKit.new()
-	for x: float in [0.36, TABLE_WIDE - 0.36]:
-		for z: float in [-0.72, 0.72]:
+	for x: float in [TABLE_LEFT + 0.14, TABLE_WIDE - TABLE_LEFT - 0.14]:
+		for z: float in [-0.64, 0.64]:
 			_block(legs, Vector3(x - 0.075, 0, z - 0.075), Vector3(x + 0.075, TABLE_TOP - 0.1, z + 0.075), OAK * 0.85)
-	_block(legs, Vector3(0.36, TABLE_TOP - 0.28, 0.68), Vector3(TABLE_WIDE - 0.36, TABLE_TOP - 0.1, 0.74), OAK * 0.8)
+	_block(legs, Vector3(TABLE_LEFT + 0.14, TABLE_TOP - 0.26, 0.60), Vector3(TABLE_WIDE - TABLE_LEFT - 0.14, TABLE_TOP - 0.1, 0.66), OAK * 0.8)
 	room.add(legs, "post", table)
 	for i in 2:
-		var c := _node(Vector3(0.02 if i == 0 else TABLE_WIDE - 0.02, 0, 0.1), table)
-		c.rotation.y = 0.0 if i == 0 else PI
+		var c := _node(Vector3(SEAT if i == 0 else TABLE_WIDE - SEAT, 0, 0.0), table)
+		c.rotation.y = 0.0 if i == 0 else PI + 0.32 # pushed back a little: somebody just got up
 		_chair(c, i)
 		chairs.append(c)
 	var on := MeshKit.new()
-	plate(on, Transform3D(Basis.IDENTITY, Vector3(1.62, TABLE_TOP, -0.35)), 0.24)
-	on.ball(Transform3D(Basis.IDENTITY, Vector3(1.55, TABLE_TOP + 0.10, -0.35)), Vector3(0.09, 0.08, 0.09), 4, 7, Color("8a9a62"), 0.1, 2)
-	on.ball(Transform3D(Basis.IDENTITY, Vector3(1.73, TABLE_TOP + 0.10, -0.30)), Vector3(0.085, 0.08, 0.085), 4, 7, Color("a85f58"), 0.1, 3)
+	plate(on, Transform3D(Basis.IDENTITY, Vector3(1.55, TABLE_TOP, -0.42)), 0.24)
+	on.ball(Transform3D(Basis.IDENTITY, Vector3(1.48, TABLE_TOP + 0.10, -0.42)), Vector3(0.09, 0.08, 0.09), 4, 7, Color("8a9a62"), 0.1, 2)
+	on.ball(Transform3D(Basis.IDENTITY, Vector3(1.66, TABLE_TOP + 0.10, -0.38)), Vector3(0.085, 0.08, 0.085), 4, 7, Color("a85f58"), 0.1, 3)
 	room.add(on, "plain", table)
 
 
@@ -366,7 +385,7 @@ func _clues() -> void:
 	room.add(kit, "plain", at)
 	clues[&"cup"] = at
 	# a mitten, dropped where it was drying
-	at = _node(Vector3(4.42, 0.0, -2.9))
+	at = _node(Vector3(3.95, 0.0, -2.75))
 	at.rotation.y = 0.5
 	kit = MeshKit.new()
 	var red := Color("b5646f")
@@ -394,13 +413,18 @@ func _clues() -> void:
 
 
 static func blanket_over(kit: MeshKit) -> void:
-	for side: float in [-1.0, 1.0]:
-		for i in 5:
-			var z0 := -0.31 + i * 0.124
-			var low := 0.95 + 0.05 * MeshKit.rnd(i, int(side) + 2, 4)
-			var c := Color("8b93a8") if i % 2 else Color("a4a9b8")
-			_block(kit, Vector3(-0.385 + side * 0.055 - 0.02, low, z0), Vector3(-0.385 + side * 0.055 + 0.02, 2.0, z0 + 0.124), c)
-	_block(kit, Vector3(-0.45, 1.97, -0.31), Vector3(-0.32, 2.02, 0.31), Color("979eb0"))
+	var tones: Array[Color] = [Color("a86f78"), Color("d9cdb8"), Color("6f8496"), Color("d9cdb8")]
+	for side: float in [-1.0, 1.0]: # one half down the back, a longer one over the seat
+		for row in 7:
+			var y1 := 2.03 - row * (0.16 if side < 0.0 else 0.17)
+			var y0 := y1 - 0.18
+			for i in 6:
+				var z0 := -0.40 + i * 0.14
+				var x := -0.385 + side * (0.05 + 0.012 * row + 0.018 * sin(i * 2.1 + row))
+				_block(kit, Vector3(x - 0.02, y0 - 0.03 * MeshKit.rnd(i, 7) * float(row == 6), z0), Vector3(x + 0.02, y1, z0 + 0.142), tones[row % 4] * (0.93 + 0.07 * float(i % 2)))
+	_block(kit, Vector3(-0.46, 1.99, -0.40), Vector3(-0.31, 2.05, 0.44), tones[0])
+	for row in 7: # the edge that hangs to our side
+		_block(kit, Vector3(-0.47 - 0.012 * row, 1.85 - row * 0.165, -0.435), Vector3(-0.30 + 0.012 * row, 2.03 - row * 0.165, -0.405), tones[row % 4])
 
 
 func breathe(dt: float, still: float) -> void:

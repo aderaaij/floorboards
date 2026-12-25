@@ -4,8 +4,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // by themselves. 0: they came down from under a boot, and room.gd moves them.
 #include "farm.gdshaderinc"
 uniform float drift = 1.0;
-uniform vec3 low = vec3(2.0, -1.5, -5.0);
-uniform vec3 size = vec3(11.0, 1.32, 5.0);
+uniform vec3 low = vec3(2.0, -1.16, -5.0);
+uniform vec3 size = vec3(11.0, 1.06, 5.0);
 varying vec3 tone;
 
 void vertex() {
@@ -16,7 +16,7 @@ void vertex() {
 		p = low + fract(r.rgb + vec3(sin(TIME * 0.06 + r.a * 9.0) * 0.012, -TIME * (0.004 + 0.006 * r.a), cos(TIME * 0.05 + r.g * 9.0) * 0.02)) * size;
 		tone = lamp_colour() * through(p) * (0.5 + 0.9 * r.a);
 	} else {
-		tone = (lamp_colour() * (0.10 + through(p) * 1.6) + vec3(0.03, 0.05, 0.08)) * r.r;
+		tone = (lamp_colour() * (0.10 + min(through(p), 0.8) * 1.0) + vec3(0.03, 0.05, 0.08)) * r.r;
 		big = 0.022 + 0.024 * r.a;
 	}
 	big *= step(0.004, tone.r);

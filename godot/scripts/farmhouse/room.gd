@@ -8,18 +8,21 @@ const BOARDS := 14
 const LAMP := Vector3(7.5, 4.2, -2.6)
 const BACK := FarmShell.BACK
 const GROUND := FarmShell.GROUND
-const MAN := 2.0 ## How big to make the figures.
+const MAN := 2.05 ## How big to make the figures. A metre is 1.9 boards.
 const FOLK := 2.05
-const PATH_Z := -1.55 ## Where people walk, before the stove and behind nothing.
-const FOLK_Z := -1.25 ## Where the three of them lie.
+const SEAT := 0.86 ## How high a chair is.
+const WALK := -1.55 ## Where people walk, before the table and behind nothing.
+const LIE := -1.2 ## Where the three of them lie.
+const DEEP := -FarmShell.GROUND
+const TALL := FarmShell.HIGH
 const WOOD: Array[Color] = [Color("a8805a"), Color("9c7552"), Color("b08a62"), Color("a07a58"), Color("967052")]
 const GAP := 0.05
 const GRAINS := 220
 
 ## Where things are, by the names that the visit uses.
 const SPOTS: Dictionary[StringName, Vector3] = {
-	&"door": Vector3(1.0, 0, -3.9), &"stove": Vector3(3.4, 0, -2.9), &"dresser": Vector3(10.35, 0, -3.55), &"window": Vector3(12.65, 0, -3.9),
-	&"clock": Vector3(6.05, 3.5, -5.0), &"hooks": Vector3(3.3, 2.4, -4.9), &"kettle": Vector3(3.13, 1.7, -4.3), &"lamp": LAMP,
+	&"door": Vector3(1.05, 1.7, -5.1), &"stove": Vector3(3.45, 1.4, -4.3), &"dresser": Vector3(10.5, 1.9, -4.7), &"cups": Vector3(10.4, 2.7, -4.8), &"milk": Vector3(9.2, 1.2, -4.4), &"window": Vector3(12.65, 2.7, -5.1),
+	&"clock": Vector3(6.05, 3.6, -5.0), &"hooks": Vector3(3.3, 2.4, -4.9), &"kettle": Vector3(3.13, 1.7, -4.3), &"lamp": LAMP,
 }
 
 var shell: FarmShell
@@ -52,6 +55,10 @@ var _grain_speed := PackedVector3Array()
 var _grain_life := PackedFloat32Array()
 var _next_grain := 0
 var _env: Environment
+var _road: Node3D
+var _far := 1.0
+var _far_to := 1.0
+var _marks: FarmMarks
 var _time := 0.0
 var _clock := 20.6 * 3600.0
 
@@ -87,6 +94,16 @@ func build(s: Object) -> void:
 		_covers.append(add(_blanket(i), "plain", self))
 	_folded = add(MeshKit.new(), "plain", self)
 	_light()
+	_road = Node3D.new()
+	var near := Scenery.glow_sprite(0.34)
+	near.modulate = Color(1.0, 0.75, 0.42)
+	_road.add_child(near)
+	var wide := Scenery.glow_sprite(2.6)
+	wide.modulate = Color(1.0, 0.62, 0.28, 0.45)
+	_road.add_child(wide)
+	add_child(_road)
+	_marks = FarmMarks.new()
+	add_child(_marks)
 	_threads()
 	_dust()
 	show_state(s)
@@ -165,17 +182,23 @@ func show_state(s: Object) -> void:
 	var nailed := _flag("NAILED", 2)
 	var rug := _flag("RUG", 4)
 	var boards: PackedByteArray = s.get("boards")
+	var table := int(s.get("table"))
 	_rug_at = -1
 	for i in BOARDS:
 		var f := int(boards[i])
 		if f & rug and _rug_at < 0:
 			_rug_at = i
-		var look := (1 if f & creaks else 0) + (2 if f & nailed else 0)
+		var covered := f & rug or (i >= table and i < table + 3)
+		var look := (1 if f & creaks else 0) + (2 if f & nailed else 0) + (4 if f & nailed and covered else 0)
 		if look != _drawn[i]:
 			_drawn[i] = look
-			_boards[i].mesh = _board(i, look & 1 and not look & 2, look & 2)
-	if _rug_at != _rug_was:
-		_rug_was = _rug_at
+			_boards[i].mesh = _board(i, _loose(i), look & 2, look & 4)
+	var bumps := _rug_at
+	for i in 3:
+		if _rug_at >= 0 and _loose(_rug_at + i):
+			bumps += 100 << i
+	if bumps != _rug_was:
+		_rug_was = bumps
 		_rug.visible = _rug_at >= 0
 		if _rug_at >= 0:
 			_rug.mesh = _rug_mesh()
@@ -194,19 +217,47 @@ func show_state(s: Object) -> void:
 		_covers[i].visible = i < blankets.size() and bool(blankets[i])
 		if _covers[i].visible:
 			used += 1
-			_covers[i].position = Vector3(float(folk[i]), GROUND, FOLK_Z)
-	_folded.mesh = _pile(2 - used)
+			_covers[i].position = Vector3(float(folk[i]), GROUND, LIE)
+	_folded.mesh = _pile(maxi(0, 2 - used - (1 if things.clues[&"blanket"].visible else 0)))
+	_put_faces(folk)
+	_send_light(s)
+
+
+## Does this end stand up?
+func _loose(i: int) -> bool:
+	return i >= 0 and i < BOARDS and _drawn[i] & 3 == 1
+
+
+static func _rise(z: float) -> float:
+	return 0.20 * pow(smoothstep(-1.35, 0.03, z), 1.4)
+
+
+## The light that falls through while nobody walks leaves their faces alone.
+func _put_faces(folk: Array) -> void:
+	var at := PackedVector3Array()
+	for i in 3:
+		at.append(Vector3(float(folk[i]) + 1.72, GROUND + 0.42, LIE) if i < folk.size() else Vector3(-9, 0, 0))
+	for m in _lit:
+		m.set_shader_parameter("faces", at)
+
+
+## Somebody comes along the road with a lantern. The fewer minutes there are, the nearer he is; at the gate there are none.
+func _send_light(s: Object) -> void:
+	var total: Variant = s.get("minutes_total")
+	if total == null or float(total) <= 0.0:
+		return
+	_far_to = clampf(float(s.get("minutes_left")) / float(total), 0.0, 1.0)
 
 
 ## One board from the cut to the back wall. A loose one has its end up; a nailed one is flat, with new heads in it.
-func _board(i: int, loose: bool, nailed: bool) -> ArrayMesh:
+func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var c := WOOD[(i * 7 + 2) % WOOD.size()]
 	c = Color(c.r, c.g, c.b) * (0.90 + 0.2 * MeshKit.rnd(i, 8))
 	var x0 := GAP * 0.5
 	var x1 := 1.0 - GAP * 0.5
 	var zs: Array[float] = [0.0, -0.18, -0.4, -0.7, -1.1, -1.7, -3.4, BACK]
-	var rise := func(z: float) -> float: return 0.17 * pow(smoothstep(-1.25, 0.03, z), 1.5) if loose else 0.0
+	var rise := func(z: float) -> float: return _rise(z) if loose else 0.0
 	for k in zs.size() - 1:
 		var a := zs[k]
 		var b := zs[k + 1]
@@ -220,22 +271,23 @@ func _board(i: int, loose: bool, nailed: bool) -> ArrayMesh:
 	var y: float = rise.call(0.0)
 	var end := c.lerp(Color("d8b98c"), 0.55 if loose else 0.35)
 	kit.quad(Vector3(x0, y, 0), Vector3(x1, y, 0), Vector3(x1, y + FarmShell.UNDER, 0), Vector3(x0, y + FarmShell.UNDER, 0), Vector3.BACK, end)
-	for r in 3: # the rings of the tree
-		kit.quad(Vector3(x0 + 0.1 + r * 0.05, y - 0.035 - r * 0.035, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.03 - r * 0.035, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.042 - r * 0.035, 0.002),
-			Vector3(x0 + 0.1 + r * 0.05, y - 0.047 - r * 0.035, 0.002), Vector3.BACK, end * 0.72)
+	for r in 2: # the rings of the tree
+		kit.quad(Vector3(x0 + 0.1 + r * 0.05, y - 0.025 - r * 0.03, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.022 - r * 0.03, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.030 - r * 0.03, 0.002),
+			Vector3(x0 + 0.1 + r * 0.05, y - 0.033 - r * 0.03, 0.002), Vector3.BACK, end * 0.72)
 	if loose: # a split that opens a little further every winter
 		kit.quad(Vector3(0.44, y + 0.003, 0), Vector3(0.50, y + 0.003, 0), Vector3(0.485, 0.003, -1.3), Vector3(0.475, 0.003, -1.3), Vector3.UP, Color("2c1f1a"))
 	for z: float in [-0.32, -2.1, -4.4]:
 		for x: float in [0.24, 0.76]:
 			if nailed:
-				kit.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, z)), [Vector2(0.115, 0.002), Vector2(0.115, 0.004), Vector2(0.0, 0.005)], 9, Color("e6cfa2")) # where the hammer slipped
-				kit.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, z)), [Vector2(0.062, 0.0), Vector2(0.058, 0.03), Vector2(0.0, 0.045)], 8, Color("eef4f8"))
+				var steel := Color("eef4f8") if not covered else Color("8d8478") # it only catches the light where it can be seen
+				kit.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, z)), [Vector2(0.115, 0.002), Vector2(0.115, 0.004), Vector2(0.0, 0.005)], 9, Color("e6cfa2") if not covered else c * 1.15) # where the hammer slipped
+				kit.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, z)), [Vector2(0.062, 0.0), Vector2(0.058, 0.03), Vector2(0.0, 0.045)], 8, steel)
 			elif not loose:
 				kit.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, z)), [Vector2(0.034, 0.0), Vector2(0.0, 0.006)], 6, Color("4a3a30"))
 	if nailed: # and at the cut they are seen going in
 		for x: float in [0.24, 0.76]:
 			kit.quad(Vector3(x - 0.055, 0.03, 0.006), Vector3(x + 0.055, 0.03, 0.006), Vector3(x + 0.055, -0.01, 0.006), Vector3(x - 0.055, -0.01, 0.006), Vector3.BACK, Color("eef4f8"))
-			kit.tri(Vector3(x - 0.022, -0.01, 0.006), Vector3(x + 0.022, -0.01, 0.006), Vector3(x, -0.21, 0.006), Vector3.BACK, Color("d5dee6"))
+			kit.tri(Vector3(x - 0.022, -0.01, 0.006), Vector3(x + 0.022, -0.01, 0.006), Vector3(x, -0.17, 0.006), Vector3.BACK, Color("d5dee6"))
 	return kit.mesh()
 
 
@@ -243,39 +295,53 @@ func _rug_mesh() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var stripes: Array[Color] = [Color("7c4a57"), Color("cdbfa8"), Color("4f6878"), Color("cdbfa8"), Color("7c4a57"), Color("93626a"), Color("4f6878"), Color("93626a")]
 	var n := 26
+	var xs: Array[float] = []
+	for b in 3:
+		for x: float in [0.06, 0.2, 0.5, 0.8]:
+			xs.append(b + x)
+	xs.append(2.94)
+	var up := func(x: float, z: float) -> float: # it follows what is under it, so an end that stands up is still seen
+		var b := clampi(floori(x), 0, 2)
+		var own := _rise(z) if _loose(_rug_at + b) else 0.0
+		var next := _rise(z) if _loose(_rug_at + b + (1 if x - b > 0.5 else -1)) else 0.0
+		var edge := smoothstep(0.32, 0.0, minf(x - b, b + 1 - x))
+		return 0.04 + maxf(own, lerpf(own, next, edge * 0.7))
 	for i in n: # across the boards, as it is woven
-		var z0 := -0.02 - i * 4.4 / n
-		var z1 := -0.02 - (i + 1) * 4.4 / n
+		var z0 := 0.03 - i * 4.4 / n
+		var z1 := 0.03 - (i + 1) * 4.4 / n
 		var c := stripes[i % stripes.size()]
-		var w0 := 0.02 * sin(i * 1.3)
-		kit.quad(Vector3(0.05 + w0, 0.045, z0), Vector3(2.95 + w0, 0.045, z0), Vector3(2.95 + w0, 0.045, z1), Vector3(0.05 + w0, 0.045, z1), Vector3.UP, c)
-		for x: float in [0.05 + w0, 2.95 + w0]:
-			kit.quad(Vector3(x, 0.045, z0), Vector3(x, 0.045, z1), Vector3(x, 0.0, z1), Vector3(x, 0.0, z0), Vector3(x - 1.5, 0, 0), c * 0.7)
-	# it hangs over the cut, and so lies over nails and cracks there too
-	for i in 12:
-		var x := 0.05 + i * 2.9 / 12.0
-		var c := stripes[0] if i % 2 else stripes[5]
-		kit.quad(Vector3(x, 0.05, 0.03), Vector3(x + 2.9 / 12.0, 0.05, 0.03), Vector3(x + 2.9 / 12.0, -0.09, 0.035), Vector3(x, -0.09, 0.035), Vector3.BACK, c)
-		kit.quad(Vector3(x, 0.05, 0.03), Vector3(x + 2.9 / 12.0, 0.05, 0.03), Vector3(x + 2.9 / 12.0, 0.05, -0.05), Vector3(x, 0.05, -0.05), Vector3.UP, c)
-		for k in 3:
-			kit.bar(Vector3(x + 0.04 + k * 0.08, -0.09, 0.035), Vector3(x + 0.045 + k * 0.08, -0.17, 0.04), 0.011, 0.008, 3, Color("cdbfa8"))
+		for k in xs.size() - 1:
+			var a := xs[k]
+			var b := xs[k + 1]
+			kit.quad(Vector3(a, up.call(a, z0), z0), Vector3(b, up.call(b, z0), z0), Vector3(b, up.call(b, z1), z1), Vector3(a, up.call(a, z1), z1), Vector3.UP, c)
+	for k in xs.size() - 1: # it hangs over the cut, and so lies over nails and cracks there too
+		var a := xs[k]
+		var b := xs[k + 1]
+		var ya: float = up.call(a, 0.03)
+		var yb: float = up.call(b, 0.03)
+		kit.quad(Vector3(a, ya, 0.031), Vector3(b, yb, 0.031), Vector3(b, yb - 0.13, 0.035), Vector3(a, ya - 0.13, 0.035), Vector3.BACK, stripes[5] if k % 2 else stripes[0])
+		for q in 3:
+			var x := lerpf(a, b, (q + 0.5) / 3.0)
+			var y := lerpf(ya, yb, (q + 0.5) / 3.0) - 0.13
+			kit.bar(Vector3(x, y, 0.035), Vector3(x + 0.01, y - 0.07, 0.04), 0.012, 0.008, 3, Color("cdbfa8"))
 	return kit.mesh()
 
 
 ## Over somebody who lies with the head to the right.
 func _blanket(i: int) -> MeshKit:
 	var kit := MeshKit.new()
-	var a := [Color("7f8ba3"), Color("8d7f94"), Color("7d9290")][i] as Color
+	var a := [Color("b98088"), Color("8c9ab0"), Color("b9a987")][i] as Color
+	var tall := 0.36 if i == 2 else 0.52 # the last of the three is small
 	var h := func(u: float, v: float) -> float:
-		return 0.05 + 0.40 * exp(-pow((v - 0.5) * 3.4, 2.0)) * (0.75 + 0.25 * sin(u * 5.0 + i)) + 0.02 * sin(u * 17.0 + v * 9.0)
+		return 0.05 + tall * exp(-pow((v - 0.47) * 2.7, 4.0)) * (0.78 + 0.30 * u + 0.05 * sin(u * 9.0 + i)) + 0.02 * sin(u * 17.0 + v * 9.0)
 	for x in 12:
 		for z in 9:
 			var p: Array[Vector3] = []
 			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var u := (x + c.x) / 12.0
 				var v := (z + c.y) / 9.0
-				p.append(Vector3(-0.02 + u * 1.32, h.call(u, v), -0.52 + v * 1.0))
-			kit.quad(p[0], p[1], p[2], p[3], Vector3.UP, a if (x + z) % 2 else a * 0.86)
+				p.append(Vector3(-0.06 + u * (1.0 if i == 2 else 1.28), h.call(u, v), -0.62 + v * 1.24))
+			kit.quad(p[0], p[1], p[2], p[3], Vector3.UP, a if x % 4 else Color("e6dccb")) # stripes, as on the one that hangs over the chair
 	return kit
 
 
@@ -288,7 +354,7 @@ func _pile(n: int) -> ArrayMesh:
 		var a := TAU * i / 3.0
 		kit.bar(at + Vector3(cos(a) * 0.28, 0, sin(a) * 0.28), at + Vector3(cos(a) * 0.17, 0.64, sin(a) * 0.17), 0.035, 0.035, 5, FarmFurniture.OAK * 0.85)
 	for i in n:
-		var c := [Color("7f8ba3"), Color("8d7f94")][i] as Color
+		var c := [Color("b98088"), Color("8c9ab0")][i] as Color
 		for k in 3:
 			var y := 0.70 + i * 0.24 + k * 0.075
 			kit.box(Transform3D(Basis.IDENTITY, at + Vector3(0, y + 0.036, 0)), Vector3(0.56 - 0.02 * k, 0.066, 0.42), c * (0.88 + 0.08 * k), 0.02, i * 3 + k)
@@ -381,13 +447,13 @@ func _tell() -> void:
 	for n in BOARDS + 1:
 		var a := _down[n - 1] if n > 0 else 0.0
 		var b := _down[n] if n < BOARDS else 0.0
-		var loose := (n > 0 and _drawn[n - 1] == 1) or (n < BOARDS and _drawn[n] == 1)
-		gaps[n] = 0.0 if n == 0 or n == BOARDS else GAP + (0.022 if loose else 0.0) + minf(0.11, absf(a - b) * 1.5)
+		var loose := _loose(n - 1) or _loose(n)
+		gaps[n] = 0.0 if n == 0 or n == BOARDS else GAP + (0.008 if loose else 0.0) + minf(0.11, absf(a - b) * 1.5)
 	var shades := PackedVector4Array()
 	var x := things.table.position.x
 	# the shadow of the table, from the lamp to the floor
 	var k := LAMP.y / (LAMP.y - FarmFurniture.TABLE_TOP)
-	shades.append(Vector4(LAMP.x + (x + 0.16 - LAMP.x) * k, LAMP.x + (x + FarmFurniture.TABLE_WIDE - 0.16 - LAMP.x) * k, LAMP.z - 0.88 * k, LAMP.z + 0.88 * k))
+	shades.append(Vector4(LAMP.x + (x + FarmFurniture.TABLE_LEFT - LAMP.x) * k, LAMP.x + (x + 3.0 - FarmFurniture.TABLE_LEFT - LAMP.x) * k, LAMP.z + (FarmFurniture.TABLE_Z - FarmFurniture.TABLE_DEEP - LAMP.z) * k, LAMP.z + (FarmFurniture.TABLE_Z + FarmFurniture.TABLE_DEEP - LAMP.z) * k))
 	if _rug_at >= 0:
 		shades.append(Vector4(_rug_at + 0.05, _rug_at + 2.95, -4.42, 0.03))
 	for who in _feet:
@@ -419,7 +485,7 @@ func feet(who: int, at: PackedVector3Array) -> void:
 ## A boot comes down here. hard: 0 to 1.
 func tread(at: Vector3, hard := 0.6) -> void:
 	var b := clampi(floori(at.x), 0, BOARDS - 1)
-	_speed[b] += 1.5 * hard * (1.6 if _drawn[b] == 1 else 0.35 if _drawn[b] == 3 or _drawn[b] == 2 else 1.0)
+	_speed[b] += 1.5 * hard * (1.6 if _loose(b) else 0.35 if _drawn[b] >= 2 else 1.0)
 	if _rug_at >= 0 and b >= _rug_at and b < _rug_at + 3:
 		hard *= 0.35
 	for side in 2: # it comes out of the two cracks beside the boot
@@ -447,7 +513,7 @@ func _process(dt: float) -> void:
 			if p.y < 0.12:
 				load_[clampi(floori(p.x), 0, BOARDS - 1)] += 0.5
 	for i in BOARDS:
-		var give: float = 0.075 if _drawn[i] == 1 else 0.012 if _drawn[i] >= 2 else 0.035
+		var give: float = 0.075 if _loose(i) else 0.012 if _drawn[i] >= 2 else 0.035
 		var want := minf(1.0, load_[i]) * give
 		_speed[i] += ((want - _down[i]) * 260.0 - _speed[i] * 17.0) * dt
 		_down[i] = clampf(_down[i] + _speed[i] * dt, -0.03, 0.12)
@@ -455,6 +521,9 @@ func _process(dt: float) -> void:
 	things.table.position.x = lerpf(things.table.position.x, _table_to, 1.0 - exp(-dt * 7.0))
 	things.breathe(dt, still)
 	_run_clock(dt)
+	_far = lerpf(_far, _far_to, 1.0 - exp(-dt * 0.8))
+	_road.position = Vector3(-2.6 - 5.0 * _far, 0.55 + 0.9 * _far + 0.03 * sin(_time * 5.2), lerpf(-4.2, -20.0, _far))
+	_road.scale = Vector3.ONE * lerpf(1.0, 0.75, _far)
 	for i in GRAINS:
 		if _grain_life[i] <= 0.0:
 			continue
@@ -478,9 +547,17 @@ func _run_clock(dt: float) -> void:
 	things.pendulum.rotation.z = 0.22 * sin(_time * PI) * (1.0 - still)
 
 
+# --- What he will do -------------------------------------------------------------------------------------------
+
+## Shows a line of FarmPlace.plan(): the way he takes, what he sees from there and how far he listens. {} takes it away.
+func point(beat: Dictionary) -> void:
+	_marks.show_beat(self, beat)
+
+
 # --- Where is what -----------------------------------------------------------------------------------------------
 
-## Where something is, by its name: SPOTS, "chair_l", "chair_r", "table", a clue, "board_7", or "folk_0". Feet stand on y = 0.
+## Where something is, by its name: SPOTS; his_chair and my_chair, at the floor; table, glass and notebook, on its top; a clue;
+## board_7, where somebody stands there; folk_0 to folk_2, the middle of where they lie.
 func spot(name_: StringName) -> Vector3:
 	if SPOTS.has(name_):
 		return SPOTS[name_]
@@ -488,24 +565,32 @@ func spot(name_: StringName) -> Vector3:
 	match name_:
 		&"table":
 			return Vector3(x + 1.5, FarmFurniture.TABLE_TOP, FarmFurniture.TABLE_Z)
-		&"chair_l":
-			return Vector3(x + 0.02, 0, FarmFurniture.TABLE_Z + 0.1)
-		&"chair_r":
-			return Vector3(x + 2.98, 0, FarmFurniture.TABLE_Z + 0.1)
+		&"notebook":
+			return Vector3(x + 0.95, FarmFurniture.TABLE_TOP, FarmFurniture.TABLE_Z + 0.2)
+		&"glass":
+			return Vector3(x + 1.2, FarmFurniture.TABLE_TOP, FarmFurniture.TABLE_Z + 0.5)
+		&"his_chair":
+			return Vector3(x + FarmFurniture.SEAT, 0, FarmFurniture.TABLE_Z)
+		&"my_chair":
+			return Vector3(x + 3.0 - FarmFurniture.SEAT, 0, FarmFurniture.TABLE_Z)
 	if things.clues.has(name_):
 		return things.clues[name_].global_position
 	var parts := String(name_).split("_")
 	if parts[0] == "board":
 		return on_board(float(parts[1]))
 	if parts[0] == "folk":
-		return Vector3(float((state.get("folk") as Array)[int(parts[1])]) + 1.0, GROUND, FOLK_Z)
+		return Vector3(float((state.get("folk") as Array)[int(parts[1])]) + 1.0, GROUND, LIE)
 	push_error("The farmhouse has no " + name_)
 	return Vector3.ZERO
 
 
-## Where somebody stands whose rules say that he is at this board. 3.0 is the left edge of board 3.
+static func board_x(board: float) -> float:
+	return board + 0.5
+
+
+## Where somebody stands whose rules say that he is at this board. 3.5 is between the middles of 3 and 4.
 func on_board(board: float) -> Vector3:
-	return Vector3(clampf(board, 0.0, BOARDS - 1.0) + 0.5, 0, PATH_Z)
+	return Vector3(board_x(clampf(board, 0.0, BOARDS - 1.0)), 0, WALK)
 
 
 ## The board under the mouse, or -1. Anywhere over it or under it counts: the walls and the hollow belong to a board too.
@@ -523,6 +608,25 @@ func board_at(mouse: Vector2) -> int:
 	return int(cut.x) if cut.x >= 0.0 and cut.x < BOARDS and cut.y > GROUND - 0.3 and cut.y < FarmShell.HIGH else -1
 
 
+## What can be read off the floor now.
+func creaks(board: int) -> bool:
+	return _loose(board)
+
+
+## New nails in this board, and nothing over them.
+func shows_nails(board: int) -> bool:
+	return board >= 0 and board < BOARDS and _drawn[board] & 6 == 2
+
+
+## Does this clue still lie about?
+func lies(clue: StringName) -> bool:
+	return things.clues.has(clue) and things.clues[clue].visible
+
+
+func folk_count() -> int:
+	return (state.get("folk") as Array).size()
+
+
 ## Which of the three is under the mouse, or -1.
 func folk_at(mouse: Vector2) -> int:
 	var cam := get_viewport().get_camera_3d()
@@ -530,7 +634,7 @@ func folk_at(mouse: Vector2) -> int:
 		return -1
 	var from := cam.project_ray_origin(mouse)
 	var dir := cam.project_ray_normal(mouse)
-	var p := from + dir * ((FOLK_Z - from.z) / dir.z)
+	var p := from + dir * ((LIE - from.z) / dir.z)
 	if p.y > FarmShell.UNDER or p.y < GROUND - 0.15:
 		return -1
 	var folk: Array = state.get("folk")
