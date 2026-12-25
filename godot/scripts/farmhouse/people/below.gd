@@ -56,6 +56,9 @@ var _look_is := Vector2.ZERO
 var _q := PackedVector3Array()
 var _cover := 0.0
 var _rise := 0.0 ## Up on an elbow.
+var _pace := 0.0
+var _stride := 0.0
+var _up_for := 0.0
 
 
 func _ready() -> void:
@@ -236,6 +239,7 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	if dt <= 0.0:
 		return
 	_real += dt
+	_up_for = 0.0
 	_state_age = _state_age + dt if state == _was else 0.0
 	if state == &"coughing" and _was != &"coughing":
 		_jerk_v += 9.0
@@ -323,6 +327,108 @@ func _stretched(curl: float) -> PackedVector3Array:
 	p[BodyRig.FOOT_R] = Vector3(0.08, 0.055 + 0.34 * curl, 0.0 + 0.14 * curl)
 	p[BodyRig.KNEES] = Vector3(0.25, 0.3, 1.0)
 	p[BodyRig.ELBOWS] = Vector3(0.7, -0.8, -0.15)
+	return p
+
+
+## Out of there. at: where they stand, crawl or climb, on whatever is under them. how: crawls, stands (or walks) or climbs. k: how far
+## the climb is. edge: of the floor, where hands and feet find a hold.
+func go(dt: float, at: Vector3, yaw: float, how: StringName, look: Vector3, k := 0.0, edge := Vector3.ZERO) -> void:
+	if dt <= 0.0:
+		return
+	_real += dt
+	_time += dt * 1.6
+	_state_age += dt
+	covered = false
+	free = true
+	state = &"calm"
+	cough = 0.0
+	near_boots = 0.0
+	var moved := (at - position) * Vector3(1, 0, 1) / scale.x
+	position = at
+	rotation = Vector3.ZERO
+	_pace = lerpf(_pace, smoothstep(0.05, 0.5, moved.length() / dt), 1.0 - exp(-dt * 8.0))
+	_stride = fposmod(_stride + moved.length() / (0.5 if how == &"crawls" else 0.8), 1.0)
+	var to := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+	var is_ := _rig.transform
+	_up_for += dt
+	var e := 1.0 - exp(-dt * minf(4.5, 0.6 + 4.0 * _up_for)) # nobody jumps up who has lain still for a night
+	_rig.transform = Transform3D(Basis(is_.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)), is_.origin.lerp(to.origin, e))
+	var p := _crawls() if how == &"crawls" else _walks()
+	var here := _rig.global_transform.affine_inverse()
+	if how == &"climbs": # one foot on the floor, and the other after it
+		p[BodyRig.PELVIS_TURN].x += 0.3 * BodyRig.swell(k, 1.0, 0.3, 0.3)
+		p[BodyRig.CHEST_TURN].x += 0.45 * BodyRig.swell(k, 1.0, 0.3, 0.35)
+		for i in 2:
+			var up := smoothstep(0.28, 0.5, k) if i == 0 else smoothstep(0.58, 0.82, k)
+			var on := here * (edge + Vector3(-0.2 - 0.15 * i, 0, 0.16 if i == 0 else -0.16)) + Vector3(0, 0.06, 0)
+			p[BodyRig.FOOT_L + i] = p[BodyRig.FOOT_L + i].lerp(on, up * (1.0 - smoothstep(0.85, 1.0, k))) + Vector3(0, 0.1 * sin(up * PI), 0)
+	if _q.is_empty():
+		_q = p
+	for i in BodyRig.PARTS:
+		_q[i] = _q[i].lerp(p[i], 1.0 - exp(-dt * minf(1.0 + 9.0 * _up_for, 22.0 if i in [BodyRig.FOOT_L, BodyRig.FOOT_R] and how != &"crawls" and _state_age > 0.5 else 7.0)))
+	var q := _q.duplicate()
+	_rig.feet_follow = move_toward(_rig.feet_follow, 1.0 if how == &"crawls" else 0.0, dt * 3.0)
+	_rig.shoulder.y = 0.215
+	_rig.chest.scale = Vector3.ONE
+	_rig.head.scale = Vector3.ONE
+	var body := (_rig.global_basis.orthonormalized() * Basis.from_euler(q[BodyRig.PELVIS_TURN]) * Basis.from_euler(q[BodyRig.CHEST_TURN])).orthonormalized()
+	var there := body.inverse() * (look - _rig.to_global(_rig.head_at.origin + Vector3(0, 0.14, 0.05)))
+	var turn := Vector2(clampf(atan2(there.x, maxf(there.z, 0.01)), -1.0, 1.0), clampf(atan2(there.y, Vector2(there.x, there.z).length()), -0.6, 1.1))
+	_look_is = _look_is.lerp(turn, 1.0 - exp(-dt * 5.0))
+	q[BodyRig.HEAD_TURN] = Vector3(-_look_is.y, _look_is.x, 0) * 0.85
+	eyes_.look = Vector2(clampf(turn.x - _look_is.x * 0.85, -0.8, 0.8), clampf(turn.y - _look_is.y * 0.85, -0.8, 0.8))
+	_head_set = false
+	_rig.set_back(q)
+	arms.clear()
+	arms.shake = 0.0
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		if hold_to[i].is_finite():
+			var hand := here * hold_to[i]
+			arms.reach(i, hand, (hand - _rig.chest_at * Vector3(side * 0.1, 0.2, 0)).normalized() + Vector3(0, 0, 0.2), Vector3(0, -1, 0), &"grip")
+		elif how == &"climbs" and k < 0.62:
+			arms.reach(i, here * (edge + Vector3(-0.18, 0.03, 0.42 * -side)), Vector3(0, 0, 1), Vector3.DOWN, &"flat")
+	arms.settle(q, dt)
+	_rig.set_limbs(q)
+	arms.turn(dt)
+	_feels(dt)
+	if who == Who.HIDER:
+		_hang_scarf(dt)
+	_cover = lerpf(_cover, 0.0, 1.0 - exp(-dt * 6.0))
+	_quilt.visible = _cover > 0.02
+	_quilt.position = Vector3(0, -0.02, -0.3 * (1.0 - _cover))
+
+
+func _walks() -> PackedVector3Array:
+	var p := BodyRig.pose()
+	var a := _stride * TAU
+	var g := _pace
+	var stoop := 0.22 if who == Who.OLD else 0.05
+	p[BodyRig.PELVIS] = Vector3(0.01 * sin(a) * g, 0.505 - 0.02 * g + 0.012 * cos(a * 2.0) * g, 0)
+	p[BodyRig.PELVIS_TURN] = Vector3(0.03 + 0.3 * stoop, 0.08 * cos(a) * g, 0)
+	p[BodyRig.CHEST_TURN] = Vector3(stoop + 0.06 * g, -0.12 * cos(a) * g, 0)
+	p[BodyRig.HAND_L] = Vector3(-0.2, 0.47, 0.05 - 0.12 * cos(a) * g)
+	p[BodyRig.HAND_R] = Vector3(0.2, 0.47, 0.05 + 0.12 * cos(a) * g)
+	for i in 2:
+		var step := FarmFigure._tread(_stride + 0.5 * i, 0.46 * g, 0.07 * g)
+		p[BodyRig.FOOT_L + i] = Vector3(-0.085 if i == 0 else 0.085, 0.055 + step.y, step.x)
+	p[BodyRig.TOES] = Vector3(0, 0, 0.14)
+	return p
+
+
+## On hands and knees: there is no room for anything else.
+func _crawls() -> PackedVector3Array:
+	var p := BodyRig.pose()
+	var a := _stride * TAU
+	p[BodyRig.PELVIS] = Vector3(0, 0.235, -0.2)
+	p[BodyRig.PELVIS_TURN] = Vector3(1.22, 0, 0.05 * sin(a) * _pace)
+	p[BodyRig.CHEST_TURN] = Vector3(0.12, 0, 0)
+	for i in 2:
+		var s := sin(a + PI * i) * _pace
+		p[BodyRig.HAND_L + i] = Vector3(-0.13 if i == 0 else 0.13, 0.035 + 0.04 * maxf(0.0, cos(a + PI * i)) * _pace, 0.24 + 0.09 * s)
+		p[BodyRig.FOOT_L + i] = Vector3(-0.09 if i == 0 else 0.09, 0.05, -0.44 - 0.08 * s)
+	p[BodyRig.KNEES] = Vector3(0.1, 0.0, 1.0)
+	p[BodyRig.ELBOWS] = Vector3(0.6, 0.0, -0.8)
 	return p
 
 

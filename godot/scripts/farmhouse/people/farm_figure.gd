@@ -144,7 +144,8 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	position = to
 	var far := moved.length() / scale.x
 	_gait = lerpf(_gait, smoothstep(0.05, 0.35, far / dt), 1.0 - exp(-dt * 8.0))
-	_step = fposmod(_step + far / _cycle, 1.0)
+	var ahead := moved.dot(Vector3(sin(_yaw), 0, cos(_yaw))) >= -0.0001 # else he walks backwards
+	_step = fposmod(_step + (far if ahead else -far) / _cycle, 1.0)
 	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-dt * (5.0 if _gait > 0.2 else 3.4)))
 	rotation.y = _yaw
 	_sit = lerpf(_sit, 1.0 if sits else 0.0, 1.0 - exp(-dt * 4.2))

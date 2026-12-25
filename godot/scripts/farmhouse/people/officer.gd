@@ -6,7 +6,7 @@ extends FarmFigure
 ## How long each piece of acting takes from its first moment to where it could go on for ever, in seconds.
 const LONG := {&"boots": 3.2, &"cap": 2.6, &"gloves": 8.6, &"opens": 3.6, &"writes": 5.0, &"drinks": 5.2, &"lip": 2.0, &"winds": 7.0, &"slips": 3.0, &"kneels": 5.0,
 	&"finds": 3.4, &"pulls_on": 2.0, &"cup": 6.0, &"listens": 2.2, &"down": 3.4, &"still": 1.2, &"laughs": 2.4, &"asks": 2.0, &"thanks": 2.4, &"table": 3.0, &"dresses": 5.0,
-	&"glass": 2.4, &"shuts": 2.4, &"lays_pen": 2.0}
+	&"glass": 2.4, &"shuts": 2.4, &"lays_pen": 2.0, &"clears": 4.4, &"carries": 3.0}
 const COAT := Color("4a5260")
 const DARK := Color("2c3038")
 const SHIRT := Color("cfcbbd")
@@ -39,6 +39,7 @@ var has_key := true
 
 var _milk: Node3D
 var pen_straight := false
+var given := 0.0 ## His glass, pushed back over the table.
 var _pen_off := 0.0
 var winding := false ## With the watch in his hand: the key is in it.
 var _wound := 0.0
@@ -181,6 +182,7 @@ func start(cap_: bool, gloves_: bool, book_: bool) -> void:
 	gloves_along = false
 	has_key = true
 	pen_straight = false
+	given = 0.0
 	winding = false
 	_wound = 0.0
 	_on_lip = 0.0
@@ -231,6 +233,8 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 		&"winds": _winds(t, before)
 		&"shuts": _shuts(t)
 		&"lays_pen": _lays_pen(t)
+		&"clears": _clears(t)
+		&"carries": _carries(t)
 		&"slips": _slips(t)
 		&"kneels": _kneels_down(t)
 		&"finds": _finds(t)
@@ -490,6 +494,35 @@ func _lays_pen(t: float) -> void:
 		pen.carry(Transform3D(pen.rest.basis, hands[near].pinched().origin - rig.global_basis.x * 0.05))
 	elif t < 1.5:
 		arms.reach(near, there + _v(0.03, 0.035, -0.03), _v(-0.25, -0.35, 0.9), Vector3.DOWN, &"point")
+
+
+## The table is all he needs. The glass goes back to whose it is, with one finger, and then he strokes the wood, as if to guess its weight.
+func _clears(t: float) -> void:
+	_upright(1.0)
+	face.smile = -0.05
+	face.blinks = false
+	_neck = 2.2
+	if glass.visible and t < 1.9:
+		given = maxf(given, span(t, 0.7, 1.6))
+		arms.reach(near, local(&"glass") + _v(0.0, 0.0, -0.085), _v(-0.1, -0.15, 1.0), Vector3.DOWN, &"point")
+		return
+	var s := t - (1.9 if glass.visible else 0.3)
+	var out := span(s, 0.0, 1.2) * (1.0 - span(s, 1.4, 2.4))
+	arms.reach(near, local(&"rest") + _v(0.02, 0.021, 0.12 * out), Vector3(0, 0, 1.0), Vector3.DOWN, &"flat")
+	_lean.x += 0.1 * out
+
+
+## One end of it. He is stronger than he looks, and he does not look at what he carries.
+func _carries(t: float) -> void:
+	var w := span(t, 0.0, 0.8)
+	face.smile = 0.12
+	face.blinks = false
+	_lean = Vector3(0.24 * w, 0, 0)
+	_neck = 2.0
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var edge := local(&"end")
+		arms.reach(i, Vector3(side * 0.17, edge.y, edge.z + 0.04), Vector3(0, 0.05, 1.0), Vector3.UP, &"grip" if t > 0.6 else &"open")
 
 
 ## Both hands flat, the back straight, as if somebody had put him there.
