@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 
 func run() -> bool:
-	for shape in ["iphone", "se", "ipad"]:
+	for shape in ["iphone", "small", "se", "ipad"]:
 		_play(shape)
 	return true
 

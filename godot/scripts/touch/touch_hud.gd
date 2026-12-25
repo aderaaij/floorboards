@@ -48,6 +48,7 @@ func _ready() -> void:
 		_phone()
 	_menu()
 	Touch.bus.changed.connect(_fit)
+	resized.connect(_fit) # which comes after the other one
 	_fit()
 
 
@@ -245,6 +246,7 @@ func _process(_dt: float) -> void:
 	var now := "build" if hud.dock_build.visible else "search" if hud.dock_search.visible else "result"
 	if _rail:
 		_rail.visible = now == "build"
+		_seat_jobs()
 		if now != "build":
 			hud.layers.visible = false
 	if Touch.compact: # among the settings, and on the card
@@ -288,6 +290,18 @@ func _seat_list(top: float) -> void:
 	var tall := _sheet.get_combined_minimum_size().y
 	_scroll.position = Vector2(Touch.inset(10.0).x, top)
 	_scroll.size = Vector2(CheckList.room() + 20.0, minf(tall, hud.size.y - top - (Touch.dock() + 4.0 if _was == "build" else Touch.dock() + 40.0)))
+
+
+## Every job is as high as a finger. On the lowest phones seven of them are a little less, rather than the last one hanging out.
+func _seat_jobs() -> void:
+	var tall := job_height(_rail.size.y, hud.tools.size())
+	for b in hud.tools:
+		if b.custom_minimum_size.y != tall:
+			b.custom_minimum_size.y = tall
+
+
+static func job_height(room: float, jobs: int) -> float:
+	return minf(Touch.finger(), floorf(room / maxi(jobs, 1))) # a box rounds up, and that seven times
 
 
 func _seat_layers() -> void:

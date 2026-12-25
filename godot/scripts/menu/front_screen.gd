@@ -28,6 +28,8 @@ var _whisper_for := 0.0
 var _said := 0
 var _from_title := false
 var _top: TopLayer
+var _ask: Label
+var _back: WordButton
 
 
 func _ready() -> void:
@@ -46,23 +48,21 @@ func _ready() -> void:
 	add_child(places)
 	places.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	places.visible = false
-	var ask := _words("Where to hide?", 54, places)
-	ask.position = Vector2(34, 10)
+	_ask = _words("Where to hide?", 54, places)
+	_ask.position = Vector2(34, 10)
 	if Touch.on:
-		ask.position = Vector2(Touch.inset(34.0).x, 2.0 + Touch.margins.y)
-		ask.add_theme_font_size_override("font_size", 54 if not Touch.compact else 34)
-	var back := WordButton.new("Back", 30)
-	back.tooltip_text = "Escape"
-	_outline(back)
-	back.pressed.connect(leave_places)
-	places.add_child(back)
-	back.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-	back.offset_left = 34
-	back.offset_top = -62
+		_ask.add_theme_font_size_override("font_size", 54 if not Touch.compact else 34)
+	_back = WordButton.new("Back", 30)
+	_back.tooltip_text = "Escape"
+	_outline(_back)
+	_back.pressed.connect(leave_places)
+	places.add_child(_back)
+	_back.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	_back.offset_left = 34
+	_back.offset_top = -62
 	if Touch.on:
-		back.offset_left = Touch.inset(34.0).x
-		back.offset_bottom = -Touch.inset(10.0).w
-		back.offset_top = back.offset_bottom - Touch.finger()
+		Touch.bus.changed.connect(_seat)
+		_seat()
 	_whisper = _words("", 26, self)
 	_whisper.modulate.a = 0.0
 	settings = SettingsPanel.new()
@@ -91,6 +91,16 @@ func _words(text: String, size_: int, parent: Node) -> Label:
 	return l
 
 
+## With touch the safe area may come later, and it changes when the phone is turned round.
+func _seat() -> void:
+	title.offset_left = Touch.margins.x
+	title.offset_bottom = -(36.0 if not Touch.compact else 8.0) - Touch.margins.w
+	_ask.position = Vector2(Touch.inset(34.0).x, 2.0 + Touch.margins.y)
+	_back.offset_left = Touch.inset(34.0).x
+	_back.offset_bottom = -Touch.inset(10.0).w
+	_back.offset_top = _back.offset_bottom - Touch.finger()
+
+
 ## Keeps the words apart from the grass behind them.
 static func _outline(c: Control) -> void:
 	c.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.12, 0.7))
@@ -106,9 +116,6 @@ func _make_title() -> void:
 	title.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 	title.anchor_left = 0.058
 	title.offset_bottom = -36
-	if Touch.on:
-		title.offset_left = Touch.margins.x
-		title.offset_bottom = -(36.0 if not Touch.compact else 8.0) - Touch.margins.w
 	for m: Array in [["Continue", func() -> void: continue_wanted.emit()], ["Where to hide", _to_places],
 			["Two players", func() -> void: duel_wanted.emit()], ["Settings", func() -> void: settings.open()], ["Quit", func() -> void: quit_wanted.emit()]]:
 		if Touch.on and m[0] in ["Two players", "Quit"]: # one player there, and an app is left, not closed

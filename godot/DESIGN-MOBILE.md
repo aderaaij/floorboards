@@ -76,6 +76,9 @@ cards in two columns. All of it keeps out of the safe area.
 - A call or another app: the hideout is written down, and a search, a visit or a night under pressure is paused until somebody
   presses "Go on". Godot stops drawing and sound by itself then.
 - No Quit, no Fullscreen, and no Two players. The duel is hidden, not removed.
+- The sound is that of a player of films (`general/ios/session_category`, Playback). Godot's own choice, Ambient, is silent on an
+  iPhone that is set to silent, and nobody would know why.
+- It may be started upright. `Touch.lying` lays everything out as if it already lay down; sizes made before the turn would stay.
 - The screen stays on during a search, the dawn and a visit, and may go dark while building.
 - At most 60 frames a second.
 - Progress is in the Documents folder of the app, not visible in Files.

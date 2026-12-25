@@ -55,6 +55,11 @@ func _for_fingers() -> void:
 		Input.emulate_touch_from_mouse = true
 	Touch.keep_awake(false)
 	get_tree().node_added.connect(Touch.roomy)
+	var finger := [Touch.finger()]
+	Touch.bus.changed.connect(func() -> void:
+		if finger[0] != Touch.finger():
+			finger[0] = Touch.finger()
+			Touch.roomy_again(get_tree().root))
 
 
 ## The mouse that Godot makes out of a finger stays where the finger was, and what lies there would stay lit. It goes away.

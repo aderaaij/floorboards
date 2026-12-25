@@ -82,11 +82,30 @@ func _shapes() -> void:
 		ok(Touch.finger() * Touch.point >= Touch.FINGER - 0.01, "%s: a finger is 44 points" % id)
 		ok(14.0 * Touch.point >= (11.0 if id != "duo-closed" else 10.9), "%s: the smallest words are %.1f points" % [id, 14.0 * Touch.point])
 		ok(is_equal_approx(Touch.margins.x * Touch.point, Touch.SHAPES[id][1].x), "%s: the notch in units" % id)
-		ok(Touch.finger() * 6.0 + Touch.finger() + 4.0 + Touch.inset(10.0).w <= units.y, "%s: six jobs fit above each other" % id)
+		var rail := units.y - Touch.finger() - 4.0 - Touch.inset(10.0).w
+		var most := 0
+		for place: Array in [["well", WellPlace], ["barrel", BarrelPlace], ["haystack", HaystackPlace], ["horse", HorsePlace]]:
+			most = maxi(most, place[1].new().jobs().size())
+		var tall := TouchHud.job_height(rail, most)
+		ok(tall * most <= rail and tall * Touch.point >= 43.0, "%s: %d jobs fit above each other, %.1f points each" % [id, most, tall * Touch.point])
+		var lying := w.content_scale_size
+		var finger := Touch.finger()
+		if Touch.compact and Touch.shape().y < 600.0: # held upright when it starts
+			w.size = Vector2i(w.size.y, w.size.x)
+			Touch.settle(w)
+			ok(Touch.compact and Touch.finger() == finger and w.content_scale_size == lying, "%s: started upright, it is laid out lying down" % id)
+			w.size = Vector2i(w.size.y, w.size.x)
+			Touch.settle(w)
 		var b := Button.new()
 		b.tooltip_text = "x"
 		Touch.roomy(b)
 		ok(b.custom_minimum_size.x >= Touch.finger() and b.custom_minimum_size.y >= Touch.finger() and b.tooltip_text == "", "%s: a button is made large enough" % id)
+		var was := Touch.point
+		Touch.point = was * 0.5
+		Touch.roomy(b)
+		Touch.point = was
+		Touch.roomy(b)
+		ok(b.custom_minimum_size == Vector2(Touch.finger(), Touch.finger()), "%s: and follows when the finger changes" % id)
 		b.free()
 		w.free()
 	ok(Touch._inside(Rect2i(186, 0, 2250, 1146), Vector2i(2622, 1206), Vector2(3, 3)) == Vector4(62, 0, 62, 20), "the safe area of an iPhone")
@@ -120,6 +139,7 @@ func _words() -> void:
 
 
 func _settings() -> void:
+	ok(int(ProjectSettings.get_setting("audio/general/ios/session_category")) == 3, "the sound is heard on an iPhone that is set to silent")
 	ok(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "a phone lies on its side, either way round")
 	ok(ProjectSettings.get_setting("rendering/renderer/rendering_method") == "forward_plus", "a computer draws as it did")
 	ok(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "mobile", "a phone draws the light way")

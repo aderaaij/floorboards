@@ -17,6 +17,10 @@ config/icon="res://assets/icon.svg"
 config/macos_native_icon="res://assets/icon.icns"
 config/windows_native_icon="res://assets/icon.ico"
 
+[audio]
+
+general/ios/session_category=3
+
 [autoload]
 
 Keeper="*res://scripts/platform/keeper.gd"

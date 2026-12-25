@@ -54,10 +54,8 @@ func open(game_: Node) -> void:
 	slip.offset_left = -26 - NightSlip.WIDE
 	slip.offset_top = 92
 	if Touch.on:
-		var m := Touch.inset(26.0)
-		slip.offset_right = -m.z
-		slip.offset_left = -m.z - NightSlip.WIDE
-		slip.offset_top = 10.0 + Touch.finger() + Touch.margins.y
+		Touch.bus.changed.connect(_seat)
+		_seat()
 	pointer = Pointer.new()
 	add_child(pointer)
 	goals = Goals.new()
@@ -444,6 +442,18 @@ func _wanted() -> bool:
 	return bool(Settings.get_value("hints")) and int(_taught().get("tries_%s_%d" % [game.place.id(), game.state.night], 0)) >= AFTER
 
 
+## With touch everything keeps out of the notch, on whichever side that comes to be.
+func _seat() -> void:
+	var m := Touch.inset(26.0)
+	slip.offset_right = -m.z
+	slip.offset_left = -m.z - NightSlip.WIDE
+	slip.offset_top = 10.0 + Touch.finger() + Touch.margins.y
+	_offer.offset_left = Touch.inset(24.0).x + 10
+	_offer.offset_bottom = -Touch.dock() - 16
+	_strip.offset_left = Touch.inset(24.0).x
+	_strip.offset_bottom = -Touch.dock() - 14
+
+
 func _make_strip() -> void:
 	_offer = Button.new()
 	_offer.text = "Hint"
@@ -454,14 +464,14 @@ func _make_strip() -> void:
 	add_child(_offer)
 	_offer.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_offer.grow_vertical = GROW_DIRECTION_BEGIN
-	_offer.offset_left = 34 if not Touch.on else Touch.inset(24.0).x + 10
+	_offer.offset_left = 34
 	_offer.offset_bottom = -Touch.dock() - 16
 	_offer.visible = false
 	_strip = PaperSheet.new(Vector4(18, 16, 18, 10), PaperSheet.TORN)
 	add_child(_strip)
 	_strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_strip.grow_vertical = GROW_DIRECTION_BEGIN
-	_strip.offset_left = 24 if not Touch.on else Touch.inset(24.0).x
+	_strip.offset_left = 24
 	_strip.offset_bottom = -Touch.dock() - 14
 	var box := VBoxContainer.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE

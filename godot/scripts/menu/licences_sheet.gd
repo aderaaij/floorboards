@@ -9,6 +9,7 @@ var done: WordButton
 var words: VBoxContainer
 
 var _scroll: ScrollContainer
+var _box: VBoxContainer
 
 
 func _init() -> void:
@@ -21,16 +22,13 @@ func _ready() -> void:
 	var board := PlankBoard.new()
 	add_child(board)
 	board.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var room := Touch.inset(30.0)
-	var box := VBoxContainer.new()
-	add_child(box)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = room.x + 14
-	box.offset_top = room.y
-	box.offset_right = -room.z - 14
-	box.offset_bottom = -room.w
+	_box = VBoxContainer.new()
+	add_child(_box)
+	_box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Touch.bus.changed.connect(_fit)
+	_fit()
 	var head := HBoxContainer.new()
-	box.add_child(head)
+	_box.add_child(head)
 	var title := Label.new()
 	title.theme_type_variation = "Sign"
 	title.text = "Licences"
@@ -44,11 +42,19 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(_scroll)
+	_box.add_child(_scroll)
 	words = VBoxContainer.new()
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 18)
 	_scroll.add_child(words)
+
+
+func _fit() -> void:
+	var room := Touch.inset(30.0)
+	_box.offset_left = room.x + 14
+	_box.offset_top = room.y
+	_box.offset_right = -room.z - 14
+	_box.offset_bottom = -room.w
 
 
 func open() -> void:

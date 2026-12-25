@@ -39,7 +39,7 @@ func _process(dt: float) -> void:
 
 func _init() -> void:
 	theme_type_variation = "JobButton"
-	custom_minimum_size = Vector2(93, 90) if not Touch.compact else Vector2(TouchHud.RAIL, Touch.finger())
+	custom_minimum_size = Vector2(93, 90) if not Touch.compact else Vector2(TouchHud.RAIL, 0) # as high as TouchHud makes it
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 

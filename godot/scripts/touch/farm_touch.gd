@@ -34,6 +34,7 @@ func _ready() -> void:
 	if Touch.compact:
 		_phone()
 	Touch.bus.changed.connect(_fit)
+	resized.connect(_fit)
 	_fit()
 
 

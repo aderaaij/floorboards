@@ -11,6 +11,7 @@ extends RefCounted
 const SHAPES: Dictionary[String, Array] = {
 	"iphone": [Vector2(874, 402), Vector4(62, 0, 62, 20)], # 16 Pro, 17 and 18 Pro
 	"max": [Vector2(956, 440), Vector4(62, 0, 62, 20)],
+	"small": [Vector2(812, 375), Vector4(50, 0, 50, 21)], # 12 and 13 mini
 	"se": [Vector2(667, 375), Vector4.ZERO],
 	"duo": [Vector2(951, 669), Vector4(0, 0, 0, 20)], # opened; as reported, not measured
 	"duo-closed": [Vector2(678, 466), Vector4(0, 0, 0, 20)],
@@ -91,7 +92,13 @@ static func per_unit(points: Vector2, phone: bool) -> float:
 
 static func _points(w: Window) -> Vector2:
 	var px := Vector2(w.size)
-	return px / (maxf(1.0, DisplayServer.screen_get_scale()) if is_device() else maxf(1.0, px.y) / shape().y)
+	return lying(px / (maxf(1.0, DisplayServer.screen_get_scale()) if is_device() else maxf(1.0, minf(px.x, px.y)) / shape().y))
+
+
+## A phone may begin upright, and is turned before anybody sees it. It counts as lying down from the start: what is made in that
+## moment would keep the wrong size. A tablet can have a window that is higher than wide.
+static func lying(points: Vector2) -> Vector2:
+	return Vector2(points.y, points.x) if points.y > points.x and points.x < 600.0 else points
 
 
 static func fit(w: Window) -> void:
@@ -102,7 +109,9 @@ static func fit(w: Window) -> void:
 	w.content_scale_factor = 1.0
 	w.content_scale_size = Vector2i((points / point).round())
 	var by := Vector2(w.size) / (points / point)
-	if is_device():
+	if (points.x > points.y) != (w.size.x > w.size.y): # still upright: the margins come with the turn
+		margins = Vector4.ZERO
+	elif is_device():
 		_safe = DisplayServer.get_display_safe_area()
 		margins = _inside(_safe, w.size, by)
 	else:
@@ -142,9 +151,19 @@ static func roomy(n: Node) -> void:
 	var b := n as BaseButton
 	if b == null or b is AnswerCard:
 		return
-	b.custom_minimum_size = b.custom_minimum_size.max(Vector2(finger(), finger()))
+	if not b.has_meta("roomy") or b.custom_minimum_size != b.get_meta("roomy"): # as whoever made it wants it
+		b.set_meta("wanted", b.custom_minimum_size)
+	b.custom_minimum_size = (b.get_meta("wanted") as Vector2).max(Vector2(finger(), finger()))
+	b.set_meta("roomy", b.custom_minimum_size)
 	b.size = b.size.max(b.custom_minimum_size)
 	b.tooltip_text = ""
+
+
+## A finger can become another number of units, when the window gets another shape.
+static func roomy_again(n: Node) -> void:
+	roomy(n)
+	for c in n.get_children(true):
+		roomy_again(c)
 
 
 ## Whether the screen may go dark by itself. Not while something is shown that nobody touches.

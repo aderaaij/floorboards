@@ -83,6 +83,7 @@ func _ready() -> void:
 	if not Touch.on:
 		_chain()
 	resized.connect(_fit)
+	Touch.bus.changed.connect(_fit)
 	_fit()
 	Settings.bus.changed.connect(_on_changed)
 
@@ -138,6 +139,9 @@ func _chain() -> void:
 func _fit() -> void:
 	if Touch.on:
 		_board.offset_right = _wide()
+		_box.offset_left = Touch.inset(30.0).x + 14
+		if Touch.compact:
+			_box.offset_right = -Touch.inset(30.0).z - 14
 	var low := size.y < 740.0
 	_box.add_theme_constant_override("separation", 1 if low else 7)
 

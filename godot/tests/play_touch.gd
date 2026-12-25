@@ -143,7 +143,7 @@ func look() -> void:
 			continue
 		var r := b.get_global_rect()
 		var small := minf(r.size.x, r.size.y) * Touch.point
-		ok(small >= Touch.FINGER - 0.5, "'%s' is large enough: %.0f points" % [name_of(b), small])
+		ok(small >= Touch.FINGER - 1.0, "'%s' is large enough: %.0f points" % [name_of(b), small])
 		if _scrolls(b) or b.get_parent() is Control and not all.intersects(r):
 			continue
 		ok(safe.encloses(r) or b.get_global_rect().size.x > safe.size.x, "'%s' lies in the safe area: %s in %s" % [name_of(b), r, safe])
