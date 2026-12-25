@@ -132,11 +132,21 @@ Open when this was written, read and not seen:
 6. Play all four places and the farmhouse on it. Look first at: thumbs and the glass, frame time, heat, a call during a search, the
    change to the farmhouse and back.
 7. Mend what that shows. Keep a list of the oldest iPhone that holds up, and set the least iOS version by it.
-8. An icon of 1024 x 1024 without transparency; the one here is 512 and has some. A place in the game for the licences, which
-   the desktop has in a text file beside it. Neither exists yet.
+8. The icon is `assets/icon_ios.png`, made by `tools/icons.ts`. The licences are read in Settings, only with touch.
 9. **You**: join the Apple Developer Program, 99 dollars a year ([what it has](https://developer.apple.com/programs/whats-included/)).
 10. **You**: make the app in App Store Connect. Answer the questions about age, privacy and, in the EU, whether you are a trader
     ([requirements](https://developer.apple.com/news/upcoming-requirements/)). The game collects nothing in single player.
-11. **You**: archive in Xcode and upload.
+11. Raise `application/version`, the number of the build: Apple takes each one once. Export with `--export-release`, then:
+
+    ```sh
+    xcodebuild archive -project Floorboards.xcodeproj -scheme Floorboards -configuration Release \
+      -destination 'generic/platform=iOS' -archivePath Floorboards.xcarchive -allowProvisioningUpdates CODE_SIGN_IDENTITY="Apple Development"
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath Floorboards.xcarchive -exportPath export \
+      -exportOptionsPlist upload.plist -allowProvisioningUpdates
+    ```
+
+    Without that identity the preset's own one gets in the way of automatic signing. Without that PATH an rsync from Homebrew ends
+    the upload with "Copy failed". In `upload.plist`: method `app-store-connect`, destination `upload`, your `teamID`, and
+    `testFlightInternalTestingOnly` for a build that must never reach the shop.
 12. **You**: invite testers. Up to 100 of your own team without a review, up to 10,000 others after a review of the first build
     ([TestFlight](https://developer.apple.com/testflight/)).
