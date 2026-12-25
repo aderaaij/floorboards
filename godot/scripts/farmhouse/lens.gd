@@ -3,9 +3,9 @@ extends Node3D
 ## The camera of the visit, its focus, its edges, and its light. It hardly ever moves in a way that can be seen happening: every
 ## shot is a place to drift to over many seconds, and one shot is a cut.
 ##
-## One rule stands above all the shots: his boots, whoever lies nearest to them, and everybody whose cough is coming are in the
-## picture. A shot only says what it would like to see; fit() then makes room for what the player has to act on. A close shot may
-## leave out somebody who lies quietly, and goes to them as soon as that changes, long before anything is heard.
+## One rule stands above all the shots: whoever can still make a sound is in the picture, whole, for as long as the player can do
+## something about it. So are his boots and his head, and none of them behind paper. A shot only says what it would like to see; fit()
+## makes room for the rest. Close is only for the seconds of the key, and there mark_at() keeps the others at the edge.
 ##
 ## Every frame: lens.watch(visit, dt), after the people have moved. The scene multiplies the time of the visit by lens.pace.
 
@@ -17,11 +17,11 @@ const SOFT := 0.07 ## The room that a shot leaves around what must be seen, in p
 const HARD := 0.015 ## And the least there ever is, also when he walks faster than the camera likes.
 const COMES := 1.0 / 70.0 ## The push-in, in parts per second: it starts when he sits down again, long before the turn,
 const COMES_ON := 1.0 / 17.0 ## and goes on through the turn. By the time one sees that it is close, it has been going for a minute.
-const CLOSE: Array[StringName] = [&"sink", &"glass", &"push"] ## Shots that may leave out who lies quietly.
+const TOP := 92.0 ## What the words need, in pixels: his line on top,
+const LOW := 92.0 ## the breath at the bottom,
+const CARDS := 262.0 ## and the answers with their ring instead.
 const CRACK := 11 ## The key falls through at the left of this board,
-const CRACK_Z := -0.95 ## about here,
-const HEARS := 3.0 ## and with his eye there he sees and hears this many boards to both sides.
-const KEEPS := 7.0 ## Seconds that somebody stays in a close shot after their cough has passed, so that it does not go to and fro.
+const CRACK_Z := -0.95 ## about here.
 const COMING := 0.35 ## A cough this far on brings its owner into the picture. It is more than four seconds from being heard.
 const STAYS := 4.5 ## Seconds that the picture stays with what he looked at.
 
@@ -39,6 +39,7 @@ var calm: bool: ## A plain, steady view of both floors: no close shots, no cut, 
 	get: return Settings.get_value("calm")
 var pace := 1.0 ## How fast the visit should go by. A little under 1 at the end of the turn, which gives the player time too.
 var open := Rect2(0, 0, 1, 1) ## The part of the window that no panel covers.
+var paper := Rect2() ## His notebook, in parts of the window. No head goes behind it.
 var also: Array[Vector3] = [] ## Other points that have to be seen: where the answers hang, for example.
 var aspect := 0.0 ## Width by height. 0: that of the window.
 var shot: StringName = &"whole"
@@ -79,8 +80,14 @@ var _was_board := 0.0
 var _walks := 0.0
 var _held := 0.0
 var _close := 0.0 ## 1: everything but the three and his boots is dark.
-var _needs := PackedFloat32Array() ## For each of the three: seconds that they still have to be seen.
+var _needs: Array[bool] = [] ## For each of the three: do they have to be seen?
 var _inside: Array[bool] = [] ## Who the camera has reached. These it does not lose again.
+var _soon := Rect2(0, 0, 1, 1) ## What will be open when the answers are there. The camera goes there while he asks.
+var _asks := false
+var _head := Vector3.INF
+var _head_in := false
+var _aim := Vector3.INF ## The head that fit() keeps clear of paper: where it is, or where it will be in a moment.
+var _under_paper := false ## His head goes below the notebook, and not beside it.
 var _dark := 0.0
 var _next_beat := 0.0
 var _pulse := 0.0
@@ -150,10 +157,14 @@ func begin(visit: Object) -> void:
 	_held = 0.0
 	_close = 0.0
 	_needs.resize(visit.state.folk.size())
-	_needs.fill(0.5)
+	_needs.fill(true)
 	_inside.resize(_needs.size())
 	_inside.fill(false)
 	_was_board = visit.officer.board
+	_soon = open
+	_asks = false
+	_head = _head_at()
+	_aim = _head
 	_walks = 0.0
 	_fall.light_energy = 0.0
 	_take(SHOT_OF.get(_beat, &"whole"))
@@ -171,6 +182,10 @@ func rest() -> void:
 	_fall.light_energy = 0.0
 	_needs.clear()
 	_inside.clear()
+	_head = Vector3.INF
+	open = Rect2(0, 0, 1, 1)
+	_soon = open
+	paper = Rect2()
 	_take(&"whole")
 
 
@@ -196,12 +211,18 @@ func watch(visit: Object, dt: float) -> void:
 	_follow_him(dt)
 	_follow_key(dt)
 	_choose()
-	_who(dt)
-	var want := fit(_wish(), _must(0.9), SOFT)
+	_nod(dt)
+	_who()
+	var to := _head_at()
+	_aim = Vector3(clampf(_head.x + _walks * 1.6, 0.5, BOARDS - 0.5), to.y, to.z) if _head.is_finite() and to.is_finite() else to
+	var want := fit(_wish(), _must(0.9), SOFT, _soon)
 	# The nearer something is to leaving the picture, the sooner the camera goes. Mostly there is time enough.
-	var slow := 1.1 if calm else lerpf(0.55, _patience(), clampf(_room_left(_now) / 0.12, 0.0, 1.0))
+	var slow := 1.1 if calm else lerpf(0.6, _patience(), clampf(_room_left(_now) / 0.12, 0.0, 1.0))
+	if _asks and _visit.answers.is_empty():
+		slow = minf(slow, 1.0) # it has to be there before the answers are
 	for i in PARTS:
 		_drift(i, want[i], slow, dt)
+	_aim = _head
 	_now = fit(_now, _must(0.0, true), HARD)
 	_put(_now)
 	_time(dt)
@@ -218,6 +239,28 @@ func idle(dt: float) -> void:
 	_put(_now)
 	_light(dt)
 	_edge(dt)
+
+
+## Every frame of a visit, before watch(): how large the window is and where the notebook lies, in pixels. The rest of the paper
+## is known: his line, the breath, and the answers, for which room is made while he is still asking.
+func leave_room(window: Vector2, notebook := Rect2()) -> void:
+	if _visit == null or window.x < 1.0 or window.y < 1.0:
+		return
+	paper = Rect2(notebook.position / window, notebook.size / window)
+	_asks = not _visit.answers.is_empty() or String(_visit.said.get("id", "")).begins_with("ask_")
+	_soon = _between_papers(window, CARDS if _asks or calm else LOW)
+	open = _between_papers(window, CARDS if not _visit.answers.is_empty() or calm else LOW)
+
+
+func _between_papers(window: Vector2, low: float) -> Rect2:
+	return Rect2(0.0, TOP / window.y, 1.0, 1.0 - (TOP + low) / window.y)
+
+
+## Where the ring of one of the three is to be drawn, in parts of the window. Over them; and for the few seconds that somebody is
+## outside the picture, at the edge on their side.
+func mark_at(at: Vector3) -> Vector2:
+	var edge := open.grow_individual(-0.035, -0.05, -0.035, -0.05)
+	return on_screen(at).clamp(edge.position, edge.end)
 
 
 ## Where a point of the house is in the window, in parts of it.
@@ -251,25 +294,58 @@ func _table() -> float:
 	return _visit.state.table if _visit else 6.0
 
 
-## A view that has all these points in it, changed as little as possible. It never comes closer than the view it is given.
-func fit(view: PackedFloat64Array, points: PackedVector3Array, margin: float) -> PackedFloat64Array:
-	var v := view.duplicate()
+## A view that has all these points in it, changed as little as possible, and with his head clear of the notebook. It never comes
+## closer than the view it is given.
+func fit(view: PackedFloat64Array, points: PackedVector3Array, margin: float, into := Rect2()) -> PackedFloat64Array:
 	if points.is_empty():
+		return view.duplicate()
+	if into.size == Vector2.ZERO:
+		into = open
+	var v := _fit(view, points, margin, into, Rect2())
+	if paper.size.x <= 0.0 or not _aim.is_finite() or not points.has(_aim):
 		return v
-	var lo := Vector2(open.position.x * 2.0 - 1.0 + margin, 1.0 - open.end.y * 2.0 + margin)
-	var hi := Vector2(open.end.x * 2.0 - 1.0 - margin, 1.0 - open.position.y * 2.0 - margin)
-	for pass_ in 7:
+	var n := _project(v, _aim)
+	if not paper.grow(0.01 if margin == HARD else 0.03).has_point(Vector2(0.5 + n.x * 0.5, 0.5 - n.y * 0.5)):
+		return v
+	if margin == HARD:
+		# it was clear of it a moment ago, and stays on the side where it was
+		if _project(_now, _aim).y < 1.0 - paper.end.y * 2.0:
+			return _fit(view, points, margin, into, Rect2(into.position.x, paper.end.y + 0.01, into.size.x, into.end.y - paper.end.y - 0.01))
+		return _fit(view, points, margin, into, Rect2(into.position, Vector2(paper.position.x - 0.01 - into.position.x, into.size.y)))
+	# beside it, or below it: whichever keeps the people larger, and not one way now and the other way then
+	var beside := _fit(view, points, margin, into, Rect2(into.position, Vector2(paper.position.x - 0.035 - into.position.x, into.size.y)))
+	var top := paper.end.y + 0.045
+	var below := _fit(view, points, margin, into, Rect2(into.position.x, top, into.size.x, into.end.y - top))
+	_under_paper = below[TALL] < beside[TALL] * (1.12 if _under_paper else 0.9)
+	return below if _under_paper else beside
+
+
+## for_head: the part of the window for his head, when that is a smaller one.
+func _fit(view: PackedFloat64Array, points: PackedVector3Array, margin: float, into: Rect2, for_head: Rect2) -> PackedFloat64Array:
+	var v := view.duplicate()
+	var lo := Vector2(into.position.x * 2.0 - 1.0 + margin, 1.0 - into.end.y * 2.0 + margin)
+	var hi := Vector2(into.end.x * 2.0 - 1.0 - margin, 1.0 - into.position.y * 2.0 - margin)
+	var apart := for_head.size.x > 0.0 and for_head.size.y > 0.0
+	var most := Vector2(for_head.end.x * 2.0 - 1.0, 1.0 - for_head.position.y * 2.0).min(hi) if apart else hi
+	for pass_ in 14:
 		var a := Vector2(INF, INF)
 		var b := Vector2(-INF, -INF)
 		for p in points:
 			var n := _project(v, p)
 			a = a.min(n)
 			b = b.max(n)
-		var big := maxf((b.x - a.x) / (hi.x - lo.x), (b.y - a.y) / (hi.y - lo.y))
+		var span := (b - a) / (hi - lo)
+		var h := b
+		if apart:
+			h = _project(v, _aim)
+			span = span.max((h - a) / (most - lo))
+		var big := maxf(span.x, span.y)
 		if big > 1.0:
 			v[TALL] *= big * 1.0005
 			continue
-		var by := Vector2(minf(0.0, a.x - lo.x) + maxf(0.0, b.x - hi.x), minf(0.0, a.y - lo.y) + maxf(0.0, b.y - hi.y))
+		var by := (a - lo).min(Vector2.ZERO) + (b - hi).max(Vector2.ZERO)
+		if apart:
+			by = by.max(h - most)
 		if by.length() < 0.0004:
 			break
 		v[X] += by.x * v[TALL] * 0.5 * _aspect()
@@ -371,7 +447,7 @@ func _follow_key(dt: float) -> void:
 	_key_for = _key_for + dt if now == _key_was else 0.0
 	_key_was = now
 	var close: bool = now == &"rolls" or now == &"below" and _key_for < 1.7
-	_back = move_toward(_back, 0.0 if close else 1.0, dt * 1.2) if shot == &"key" else 0.0
+	_back = move_toward(_back, 0.0 if close else 1.0, dt * 1.7) if shot == &"key" else 0.0
 
 
 func _key_at() -> Vector3:
@@ -396,25 +472,30 @@ func _first() -> int:
 	return first
 
 
-## Who has to be in the picture now.
-func _who(dt: float) -> void:
-	var folk: Array = _visit.state.folk
-	var nearest := 0
-	for i in folk.size():
-		if shot == &"key" and _far_from_crack(folk[i]) < _far_from_crack(folk[nearest]):
-			nearest = i
-		elif shot != &"key" and absf(folk[i] + 0.5 - _visit.officer.board) < absf(folk[nearest] + 0.5 - _visit.officer.board):
-			nearest = i
-	for i in folk.size():
-		var f: Dictionary = _visit.folk[i]
-		_needs[i] = maxf(0.0, _needs[i] - dt)
-		var in_it: bool = not shot in CLOSE and (shot != &"key" or _back > 0.0 and _far_from_crack(folk[i]) <= HEARS)
-		if in_it or f.cough > COMING or f.state == &"coughing" or i == nearest:
-			_needs[i] = KEEPS if f.cough > COMING else maxf(_needs[i], 0.5)
-		if _needs[i] <= 0.0:
-			_inside[i] = false
-		elif not _inside[i]:
-			_inside[i] = _sees(i)
+## Who has to be in the picture now: everybody, but for the seconds that the key takes. Then too, if a cough is coming.
+func _who() -> void:
+	var lost: bool = _beat == &"table" or _ended == &"found"
+	for i in _needs.size():
+		_needs[i] = not lost and (shot != &"key" or _back > 0.0 or _visit.folk[i].cough > COMING or _far_from_crack(_visit.state.folk[i]) <= 0.0)
+		_inside[i] = _needs[i] and (_inside[i] or _sees(i))
+	var at := on_screen(_head) if _head.is_finite() else Vector2.INF
+	_head_in = open.grow(-HARD * 0.5).has_point(at) and not paper.grow(0.012).has_point(at)
+
+
+## Where his head is. It goes up and down as he does, and not at once.
+func _head_at() -> Vector3:
+	var pose: StringName = _visit.officer.pose
+	if pose == &"outside":
+		return Vector3.INF
+	var boots := _boots()
+	if pose in [&"kneel", &"peer", &"stoop", &"bend"]:
+		return Vector3(boots.x, 1.7, CRACK_Z)
+	return boots + Vector3(0.0, sits + 0.75 if boots.z == SEAT else stands + 0.4, 0.0)
+
+
+func _nod(dt: float) -> void:
+	var to := _head_at()
+	_head = _head.move_toward(to, dt * 3.0) if _head.is_finite() and to.is_finite() else to
 
 
 ## Boards between the crack and somebody who lies from this board on. 0: right under it.
@@ -448,9 +529,9 @@ func _patience() -> float:
 	match shot:
 		&"whole": return 3.0
 		&"sink": return 1.6 # it moves by itself, over many seconds
-		&"push": return 1.2
+		&"push": return 3.4
 		&"glass": return 3.6
-		&"key": return lerpf(0.8, 1.9, _back)
+		&"key": return lerpf(0.8, 1.3, _back)
 		&"under": return 2.2
 		&"rise", &"left", &"door": return 3.2
 	return 2.8
@@ -465,7 +546,7 @@ func _wish() -> PackedFloat64Array:
 	var v := _view(Vector2(middle, (ceiling - hollow) * 0.5), all, 1.4, 0.0)
 	if shot in [&"whole", &"rise"] or calm or _visit == null:
 		# the whole house, whatever the window is like and wherever the panels are
-		v = fit(v, [Vector3(0.1, -hollow, 0), Vector3(BOARDS * board - 0.1, ceiling, 0)], 0.03)
+		v = fit(v, [Vector3(0.1, -hollow, 0), Vector3(BOARDS * board - 0.1, ceiling, 0)], SOFT + 0.01, Rect2(_soon.position, Vector2(paper.position.x - 0.02, _soon.size.y)) if calm and paper.size.x > 0.0 else _soon)
 	if calm or _visit == null:
 		return v
 	if _gazes():
@@ -519,7 +600,7 @@ func _wish() -> PackedFloat64Array:
 					v[i] = lerpf(v[i], all_of_it[i], _ease(_back))
 		&"push":
 			var k := _pushed()
-			v = _view(Vector2(lerpf(_between(him), him, k * 0.6), lerpf(1.6, (sits + 0.6 - hollow) * 0.5, k)), lerpf(all * 0.94, sits + hollow + 0.7, k), lerpf(0.3, -0.5, k), 0.0)
+			v = _view(Vector2(lerpf(_between(him), him, k * 0.6), lerpf(1.6, (sits + 0.6 - hollow) * 0.5, k)), lerpf(all * 1.4, sits + hollow + 0.7, k), lerpf(0.3, -0.5, k), 0.0)
 			# The lens opens while the camera comes nearer: he stays as large as he was, and the room goes away behind him.
 			v[ANGLE] = lerpf(FOV, 44.0, k)
 			v[DEPTH] = -3.5
@@ -573,7 +654,7 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 	if _visit == null or _ended == &"clean": # nothing more to do: only to look at the glass he left
 		return list
 	for i in _needs.size():
-		if _needs[i] > 0.0 and (_inside[i] or not reached):
+		if _needs[i] and (_inside[i] or not reached):
 			list.append_array(_lies(i))
 	if shot == &"key":
 		var crack := Vector3(CRACK * board, 0.0, CRACK_Z)
@@ -585,6 +666,8 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 		var at := _boots(more)
 		list.append(at + Vector3(-0.4, 0.0, 0.3))
 		list.append(at + Vector3(0.4, 0.7, 0.0))
+	if _head.is_finite() and shot != &"under" and not _ended == &"found" and (_head_in or not reached):
+		list.append(_aim)
 	return list
 
 
@@ -615,10 +698,9 @@ func _project(v: PackedFloat64Array, p: Vector3) -> Vector2:
 ## How far the nearest of what must be seen now is from the edge. Below 0: outside.
 func _room_left(v: PackedFloat64Array) -> float:
 	var least := INF
-	var points := _must(0.5, true)
-	for i in _needs.size():
-		if not _inside[i] and _visit.folk[i].cough > COMING:
-			points.append_array(_lies(i))
+	if _head.is_finite() and not _head_in and shot != &"under":
+		return -1.0
+	var points := _must(0.5)
 	for p in points:
 		var n := _project(v, p)
 		least = minf(least, minf(minf(n.x - (open.position.x * 2.0 - 1.0), open.end.x * 2.0 - 1.0 - n.x), minf(n.y - (1.0 - open.end.y * 2.0), 1.0 - open.position.y * 2.0 - n.y)))
@@ -644,9 +726,9 @@ func _put(v: PackedFloat64Array) -> void:
 		# Only what is behind gets unsharp, never what is in front: the three are the nearest thing there is.
 		var far := camera.position.distance_to(Vector3(v[X], v[Y], 0.0))
 		_sharp.dof_blur_far_enabled = true
-		_sharp.dof_blur_far_distance = far - v[DEPTH]
+		_sharp.dof_blur_far_distance = far + maxf(-v[DEPTH], 3.7) # and no face: only the wall and what stands against it
 		_sharp.dof_blur_far_transition = 1.6
-		_sharp.dof_blur_amount = 0.16 * v[BLUR]
+		_sharp.dof_blur_amount = 0.05 * v[BLUR]
 
 
 # ---- time, light and edges ----

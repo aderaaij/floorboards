@@ -65,7 +65,7 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = FarmHud.new()
 	canvas.add_child(hud)
-	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
+	hud.marks.where = func(i: int) -> Vector2: return lens.mark_at(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
 	_connect()
 	_fit_pixels()
 	audio.set_on(bool(Settings.get_value("sound")))
@@ -247,7 +247,6 @@ func begin_visit() -> void:
 	hud.dim(0.0)
 	room.point({})
 	visit = Visit.new(state, tries)
-	lens.open = Rect2(0, 0.07, 1, 0.68) # above are his words, and below the answers
 	visit.calm = _calm()
 	visit.known = known.duplicate()
 	visit.times = FarmTalk.time_of
@@ -258,6 +257,8 @@ func begin_visit() -> void:
 	room.show_state(state)
 	_lit(0.0)
 	lens.begin(visit)
+	lens.leave_room(hud.size, hud.notebook.get_rect())
+	lens.snap()
 	sounds.begin(visit, FarmPlace.CREAKING)
 	hud.begin_talk(visit)
 	hud.get_viewport().gui_release_focus()
@@ -378,6 +379,7 @@ func _show(dt: float) -> void:
 	match phase:
 		&"visit", &"result":
 			people.play(visit, dt * lens.pace)
+			lens.leave_room(hud.size, hud.notebook.get_rect())
 			lens.watch(visit, dt)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
