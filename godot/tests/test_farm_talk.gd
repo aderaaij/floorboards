@@ -2,12 +2,12 @@ extends "test_case.gd"
 ## Every id in the farmhouse has words, every cause a line, and nothing is too long to be read while looking at something else.
 
 const BEATS: Array[String] = ["arrive", "sit", "milk", "dresser", "window", "stove", "again", "turn", "leave", "table"]
-const SEEN: Array[String] = ["cup", "mitten", "sawdust", "blanket", "nails", "board", "light", "key", "cough", "breath", "gasp"]
-const LIES: Array[String] = ["cup", "mitten", "blanket", "mice", "gone", "outside"]
-const KEYS: Array[String] = ["wire", "gone", "own_key", "outside"] ## What can be said when his key has fallen through the floor.
+const SEEN: Array[String] = ["cup", "mitten", "sawdust", "blanket", "nails", "board", "light", "cough", "breath", "gasp"]
+const LIES: Array[String] = ["cup", "mitten", "blanket", "mice", "gone"]
+const KEYS: Array[String] = ["wire", "gone", "own_key", "look_there"] ## What can be said when his key has fallen through the floor.
 const FOLK: Array[String] = ["hider", "old", "small"]
-const SAYS: Array[String] = ["greet", "sits", "ask_alone", "ask_milk", "thanks_milk", "no_milk", "ask_dresser", "at_dresser", "ask_cups", "brought", "watch",
-	"key", "kneels", "ask_key", "key_rug", "key_back", "ask_kettle", "at_stove", "back", "ask_floor", "turn", "laughs", "not_funny", "silence", "clean", "suspicious", "found", "creak", "cough",
+const SAYS: Array[String] = ["greet", "sits", "ask_alone", "ask_milk", "thanks_milk", "no_milk", "ask_dresser", "at_dresser", "ask_cups", "brought", "clock",
+	"key", "ask_key", "key_rug", "key_back", "ask_kettle", "at_stove", "back", "ask_floor", "turn", "laughs", "not_funny", "silence", "clean", "suspicious", "found", "creak", "cough",
 	"breath", "gasp", "covered", "aside", "praise"]
 const WHERE: Array[String] = ["by the door", "by the stove", "in the middle", "by the dresser", "by the window"]
 ## What nobody says here: whose war it is, who they are, what would happen to them.
@@ -61,6 +61,9 @@ func _ids() -> void:
 	for key: String in KEYS + (["rug"] as Array[String]):
 		ok(FarmTalk.page("clean", true, 0, key).ends_with(_d.page_key[key]), "%s: the key is in the journal" % key)
 	ok(not FarmTalk.page("clean", true).contains("key"), "no key that never fell")
+	ok(FarmTalk.key_of([], &"his") == "" and FarmTalk.key_of([], &"back") == "rug" and FarmTalk.key_of([], &"below") == "gone", "on the rug, or left behind")
+	ok(FarmTalk.key_of([[1.0, "answer", &"look_there"]], &"back") == "look_there", "the small one gave it back")
+	ok(FarmTalk.key_of([[1.0, "answer", &"look_there"]], &"below") == "gone", "or she could not")
 	ok(FarmTalk.line("nobody_said_this") == "" and FarmTalk.does("nor_this") == "", "an unknown id is empty")
 	_rules()
 
@@ -76,7 +79,7 @@ func _rules() -> void:
 	for id: String in visit.WAYS:
 		ok(FarmTalk.ways(id) >= visit.WAYS[id], "%s: %d wordings, and there are %d" % [id, visit.WAYS[id], FarmTalk.ways(id)])
 	var live: RefCounted = visit.new(place.new_game(), 1)
-	for ask: StringName in [&"alone", &"milk", &"dresser", &"cups", &"kettle", &"floor"]:
+	for ask: StringName in [&"alone", &"milk", &"dresser", &"cups", &"key", &"kettle", &"floor"]:
 		ok(FarmTalk.ways("ask_" + ask) > 0, "%s is asked" % ask)
 		for pose: StringName in [&"sit", &"stand"]:
 			live.farmer.pose = pose
@@ -168,7 +171,6 @@ func _notebook() -> void:
 			all.append({"id": what, "cause": what, "board": board})
 			for who in FOLK:
 				all.append({"id": what, "cause": who, "board": board})
-	all.append({"id": "key", "cause": "up", "board": 12})
 	for what in LIES:
 		all.append({"id": "lie", "cause": what, "board": 3})
 	for what in all:

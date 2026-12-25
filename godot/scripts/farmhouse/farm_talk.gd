@@ -8,7 +8,7 @@ extends RefCounted
 
 const FILE := "res://data/farmhouse_talk.json"
 const PLACE := "farmhouse" ## The page in the journal is kept under this.
-const WAS: Dictionary[String, String] = {"pipe": "watch", "match": "key"} ## Until the rules have the ids of the watch and its key.
+const WAS: Dictionary[String, String] = {"pipe": "clock", "match": "key"} ## Until the rules have the ids of the watch and its key.
 const A_WORD := 0.34 ## Seconds to read one word while looking at something else.
 
 static var _all: Dictionary = {}
@@ -87,7 +87,7 @@ static func morning(how: String) -> Array:
 
 
 ## The page in the hider's journal after clean or suspicious. n: how often it was tried, so that it is not always the same.
-## key: how he got his key back, one of page_key (wire, gone, own_key, outside, rug), or nothing when it never fell.
+## key: how he got his key back, see key_of(), or nothing when it never fell.
 static func page(how: String, glass: bool, n: int = 0, key: String = "") -> String:
 	var from: Array = all().page[how].duplicate()
 	if glass:
@@ -95,8 +95,23 @@ static func page(how: String, glass: bool, n: int = 0, key: String = "") -> Stri
 	return (pick(from, n) + " " + str(all().page_key.get(key, ""))).strip_edges()
 
 
+## What became of the key of his watch, one of page_key. log: Visit.log_, key: Visit.key.
+static func key_of(log: Array, key: StringName) -> String:
+	if key == &"his":
+		return ""
+	for l: Array in log:
+		if l[1] == "answer" and all().page_key.has(str(l[2])):
+			return "gone" if str(l[2]) == "look_there" and key != &"back" else str(l[2])
+	return "rug" if key == &"back" else "gone"
+
+
 static func pick(from: Array, n: int) -> String:
 	return from[posmod(n, from.size())]
+
+
+## The same for a line of his or of the farmer, by its id.
+static func time_of(id: StringName) -> float:
+	return seconds(line(id))
 
 
 ## How long words have to stay, for somebody who is watching something else.
