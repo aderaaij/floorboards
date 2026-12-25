@@ -6,7 +6,7 @@ extends FarmFigure
 ## How long each piece of acting takes from its first moment to where it could go on for ever, in seconds.
 const LONG := {&"boots": 3.2, &"cap": 2.6, &"gloves": 8.6, &"opens": 3.6, &"writes": 5.0, &"drinks": 5.2, &"lip": 2.0, &"winds": 7.0, &"slips": 3.0, &"kneels": 5.0,
 	&"finds": 3.4, &"pulls_on": 2.0, &"cup": 6.0, &"listens": 2.2, &"down": 3.4, &"still": 1.2, &"laughs": 2.4, &"asks": 2.0, &"thanks": 2.4, &"table": 3.0, &"dresses": 5.0,
-	&"glass": 2.4}
+	&"glass": 2.4, &"shuts": 2.4, &"lays_pen": 2.0}
 const COAT := Color("4a5260")
 const DARK := Color("2c3038")
 const SHIRT := Color("cfcbbd")
@@ -38,6 +38,11 @@ var gloves_along := false ## In his hand, when he leaves the table.
 var has_key := true
 
 var _milk: Node3D
+var pen_straight := false
+var _pen_off := 0.0
+var winding := false ## With the watch in his hand: the key is in it.
+var _wound := 0.0
+var _was_low := false
 var _low := 0.0 ## With his cheek on the boards.
 var _on_lip := 0.0
 var _with_cap := Transform3D.IDENTITY
@@ -221,6 +226,8 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 		&"drinks": _drinks(t, before)
 		&"lip": _wipes_lip(t)
 		&"winds": _winds(t, before)
+		&"shuts": _shuts(t)
+		&"lays_pen": _lays_pen(t)
 		&"slips": _slips(t)
 		&"kneels": _kneels_down(t)
 		&"finds": _finds(t)
@@ -241,6 +248,7 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			face.smile *= 1.0 - 0.7 * span(t, 1.6, 3.0)
 			face.blinks = false
 		&"still": # nothing. That is all he does
+			_upright(1.0)
 			face.smile = lerpf(face.smile, -0.08, span(t, 0.0, 0.9))
 			face.brow = 0.0
 			face.worry = -0.12
@@ -303,6 +311,7 @@ func _idle(pose: StringName, t: float) -> void:
 		arms.reach(near, local(&"rest") + Vector3(0, 0.021, 0), _v(-0.35, 0.0, 1.0), Vector3.DOWN, &"flat")
 		hands[near].tap[0] = -0.12 * tap
 		hands[near].tap[1] = -0.05 * tap
+		_lean = Vector3(0.1 * (1.0 - mood), 0, 0) # all attention
 	elif _gait < 0.75: # behind his back, one in the other
 		arms.reach(0, Vector3(-0.02, _hip + 0.04, -0.135), Vector3(0.7, -0.7, 0), Vector3(0, 0, -1), &"cup")
 		arms.reach(1, Vector3(0.025, _hip + 0.03, -0.165), Vector3(-0.7, -0.7, 0), Vector3(0, 0, -1), &"cup")
@@ -464,6 +473,30 @@ func _writes(t: float) -> void:
 	face.open = 0.85
 
 
+## The end of the friendliness: the pen goes down beside the book, one finger puts it straight, and that is the last thing that moves.
+func _lays_pen(t: float) -> void:
+	_upright(span(t, 1.0, 1.9))
+	face.smile *= 1.0 - span(t, 0.2, 1.2)
+	face.blinks = false
+	pen.visible = true
+	pen_straight = true
+	_pen_off = 0.3 * (1.0 - span(t, 1.0, 1.4))
+	var there := rig.to_local(pen.rest * Vector3(0, 0.08 * big(), 0))
+	if t < 0.75:
+		arms.reach(near, there + Vector3(0, 0.05 + 0.05 * (1.0 - span(t, 0.0, 0.6)), -0.03), _v(-0.2, -0.45, 0.86), _v(-0.6, -0.75, 0), &"pinch")
+		pen.carry(Transform3D(pen.rest.basis, hands[near].pinched().origin - rig.global_basis.x * 0.05))
+	elif t < 1.5:
+		arms.reach(near, there + _v(0.03, 0.035, -0.03), _v(-0.25, -0.35, 0.9), Vector3.DOWN, &"point")
+
+
+## Both hands flat, the back straight, as if somebody had put him there.
+func _upright(w: float) -> void:
+	_lean = Vector3(lerpf(0.1, -0.07, w), 0, 0)
+	if _seated() and w > 0.5:
+		arms.reach(near, local(&"rest") + _v(0.075, 0.021, 0), Vector3(0, 0, 1.0), Vector3.DOWN, &"flat")
+		arms.reach(_far(), local(&"rest_far") + Vector3(0, 0.021, 0), Vector3(0, 0, 1.0), Vector3.DOWN, &"flat")
+
+
 func _hold_glass(at: Vector3, tilt: float, space: StringName = &"rig") -> void:
 	arms.grasp(near, at, _v(-0.35, sin(tilt), cos(tilt)), _v(-1.0, 0, -0.35 * cos(tilt)), 0.034, space)
 	glass.carry(hands[near].held(0.034, 0.0))
@@ -474,9 +507,10 @@ func _takes_glass(t: float) -> void:
 	var there := local(&"glass")
 	if t < 0.55:
 		arms.grasp(near, there + _v(0.02, 0, -0.02), _v(-0.35, 0, 1.0), _v(-1.0, 0, -0.35), 0.045, &"rig", &"open")
-	else: # held up to the light. Very good milk
-		_hold_glass(there.lerp(Vector3(there.x * 0.7, rig.head_at.origin.y + 0.03, 0.34), span(t, 0.7, 1.5)), 0.0)
-		face.lift = 0.6 * span(t, 1.2, 1.6)
+	elif t < 1.75: # up as if to drink, and he thinks better of it. It comes down at 1.6
+		_hold_glass(there.lerp(Vector3(there.x * 0.8, rig.head_at.origin.y + 0.02, 0.3), span(t, 0.45, 0.95) * (1.0 - smoothstep(1.2, 1.6, t))), 0.0)
+	else:
+		arms.grasp(near, there + _v(0.02, 0, -0.02), _v(-0.35, 0, 1.0), _v(-1.0, 0, -0.35), 0.045, &"rig", &"open")
 
 
 func _drinks(t: float, before: float) -> void:
@@ -523,20 +557,23 @@ func _winds(t: float, before: float) -> void:
 	var at := rig.chest_at * _v(-0.03, 0.15, 0.25)
 	watch.visible = true
 	_hold_watch(at, span(t, 0.0, 0.8))
-	key.visible = has_key
-	if t < 1.8: # what time is it really
+	_wound = _wound + t - before if winding else 0.0
+	key.visible = has_key and winding
+	if not winding: # what time is it really
 		_nod = Vector3(0.0, 0, 0.06)
 		face.lift = 0.4
 	else:
 		_nod = Vector3(0.1, 0, 0)
-	var turned := fmod(t, 0.9) / 0.9
+	var turned := fmod(_wound, 0.9) / 0.9
 	var twist := 0.7 * (smoothstep(0.0, 0.55, turned) - smoothstep(0.6, 1.0, turned))
 	var on := (rig.global_transform.affine_inverse() * watch.global_transform).origin + _v(0.05, 0.03, 0.0)
-	if t > 1.0:
+	if winding:
 		arms.reach(near, on + _v(0.03, 0.025, -0.012), Vector3(-0.7 if near == 1 else 0.7, -0.45, 0.35 + 0.3 * twist), _v(-0.3, -0.75 + twist, -0.5), &"pinch")
-	if has_key:
+	if key.visible:
+		if _wound < 0.1:
+			key.taken = 1.0 # from his pocket, in his hand
 		key.carry(_key_held())
-	if t > 2.0 and int(t / 0.9) != int(before / 0.9):
+	if winding and _wound > 0.8 and int(_wound / 0.9) != int((_wound - t + before) / 0.9):
 		wound.emit()
 
 
@@ -555,6 +592,16 @@ func _key_held() -> Transform3D:
 	var way := (hands[near].global_basis * Vector3(0, -1, 0)).normalized()
 	var x := way.cross(Vector3.UP).normalized()
 	return Transform3D(Basis(x, -way, x.cross(-way)), h.origin)
+
+
+## Without a glass there is the watch: out of its pocket, not looked at, and shut with a thumb at 1.6. He goes on looking at you.
+func _shuts(t: float) -> void:
+	watch.visible = t > 0.15 and t < 2.35
+	var up := span(t, 0.0, 0.7) * (1.0 - span(t, 1.8, 2.3))
+	_hold_watch(rig.chest_at * _v(-0.03, 0.2, 0.25), up)
+	if t > 0.7 and t < 2.0:
+		var on := (rig.global_transform.affine_inverse() * watch.global_transform).origin
+		arms.reach(near, on + _v(0.03, 0.06 - 0.035 * smoothstep(1.45, 1.6, t), 0.02), _v(-0.8, -0.2, 0.4), Vector3.DOWN, &"flat")
 
 
 ## A glove is a glove. He looks at his empty fingers first, and only then where it went.
@@ -576,6 +623,7 @@ func _kneels_down(t: float) -> void:
 	if t < 0.8:
 		_hold_watch(rig.chest_at * _v(-0.03, 0.15, 0.25), 1.0 - span(t, 0.0, 0.7))
 	_down = true
+	_was_low = true
 	_low = span(t, 0.9, 2.2)
 	var eye := span(t, 2.9, 4.0)
 	_share = 0.75 * (1.0 - _low)
@@ -594,7 +642,7 @@ func _kneels_down(t: float) -> void:
 func _finds(t: float) -> void:
 	var up := span(t, 1.2, 2.4)
 	_down = t < 1.5
-	_low = 1.0 - span(t, 0.0, 0.8)
+	_low = 1.0 - span(t, 0.0, 0.8) if _was_low else 0.0
 	_share = 0.6
 	var there := local(&"key")
 	if t < 1.25:
@@ -707,8 +755,10 @@ func _keep(pose: StringName, _t: float) -> void:
 	if cap_on:
 		cap.carry(_cap_worn())
 		cap.taken = 1.0
-	if pose not in [&"winds", &"slips", &"kneels"]:
+	if pose not in [&"winds", &"slips", &"kneels", &"shuts"]:
 		watch.visible = false
+	if pose not in [&"kneels", &"finds"]:
+		_was_low = false
 	if has_key and pose not in [&"winds", &"finds"]:
 		key.visible = false
 	if gloves_along:
@@ -731,7 +781,10 @@ func lay_out() -> void:
 	gloves[0].put(lay.gloves + up * 0.012, ahead + 1.9)
 	gloves[1].put(lay.gloves + up * 0.03 + Vector3(0.02, 0, 0.02), ahead + 1.65)
 	book.put(lay.book + up * 0.008, ahead)
-	pen.rest = Transform3D(Basis(Vector3.UP, ahead + 0.9) * Basis(Vector3.RIGHT, PI / 2 - 0.02), lay.pen + up * 0.014)
+	if pen_straight: # beside the book, along its edge, to the millimetre
+		pen.rest = Transform3D(Basis(Vector3.UP, _pen_off) * Basis(Vector3.BACK, -PI / 2), lay.book + up * 0.007 + Vector3(-0.13, 0, 0.3))
+	else:
+		pen.rest = Transform3D(Basis(Vector3.UP, ahead + 0.9) * Basis(Vector3.RIGHT, PI / 2 - 0.02), lay.pen + up * 0.014)
 	if watch.is_inside_tree() and not watch.visible:
 		watch.taken = 1.0 # it comes out of a pocket, not from the table
 

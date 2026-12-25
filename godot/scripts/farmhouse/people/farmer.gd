@@ -3,7 +3,7 @@ extends FarmFigure
 ## You. Broad, tired, up since four, with big hands that do not know where to go: they show how things stand before the face does.
 
 const LONG := {&"wipes": 2.6, &"wrings": 3.0, &"pumps": 5.0, &"brings": 1.6, &"pushes": 1.8, &"takes": 1.6, &"scrapes": 3.0, &"pokes": 3.0, &"speaks": 2.4, &"quiet": 2.4,
-	&"glances": 1.8, &"kneels": 2.6, &"lifts": 2.4, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6}
+	&"glances": 1.8, &"kneels": 2.6, &"lifts": 2.4, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6, &"fishes": 5.0, &"frets": 4.0}
 const SHIRT := Color("a9aca0")
 const VEST := Color("5a5752")
 const TROUSERS := Color("4a4f58")
@@ -18,6 +18,7 @@ var own_glass: FarmThing ## And his own, when he took two.
 var has: StringName = &"" ## glass, two, cup or nothing.
 var cup: FarmThing
 var poker: FarmThing
+var wire: FarmThing ## With a hook in it.
 var board: FarmThing ## In his hands the morning after.
 
 var _stream: Node3D
@@ -103,6 +104,11 @@ func _dress() -> void:
 		for x: float in [-0.29, 0.29]:
 			k.bar(Vector3(x, 0.0, 0.0), Vector3(x, 0.03, 0.02), 0.004, 0.004, 5, Color("3c3f44")))
 	own(board)
+	wire = own(FarmThing.make(part, func(k: MeshKit) -> void: # held at 0, bent with two fingers, so not straight
+		var last := Vector3(0, -0.05, 0)
+		for p: Vector3 in [Vector3(0.004, 0.2, 0.0), Vector3(-0.004, 0.46, 0.0), Vector3(0, 0.7, 0), Vector3(0.012, 0.715, 0), Vector3(0.016, 0.7, 0)]:
+			k.bar(last, p, 0.003, 0.003, 5, Color("7d8187"))
+			last = p))
 	poker = own(FarmThing.make(part, func(k: MeshKit) -> void: # held at 0, the hook is far away
 		k.bar(Vector3(0, -0.09, 0), Vector3(0, 0.36, 0), 0.007, 0.006, 6, Color("3c4047"))
 		k.bar(Vector3(0, 0.35, 0), Vector3(0.03, 0.375, 0), 0.006, 0.004, 5, Color("3c4047"))
@@ -193,12 +199,23 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			_elbows = Vector3(0, -2.5, 0)
 			arms.reach(near, there + Vector3(0, 0.03, 0), _v(-0.2, -0.2, 1.0), Vector3.DOWN, &"grip")
 		&"kneels", &"lifts": _kneeling(pose, t)
+		&"fishes": _fishes(t)
 		&"table": _table(t)
 		&"sits": _at_table()
+		&"frets": # one of the two has to move
+			_at_table()
+			arms.shake = 0.5 + 0.6 * nerves
+			arms.reach(0, Vector3(-0.02, 0.745, 0.33 + 0.012 * sin(t * 5.0)), Vector3(0.75, 0.0, 0.7), Vector3(0.2, -1.0, 0), &"cup")
+			arms.reach(1, Vector3(0.035 + 0.03 * sin(t * 3.7), 0.775, 0.345), Vector3(-0.8, -0.1, 0.5), Vector3(-0.1, -1.0, 0), &"grip")
+			_nod += Vector3(0.05 * sin(t * 1.9), 0.09 * sin(t * 1.3), 0.0)
+			_lean.x += 0.05 * sin(t * 1.1)
+			_swallow += dt * 0.5
 		_: _idles(t)
 	_stream.visible = _flows
 	if pose != &"pokes":
 		poker.visible = false
+	if pose != &"fishes":
+		wire.visible = false
 
 
 func _idles(_t: float) -> void:
@@ -298,6 +315,10 @@ func _at_table() -> void:
 		var rub := 0.012 * sin(_time * 4.0 + i)
 		arms.reach(i, Vector3(side * (0.035 + rub), 0.735, 0.33 + 0.02 * i), Vector3(-side * 0.75, 0.0, 0.7), Vector3(-side * 0.4, -1.0, 0), &"cup")
 	_lean.x += 0.12
+	if absf(_yaw) < 0.8: # sideways on the chair: on his knees then
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			arms.reach(i, Vector3(side * 0.12, seat + 0.125, 0.2 + 0.01 * sin(_time * 4.0 + i)), Vector3(-side * 0.2, -0.2, 1.0), Vector3.DOWN, &"cup")
 
 
 func _kneeling(pose: StringName, t: float) -> void:
@@ -314,6 +335,26 @@ func _kneeling(pose: StringName, t: float) -> void:
 	board.rest = Transform3D((rig.global_basis * Basis(Vector3.RIGHT, tip_)).orthonormalized(), rig.to_global(at))
 	board.carry(board.rest)
 	_share = 0.8
+
+
+## On his knees over the crack, with a pair of boots beside him that are not his.
+func _fishes(t: float) -> void:
+	_down = true
+	face.worry = 0.7
+	face.press = 0.8
+	_share = 0.85
+	var hook: Vector3 = lay.get(&"hook", rig.to_global(Vector3(0, -0.5, 0.4)))
+	var seeks := 1.0 - span(t, 1.8, 2.5) # round the key first, and then through the ring
+	hook += Vector3(0.09 * sin(t * 4.1), 0.05 + 0.05 * sin(t * 6.3), 0.05 * sin(t * 2.9)) * seeks
+	var hand := rig.to_local(hook + Vector3(0, 0.69 * big(), 0))
+	hand = Vector3(hand.x, minf(hand.y, 0.46), lerpf(hand.z, 0.34, 0.5)) # it slides through his fingers
+	arms.reach(near, hand, _v(-0.35, -0.75, 0.5), _v(-0.8, 0.0, -0.4), &"pinch")
+	arms.reach(1 - near, _v(-0.2, 0.024, 0.4), _v(0.2, 0, 1.0), Vector3.DOWN, &"flat")
+	wire.visible = t > 0.4
+	var from := hands[near].pinched().origin
+	var way := (hook - from).normalized()
+	var x := way.cross(Vector3.BACK).normalized()
+	wire.carry(Transform3D(Basis(x, way, x.cross(way)), hook - way * 0.7 * big()))
 
 
 ## Both hands under the edge. There is nothing else he can do any more.
