@@ -15,7 +15,7 @@ signal pause_closed
 signal places_pressed
 signal again_pressed
 
-const EARTH := 206.0 ## This much at the bottom is the earth under the hollow: here are the answers, and nobody lies here.
+const EARTH := 220.0 ## This much at the bottom is the earth under the hollow: here are the answers, and nobody lies here.
 
 var card: PaperSheet
 var card_go: Button

@@ -20,7 +20,7 @@ func _init() -> void:
 	theme_type_variation = "JobButton"
 	focus_mode = FOCUS_NONE # the keys go to the breath; numbers, and arrows with Enter, choose
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	size = Vector2(WIDE, 112)
+	size = Vector2(WIDE, 128)
 
 
 func fill(key_: int, says_: String, does_: String, against_: String) -> void:
@@ -41,8 +41,8 @@ func _draw() -> void:
 	while tall > 16 and GameTheme.SIGN.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x > size.x - 50:
 		tall -= 1
 	draw_string(GameTheme.SIGN, Vector2(40, y + 31), says, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, PaperSheet.INK)
-	draw_multiline_string(GameTheme.TEXT, Vector2(40, y + 54), does, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, 2, PaperSheet.FAINT)
+	draw_multiline_string(GameTheme.TEXT, Vector2(40, y + 54), does, HORIZONTAL_ALIGNMENT_LEFT, size.x - 52, 15, 3, PaperSheet.FAINT)
 	if against:
-		draw_string(GameTheme.TEXT_STRONG, Vector2(40, y + 94), against, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, PaperSheet.RED)
+		draw_string(GameTheme.TEXT_STRONG, Vector2(40, y + 110), against, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, PaperSheet.RED)
 	if lit:
 		draw_rect(Rect2(1, 1, size.x - 6, size.y - 10), PaperSheet.INK, false, 2.0)
