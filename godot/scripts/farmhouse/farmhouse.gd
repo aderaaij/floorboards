@@ -124,7 +124,7 @@ func _begin_build() -> void:
 	visit = null
 	hud.card.visible = false
 	hud.dim(0.0)
-	_lit(0.0)
+	_as_evening()
 	room.show_state(state)
 	lens.rest()
 	sounds.evening()
@@ -278,7 +278,7 @@ func begin_visit() -> void:
 	_lesson = FarmLessons.new()
 	visit.heard.connect(func(kind: StringName, _board: int, _loud: float) -> void: _lesson.happened(kind, visit.cover >= Visit.COVERS))
 	room.show_state(state)
-	_lit(0.0)
+	_as_evening()
 	lens.begin(visit)
 	lens.leave_room(hud.size, _notebook())
 	lens.snap()
@@ -337,7 +337,7 @@ func _on_go() -> void:
 				lens.rest()
 				sounds.dawn()
 				var words := FarmTalk.morning(visit.over)
-				hud.open_card(words[0], words[1], "Where to hide", "The evening once more")
+				hud.open_card(words[0], words[1], "Where to hide", "The evening once more", true)
 		&"dawn":
 			leave()
 
@@ -408,6 +408,7 @@ func _show(dt: float) -> void:
 			people.play(visit, dt * lens.pace)
 			lens.leave_room(hud.size, _notebook())
 			lens.watch(visit, dt)
+			room.watch(visit, dt * lens.pace)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
 			room.key = visit.key
@@ -416,7 +417,9 @@ func _show(dt: float) -> void:
 			sounds.ear = visit.officer.board
 		&"dawn":
 			_over_for += dt
+			room.wake(_over_for)
 			people.morning(state, _over_for, dt)
+			lens.beside(minf(0.42, hud.card.get_rect().end.x / hud.size.x))
 			lens.idle(dt)
 		_:
 			people.idle(state, dt)
@@ -429,10 +432,15 @@ func _notebook() -> Rect2:
 
 func _lit(cold: float) -> void:
 	room.cold = lerpf(room.cold, cold, 0.03) if cold > 0.0 else 0.0
-	if cold == 0.0:
-		room.still = 0.0
-		room.kettle_boils = 0.4
-		room.key = &"his"
+
+
+## Not in _lit: a man without any doubts is no reason for the clock to start again.
+func _as_evening() -> void:
+	_lit(0.0)
+	room.still = 0.0
+	room.kettle_boils = 0.4
+	room.key = &"his"
+	room.evening()
 
 
 # --- Keys and mouse ------------------------------------------------------------------------------------------------------------

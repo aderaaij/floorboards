@@ -24,6 +24,8 @@ const KEY_FROM := Vector3(12.75, 0.0, -2.3) ## Where it slips out of his hand.
 const KEY_LIES := Vector3(11.86, FarmShell.GROUND + 0.09, -1.30) ## Where it ends: in the light that falls after it.
 const KEY_ROLLS := 2.3 ## Seconds to the crack, and from there to where it lies.
 const KEY_FALLS := 0.8
+const AWAY := 20.0 ## Seconds into the morning, when the three are out of the house and on the road.
+const SAWN := -1.9 ## How far back the piece of a board goes that comes up.
 
 ## Where things are, by the names that the visit uses.
 const SPOTS: Dictionary[StringName, Vector3] = {
@@ -41,6 +43,10 @@ var kettle_boils := 0.4 ## 0 to 1.
 var still := 0.0 ## 1: the clock has stopped, and the steam hangs.
 var key: StringName = &"his" ## Visit.key: his, rolls, below, rug, up or back. The way from the one to the other is shown here.
 var dark := 0.0 ## 1: the lamp is out.
+var door := 0.0 ## 0: shut. 1: open, with the night in it. watch() and wake() set it.
+var day := 0.0 ## 1: the morning after.
+var bare := 0.0 ## 1: he has had the table carried away.
+var lifted: Node3D ## In the morning: the piece of board that comes up, with its origin at the middle of its left edge. Else null.
 var cold := 0.0 ## 1: he has stopped being friendly.
 
 var _mats: Dictionary[String, ShaderMaterial] = {}
@@ -64,6 +70,18 @@ var _grain_speed := PackedVector3Array()
 var _grain_life := PackedFloat32Array()
 var _next_grain := 0
 var _env: Environment
+var _window: OmniLight3D
+var _doorway: OmniLight3D
+var _morning: FarmMorning
+var _up := -1 ## The board that is up in the morning, and how far.
+var _up_for := 0.0
+var _swings := 0.0 ## The lamp in the draught.
+var _swing_speed := 0.0
+var _ticks := 1.0 ## How far the pendulum still goes.
+var _pose: StringName ## His, and since when.
+var _pose_for := 0.0
+var _aside := 0.0 ## Where the table goes when it is carried away, from where it stood.
+var _chairs_back := 0.0 ## 1: both are out of the way of who carries it.
 var _road: Node3D
 var _far := 1.0
 var _far_to := 1.0
@@ -116,6 +134,9 @@ func build(s: Object) -> void:
 	for g: Sprite3D in [near, wide]:
 		(g.material_override as StandardMaterial3D).no_depth_test = false
 	add_child(_road)
+	_morning = FarmMorning.new()
+	add_child(_morning)
+	_morning.build(self)
 	_make_key()
 	_marks = FarmMarks.new()
 	add_child(_marks)
@@ -173,12 +194,20 @@ func _light() -> void:
 	lamp.shadow_bias = 0.04
 	lamp.shadow_blur = 1.6
 	add_child(lamp)
-	var night := OmniLight3D.new() # what comes in at the window
-	night.position = Vector3(12.6, 2.9, BACK + 0.7)
-	night.light_color = Color("7fa4d8")
-	night.light_energy = 0.55
-	night.omni_range = 3.4
-	add_child(night)
+	_window = _outside(Vector3(12.6, 2.9, BACK + 0.7))
+	_doorway = _outside(Vector3(1.03, 2.2, BACK - 0.75))
+
+
+## What comes in from there.
+func _outside(at: Vector3) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = at
+	l.light_color = Color("7fa4d8")
+	l.light_energy = 0.55
+	l.omni_range = 3.4
+	l.shadow_blur = 2.0
+	add_child(l)
+	return l
 
 
 # --- The state ---------------------------------------------------------------------------------------------------
@@ -273,7 +302,7 @@ func _send_light(s: Object) -> void:
 
 
 ## One board from the cut to the back wall. A loose one has its end up; a nailed one is flat, with new heads in it.
-func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
+func _board(i: int, loose: bool, nailed: bool, covered: bool, part := Vector2(0.0, BACK)) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var c := WOOD[(i * 7 + 2) % WOOD.size()]
 	c = Color(c.r, c.g, c.b) * (0.90 + 0.2 * MeshKit.rnd(i, 8))
@@ -286,6 +315,8 @@ func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
 	for k in zs.size() - 1:
 		var a := zs[k]
 		var b := zs[k + 1]
+		if a > part.x + 0.001 or b < part.y - 0.001:
+			continue
 		var ya: float = rise.call(a)
 		var yb: float = rise.call(b)
 		var u := FarmShell.UNDER
@@ -299,13 +330,17 @@ func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
 		kit.quad(Vector3(ra, ya, a), Vector3(rb, yb, b), Vector3(rb, yb + u, b), Vector3(ra, ya + u, a), Vector3.RIGHT, c * 0.6)
 	var y: float = rise.call(0.0)
 	var end := c.lerp(Color("d8b98c"), 0.55 if loose else 0.35)
-	kit.quad(Vector3(x0, y, 0), Vector3(x1, y, 0), Vector3(x1, y + FarmShell.UNDER, 0), Vector3(x0, y + FarmShell.UNDER, 0), Vector3.BACK, end)
+	kit.quad(Vector3(x0, y, part.x), Vector3(x1, y, part.x), Vector3(x1, y + FarmShell.UNDER, part.x), Vector3(x0, y + FarmShell.UNDER, part.x), Vector3.BACK, end)
+	if part.x < 0.0:
+		return kit.mesh()
 	for r in 2: # the rings of the tree
 		kit.quad(Vector3(x0 + 0.1 + r * 0.05, y - 0.025 - r * 0.03, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.022 - r * 0.03, 0.002), Vector3(x1 - 0.1 - r * 0.07, y - 0.030 - r * 0.03, 0.002),
 			Vector3(x0 + 0.1 + r * 0.05, y - 0.033 - r * 0.03, 0.002), Vector3.BACK, end * 0.72)
 	if loose: # a split that opens a little further every winter
 		kit.quad(Vector3(0.44, y + 0.003, 0), Vector3(0.50, y + 0.003, 0), Vector3(0.485, 0.003, -1.3), Vector3(0.475, 0.003, -1.3), Vector3.UP, Color("2c1f1a"))
 	for z: float in [-0.32, -2.1, -4.4]:
+		if z < part.y:
+			continue
 		for x: float in [0.24, 0.76]:
 			if nailed:
 				var steel := Color("eef4f8") if not covered else Color("8d8478") # it only catches the light where it can be seen
@@ -483,11 +518,12 @@ func _tell() -> void:
 		gaps[n] = 0.0 if n == 0 or n == BOARDS else GAP + (0.008 if loose else 0.0) + minf(0.11, absf(a - b) * 1.5)
 	var shades := PackedVector4Array()
 	var x := things.table.position.x
+	var from := lamp.position
 	# the shadow of the table, from the lamp to the floor
-	var k := LAMP.y / (LAMP.y - FarmFurniture.TABLE_TOP)
-	shades.append(Vector4(LAMP.x + (x + FarmFurniture.TABLE_LEFT - LAMP.x) * k, LAMP.x + (x + 3.0 - FarmFurniture.TABLE_LEFT - LAMP.x) * k, LAMP.z + (FarmFurniture.TABLE_Z - FarmFurniture.TABLE_DEEP - LAMP.z) * k, LAMP.z + (FarmFurniture.TABLE_Z + FarmFurniture.TABLE_DEEP - LAMP.z) * k))
+	var k := from.y / (from.y - FarmFurniture.TABLE_TOP)
+	shades.append(Vector4(from.x + (x + FarmFurniture.TABLE_LEFT - from.x) * k, from.x + (x + 3.0 - FarmFurniture.TABLE_LEFT - from.x) * k, from.z + (FarmFurniture.TABLE_Z - FarmFurniture.TABLE_DEEP - from.z) * k, from.z + (FarmFurniture.TABLE_Z + FarmFurniture.TABLE_DEEP - from.z) * k))
 	if _rug_at >= 0:
-		shades.append(Vector4(_rug_at + 0.05, _rug_at + 2.95, -4.42, 0.03))
+		shades.append(Vector4(_rug_at + 0.05, _rug_at + 2.95 * _rug.scale.x, -4.42, 0.03))
 	for who in _feet:
 		for p in _feet[who]:
 			if p.y < 0.3 and shades.size() < 12:
@@ -495,6 +531,8 @@ func _tell() -> void:
 	while shades.size() < 12:
 		shades.append(Vector4.ZERO)
 	var power := (1.0 - dark) * (1.0 + 0.022 * sin(_time * 9.1) * sin(_time * 3.7) + 0.012 * sin(_time * 23.0))
+	if not _calm(): # the flame ducks in the draught
+		power *= 1.0 - door * (1.0 - day) * (0.16 + 0.10 * sin(_time * 17.0) * sin(_time * 6.1))
 	lamp.light_energy = 5.2 * power
 	lamp.light_color = Color(1.0, 0.72, 0.42).lerp(Color(0.86, 0.84, 0.80), cold * 0.6)
 	if lamp_glass:
@@ -505,6 +543,11 @@ func _tell() -> void:
 		m.set_shader_parameter("shades", shades)
 		m.set_shader_parameter("lamp_power", power)
 		m.set_shader_parameter("mood", cold)
+		m.set_shader_parameter("lamp", from)
+		m.set_shader_parameter("day", day)
+		m.set_shader_parameter("door", door)
+		m.set_shader_parameter("bare", bare)
+		m.set_shader_parameter("lifted", Vector2(_up + 0.5, _up_for * day))
 
 
 # --- Whoever walks on it -----------------------------------------------------------------------------------------
@@ -550,7 +593,8 @@ func _process(dt: float) -> void:
 		_speed[i] += ((want - _down[i]) * 260.0 - _speed[i] * 17.0) * dt
 		_down[i] = clampf(_down[i] + _speed[i] * dt, -0.03, 0.12)
 		_boards[i].position.y = -_down[i]
-	things.table.position.x = lerpf(things.table.position.x, _table_to, 1.0 - exp(-dt * 7.0))
+	_run_table(dt)
+	_run_door(dt)
 	things.breathe(dt, still)
 	_run_clock(dt)
 	_far = lerpf(_far, _far_to, 1.0 - exp(-dt * 0.8))
@@ -577,7 +621,153 @@ func _run_clock(dt: float) -> void:
 	_clock += dt * (1.0 - still) * 6.0
 	things.minute.rotation.z = -TAU * fmod(_clock / 3600.0, 1.0)
 	things.hour.rotation.z = -TAU * fmod(_clock / 43200.0, 1.0)
-	things.pendulum.rotation.z = 0.22 * sin(_time * PI) * (1.0 - still)
+	_ticks = move_toward(_ticks, 1.0 - still, dt * 1.6) # it does not hang still from one moment to the next
+	things.pendulum.rotation.z = 0.22 * sin(_time * PI) * _ticks
+
+
+# --- The door, the table and the morning ------------------------------------------------------------------------
+
+static func _calm() -> bool:
+	return bool(Settings.get_value("calm"))
+
+
+## Everything as it is in the evening: shut, dark outside, and every board and table in its place.
+func evening() -> void:
+	door = 0.0
+	day = 0.0
+	bare = 0.0
+	dark = 0.0
+	_ticks = 1.0
+	_pose = &""
+	_chairs_back = 0.0
+	_rug.scale.x = 1.0
+	if _up >= 0:
+		_drawn[_up] = -1
+		_up = -1
+		_up_for = 0.0
+		lifted.queue_free()
+		lifted = null
+		_rug_was = -2
+	_morning.show_at(0.0, 0.0)
+	if state:
+		show_state(state)
+		things.table.position = Vector3(_table_to, 0, FarmFurniture.TABLE_Z)
+		_run_table(0.0)
+
+
+## The visit goes on: the door with whoever comes and goes, as long as it is heard, and the table when he has found them.
+func watch(visit: Object, dt: float) -> void:
+	var pose: StringName = visit.officer.pose
+	_pose_for = _pose_for + dt if pose == _pose else 0.0
+	_pose = pose
+	door = 0.0
+	if pose == &"enter":
+		door = smoothstep(0.0, 0.5, _pose_for) * smoothstep(1.3, 0.85, _pose_for)
+	elif pose == &"outside" and visit.beat == &"leave":
+		door = smoothstep(0.0, 0.4, _pose_for) * smoothstep(1.1, 0.7, _pose_for)
+	if visit.beat == &"table" and pose == &"point" or visit.over == &"found":
+		if _chairs_back == 0.0:
+			_aside = _free_side()
+		var end: bool = visit.over == &"found" and pose != &"point"
+		_chairs_back = maxf(_chairs_back, 1.0 if end else smoothstep(0.0, 0.8, _pose_for))
+		bare = maxf(bare, 1.0 if end else smoothstep(0.8, 4.0, _pose_for))
+		if _rug_at >= 0 and absf(_rug_at - _table_to) < 3.0: # what lies under it is rolled up as well
+			_rug.scale.x = lerpf(1.0, 0.08, smoothstep(0.4, 1.0, bare))
+
+
+## To which side the table goes: where the fewest of them lie, and not through a wall.
+func _free_side() -> float:
+	var best := 0.0
+	var least := 99.0
+	for by: float in [3.0, -3.0]:
+		var to := clampf(_table_to + by, 0.0, BOARDS - 3.0)
+		var over := 3.0 * (3.0 - absf(to - _table_to))
+		for f: Variant in state.get("folk"):
+			over += maxf(0.0, minf(to + 3.0, float(f) + 2.0) - maxf(to, float(f)))
+		if over < least:
+			least = over
+			best = to - _table_to
+	return best
+
+
+## The table goes to its boards. When it is carried away the chairs stay: each a step back, and the one in the way against
+## the wall.
+func _run_table(dt: float) -> void:
+	var t := things.table
+	if bare > 0.0:
+		t.position = Vector3(_table_to + _aside * bare, 0.2 * smoothstep(0.0, 0.12, bare) * smoothstep(1.0, 0.88, bare), FarmFurniture.TABLE_Z)
+	else:
+		t.position = Vector3(lerpf(t.position.x, _table_to, 1.0 - exp(-dt * 7.0)), 0, FarmFurniture.TABLE_Z)
+	for i in 2:
+		var home := FarmFurniture.SEAT if i == 0 else 3.0 - FarmFurniture.SEAT
+		var side := -1.0 if i == 0 else 1.0
+		var to := Vector3(clampf(_table_to + home + side * 0.9, 0.45, BOARDS - 0.45), 0, 0)
+		if side * _aside > 0.0:
+			to.z = -1.17
+			for thing: Vector3 in [FarmFurniture.STOVE, FarmFurniture.MILK]:
+				if absf(to.x - thing.x) < 1.15:
+					to.x = thing.x + 1.2 * (1.0 if to.x > thing.x else -1.0)
+		var stays := Vector3(t.position.x - _table_to, t.position.y, 0.0) if bare > 0.0 else Vector3.ZERO
+		things.chairs[i].position = Vector3(home, 0, 0).lerp(to - Vector3(_table_to, 0, 0), _chairs_back) - stays
+
+
+## Which board he lifts in the morning: the one over the head of the first of them.
+func lifted_board() -> int:
+	return int((state.get("folk") as Array)[0]) + 1
+
+
+## The morning after, t seconds in: the lamp is out, the door open, a board comes up, and it goes on getting light.
+func wake(t: float) -> void:
+	if _up < 0:
+		_up = lifted_board()
+		_boards[_up].mesh = _board(_up, false, false, false, Vector2(SAWN, BACK))
+		lifted = Node3D.new()
+		add_child(lifted)
+		var piece := add(MeshKit.new(), "board", lifted)
+		piece.mesh = _board(_up, false, false, false, Vector2(0.0, SAWN))
+		piece.position = -Vector3(GAP * 0.5, 0, SAWN * 0.5)
+		if _rug_at >= 0 and _up >= _rug_at and _up < _rug_at + 3:
+			_rug.visible = false
+	dark = smoothstep(0.0, 1.8, t)
+	day = 0.6 * dark + 0.4 * smoothstep(1.0, AWAY - 2.0, t)
+	door = smoothstep(0.4, 1.9, t)
+	still = 0.0
+	cold = 0.0
+	bare = 0.0
+	_chairs_back = 0.0
+	_rug.scale.x = 1.0
+	kettle_boils = 0.0
+	key = &"his"
+	_up_for = smoothstep(2.8, 4.6, t)
+	var k := _up_for
+	var right := 1.0 if _up < BOARDS - 2 else -1.0
+	lifted.transform = Transform3D(Basis(Vector3.UP, -0.16 * k * right) * Basis(Vector3.BACK, 0.5 * sin(k * PI) * right),
+		Vector3(_up + GAP * 0.5 + 1.12 * k * right, 0.12 * smoothstep(0.0, 0.3, k) + 0.75 * sin(k * PI), SAWN * 0.5))
+	_morning.show_at(day, t)
+
+
+func _run_door(dt: float) -> void:
+	things.door.rotation.y = -1.6 * door
+	shell.wet.visible = door > 0.01
+	var pull := 0.0 if _calm() or day > 0.5 else door * (0.75 + 0.5 * sin(_time * 5.3))
+	_swing_speed += (pull * 2.6 - _swings * 21.0 - _swing_speed * 0.9) * dt
+	_swings += _swing_speed * dt
+	things.lamp.rotation.z = _swings
+	var long := FarmShell.HIGH - 0.02 - LAMP.y
+	lamp.position = Vector3(LAMP.x + sin(_swings) * long, FarmShell.HIGH - 0.02 - cos(_swings) * long - 0.05, LAMP.z)
+	_window.light_energy = lerpf(0.55, 1.5, day)
+	_window.omni_range = lerpf(3.4, 9.0, day)
+	_doorway.light_energy = door * lerpf(0.5, 1.9, day)
+	_doorway.omni_range = lerpf(3.4, 9.0, day)
+	_doorway.visible = door > 0.01
+	for l: OmniLight3D in [_window, _doorway]:
+		l.light_color = Color("7fa4d8").lerp(Color("c3d2dc"), day)
+		l.shadow_enabled = day > 0.0 # or it would shine through the floor
+	for m: ShaderMaterial in [shell.pane, shell.beyond]:
+		m.set_shader_parameter("day", day)
+	_env.background_color = Color("0a1220").lerp(Color("6f797f"), day)
+	_env.ambient_light_energy = lerpf(0.10, 0.22, day)
+	_road.visible = day < 0.01
 
 
 # --- The key of his watch ----------------------------------------------------------------------------------------

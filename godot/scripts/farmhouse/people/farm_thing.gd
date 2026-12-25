@@ -73,6 +73,10 @@ static func cup(part: Callable) -> FarmThing:
 		var c := Color("d9d3c4")
 		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.034), Vector2(0.024, -0.034), Vector2(0.038, -0.005), Vector2(0.04, 0.036), Vector2(0.036, 0.036), Vector2(0.03, -0.02), Vector2(0.0, -0.026)]), 12, c, 1.0, 0.04)
 		k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0.012, 0)), PackedVector2Array([Vector2(0.0398, 0.0), Vector2(0.0412, 0.008)]), 12, Color("6d8794"))
+		for i in 3: # the crack that he keeps it for
+			var a := 1.9 + 0.09 * (i % 2)
+			var b := 1.9 + 0.09 * ((i + 1) % 2)
+			k.bar(Vector3(cos(a) * 0.0405, 0.036 - i * 0.012, sin(a) * 0.0405), Vector3(cos(b) * 0.0395, 0.024 - i * 0.012, sin(b) * 0.0395), 0.0012, 0.001, 3, Color("5a5048"))
 		var last := Vector3(0.037, 0.022, 0)
 		for p: Vector3 in [Vector3(0.062, 0.016, 0), Vector3(0.06, -0.012, 0), Vector3(0.034, -0.016, 0)]:
 			k.bar(last, p, 0.0055, 0.0055, 5, c * 0.95)
