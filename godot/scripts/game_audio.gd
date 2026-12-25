@@ -249,7 +249,7 @@ func title(value: bool = true) -> void:
 
 # --- The night ------------------------------------------------------------------------------------------------------
 
-## "yard" or "cellar".
+## "yard", "cellar", or "kitchen", where FarmSounds makes the night.
 func night(where: String) -> void:
 	air.where = where if NightAir.EVENTS.has(where) else "yard"
 	_pouring = 0.0

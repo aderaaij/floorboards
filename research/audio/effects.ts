@@ -3,43 +3,43 @@ import { Dice, Mono, SR, Stereo, TAU, band, clamp, db, fade, high, hz, limit, lo
 import { BASS, bowed, box, clarinet, drum, harmonium, pluck, wood } from "./instruments";
 import { TUNE_A, pitch } from "./score";
 
-const d = new Dice(77);
-type Sound = Mono | Stereo;
-const S = (m: Sound) => (m instanceof Stereo ? m : Stereo.of(m));
+export const d = new Dice(77);
+export type Sound = Mono | Stereo;
+export const S = (m: Sound) => (m instanceof Stereo ? m : Stereo.of(m));
 /** Up in `a`, down again until `b`; a softer top the higher p is. */
-const hump = (a: number, b: number, p = 1) => (t: number) => (t < 0 || t > b ? 0 : t < a ? smooth(t / a) ** p : smooth((b - t) / (b - a)) ** p);
-const line = (a: number, b: number, len: number) => (t: number) => a + (b - a) * smooth(t / len);
-const inside = (m: Sound, wet: number, o: Parameters<typeof room>[1]) => { const s = S(m), r = room(s, o); return r.gain(wet).mix(s); };
-const spread = (parts: [Mono, number, number?, number?][], sec: number) => { const s = new Stereo(Math.ceil(sec * SR)); for (const [m, at, g = 1, pan = 0] of parts) s.add(m, at, g, pan); return s; };
+export const hump = (a: number, b: number, p = 1) => (t: number) => (t < 0 || t > b ? 0 : t < a ? smooth(t / a) ** p : smooth((b - t) / (b - a)) ** p);
+export const line = (a: number, b: number, len: number) => (t: number) => a + (b - a) * smooth(t / len);
+export const inside = (m: Sound, wet: number, o: Parameters<typeof room>[1]) => { const s = S(m), r = room(s, o); return r.gain(wet).mix(s); };
+export const spread = (parts: [Mono, number, number?, number?][], sec: number) => { const s = new Stereo(Math.ceil(sec * SR)); for (const [m, at, g = 1, pan = 0] of parts) s.add(m, at, g, pan); return s; };
 
 // --- Breath, cloth and leather ----------------------------------------------------------------------------------------
 
 /** Air through a throat: noise with the three humps of a mouth that opens or closes. */
-function air(len: number, open: (t: number) => number, env: (t: number) => number, nose = 0) {
+export function air(len: number, open: (t: number) => number, env: (t: number) => number, nose = 0) {
 	const n = pink(len, d), out = mono(len);
 	for (const [f, q, g] of [[520, 2.6, 1], [1180, 4, 0.8 - 0.4 * nose], [2450, 5, 0.42 - 0.3 * nose]]) put(out, sweep(n, t => f * open(t), q), 0, g);
 	const rough = wander(out.length, 22, d); for (let i = 0; i < out.length; i++) out[i] *= 1 + 0.18 * rough[i];
 	return low(shape(out, env), 3800);
 }
-function cloth(len = 0.34, bright = 1500) {
+export function cloth(len = 0.34, bright = 1500) {
 	const f = wander(Math.ceil(len * SR) + 1, 26, d), n = noise(len, d), y = sweep(n, t => bright * (0.8 + 0.45 * f[Math.min(f.length - 1, Math.round(t * SR))]), 0.8);
 	for (let i = 0; i < y.length; i++) y[i] *= Math.max(0, 0.45 + 0.75 * f[i]) ** 1.6; return low(shape(y, hump(len * 0.3, len)), 3200);
 }
 /** Leather and wood give way in tiny jerks. */
-function creak(len: number, from: number, to: number, body: number[]) {
+export function creak(len: number, from: number, to: number, body: number[]) {
 	const y = mono(len + 0.1); let t = 0;
 	while (t < len) { const v = 0.4 + 0.6 * Math.sin(Math.PI * t / len); put(y, shape(noise(0.006, d), x => Math.exp(-x / 0.0012)), t, v * d.range(0.6, 1)); t += 1 / (from + (to - from) * t / len) * d.range(0.82, 1.2); }
 	const out = mono(len + 0.1); for (const f of body) put(out, band(y.slice(), f * d.range(0.96, 1.04), 7), 0, 1);
 	return fade(low(out, 2600), 0.01, 0.06);
 }
-function metal(f: number, len: number, tick = 0.3) {
+export function metal(f: number, len: number, tick = 0.3) {
 	const y = mono(len * 4); for (const [r, g, t] of [[1, 1, 1], [1.52, 0.5, 0.7], [2.31, 0.35, 0.5], [2.93, 0.2, 0.3]]) { const w = TAU * f * r * d.range(0.99, 1.01) / SR, p = d.next(); if (f * r < 6000) for (let i = 0; i < y.length; i++) y[i] += g * Math.sin(w * i + p) * Math.exp(-i / SR / (len * t)); }
 	put(y, band(shape(noise(0.012, d), t => Math.exp(-t / 0.002)), Math.min(4200, f * 2), 1), 0, tick); return fade(y, 0.0008, len);
 }
 
 // --- Feet ------------------------------------------------------------------------------------------------------------
 
-function thud(f: number, long: number, v: number, dull: number) {
+export function thud(f: number, long: number, v: number, dull: number) {
 	const y = mono(0.5); let ph = 0; for (let i = 0; i < y.length; i++) { const t = i / SR; ph += f * (1 + 0.6 * Math.exp(-t / 0.012)) / SR; const s = Math.sin(TAU * ph) * Math.exp(-t / long); y[i] = Math.tanh(2.2 * s) * 0.5; }
 	put(y, low(shape(noise(0.14, d), t => Math.exp(-t / 0.022)), dull), 0, 0.7); return scale(fade(y, 0.002, 0.2), v);
 }
@@ -52,10 +52,10 @@ const onStone = () => { const y = mono(0.6); put(y, thud(d.range(96, 116), 0.03,
 const inStraw = () => { const y = mono(0.7); put(y, thud(d.range(64, 80), 0.05, 0.7, 320), 0.03); for (let i = 0; i < 16; i++) put(y, band(shape(noise(0.03, d), t => Math.exp(-t / 0.006)), d.range(900, 2600), 2), 0.01 + 0.3 * d.next() ** 1.5, d.range(0.15, 0.6)); return y; };
 /** A foot on a rung or a plank. */
 const onWood = () => { const y = mono(0.7); put(y, thud(d.range(88, 104), 0.05, 0.8, 420), 0); for (const [f, q, g] of [[178, 11, 2.6], [342, 12, 1.6], [610, 10, 0.7]]) put(y, band(shape(noise(0.3, d), t => Math.exp(-t / 0.005)), f * d.range(0.95, 1.05), q), 0, g); put(y, creak(0.22, 38, 60, [480, 830]), 0.12, 0.6); return y; };
-const crumbs = () => { const y = mono(0.9); for (let i = 0; i < 13; i++) { const t = 0.7 * d.next() ** 1.7; put(y, band(shape(noise(0.02, d), x => Math.exp(-x / 0.0025)), d.range(700, 2400), 2.5), t, d.range(0.2, 0.9) * (1 - t)); } return y; };
+export const crumbs = () => { const y = mono(0.9); for (let i = 0; i < 13; i++) { const t = 0.7 * d.next() ** 1.7; put(y, band(shape(noise(0.02, d), x => Math.exp(-x / 0.0025)), d.range(700, 2400), 2.5), t, d.range(0.2, 0.9) * (1 - t)); } return y; };
 
 /** Lub, and then dub. The upper partials are there so that a small loudspeaker knows it too. */
-function heart() {
+export function heart() {
 	const y = mono(0.62), hit = (f: number, v: number, long: number) => { const m = mono(0.3); let ph = 0; for (let i = 0; i < m.length; i++) { const t = i / SR; ph += f * (0.75 + 0.6 * Math.exp(-t / 0.03)) / SR; m[i] = Math.tanh(2.6 * Math.sin(TAU * ph) * Math.exp(-t / long)) * v; } return fade(m, 0.006, 0.12); };
 	put(y, hit(62, 1, 0.062), 0); put(y, hit(78, 0.66, 0.042), 0.235); put(y, shape(low(noise(0.3, d), 170), hump(0.08, 0.3)), 0.03, 0.5); return low(y, 420, 0.6);
 }
@@ -95,7 +95,7 @@ function gust(len: number, f: number) {
 }
 const rustle = (len = 1.1) => { const y = mono(len); for (let i = 0; i < 46 * len; i++) put(y, band(shape(noise(0.03, d), t => Math.exp(-t / 0.005)), d.range(1000, 2900), 1.8), len * 0.93 * d.next(), d.range(0.1, 0.6)); return shape(y, hump(len * 0.4, len)); };
 /** Noise that goes round: the end is folded over the beginning. */
-function around(s: Stereo, over: number) { const n = s.n - Math.round(over * SR), y = s.cut(0, n), o = s.n - n; for (const [a, b] of [[y.l, s.l], [y.r, s.r]]) for (let i = 0; i < o; i++) { const k = i / o; a[i] = b[i] * Math.sin(k * Math.PI / 2) + b[n + i] * Math.cos(k * Math.PI / 2); } return y; }
+export function around(s: Stereo, over: number) { const n = s.n - Math.round(over * SR), y = s.cut(0, n), o = s.n - n; for (const [a, b] of [[y.l, s.l], [y.r, s.r]]) for (let i = 0; i < o; i++) { const k = i / o; a[i] = b[i] * Math.sin(k * Math.PI / 2) + b[n + i] * Math.cos(k * Math.PI / 2); } return y; }
 function wind() { const s = new Stereo(27 * SR); for (const m of [s.l, s.r]) { const w = wander(m.length + 1, 0.23, d), y = sweep(pink(27, d), t => 330 * (1 + 0.35 * w[Math.min(m.length, Math.round(t * SR))]), 0.8); for (let i = 0; i < m.length; i++) m[i] = y[i] * (1 + 0.4 * w[i]); } return around(s, 3); }
 /** A vault: air, stone, and very low the wood of the casks. */
 function vault() { const s = new Stereo(23 * SR); for (const m of [s.l, s.r]) { const y = low(pink(23, d), 210), w = wander(m.length, 0.2, d), z = band(pink(23, d), 480, 1.6); for (let i = 0; i < m.length; i++) m[i] = y[i] * (1 + 0.25 * w[i]) + z[i] * 0.12; } return around(s, 3); }
@@ -116,7 +116,7 @@ const flame = (len: number) => { const y = shape(low(noise(len, d), 1100), hump(
 const match = () => { const y = mono(1.25), scratch = noise(0.2, d), g = wander(scratch.length, 180, d); for (let i = 0; i < scratch.length; i++) scratch[i] *= Math.max(0, g[i]) ** 0.7; put(y, low(band(shape(scratch, hump(0.13, 0.2)), 2000, 0.8), 3300), 0, 1.2); put(y, sweep(shape(noise(0.5, d), hump(0.05, 0.5)), t => 2100 * Math.exp(-t * 3) + 350, 0.8), 0.17, 1); put(y, flame(0.9), 0.3, 0.3); return fade(y, 0.002, 0.3); };
 const page = () => { const y = mono(0.5); put(y, sweep(shape(noise(0.3, d), hump(0.19, 0.3)), line(900, 2700, 0.3), 0.8), 0, 0.8); put(y, band(shape(noise(0.1, d), t => Math.exp(-t / 0.018)), 1500, 0.8), 0.27, 0.9); const w = wander(y.length, 70, d); for (let i = 0; i < y.length; i++) y[i] *= 0.6 + 0.5 * w[i]; return low(y, 4200); };
 const coin = () => { const y = mono(1.5); let t = 0, gap = 0.17; for (let i = 0; i < 9; i++) { put(y, metal(2150 * d.range(0.985, 1.015), 0.09), t, 0.95 ** i * (i ? 0.7 : 1)); t += gap; gap *= 0.72; } return low(y, 5000); };
-const whoosh = (len = 0.7) => shape(sweep(pink(len, d), t => 260 + 620 * hump(len * 0.45, len)(t), 0.9), hump(len * 0.45, len));
+export const whoosh = (len = 0.7) => shape(sweep(pink(len, d), t => 260 + 620 * hump(len * 0.45, len)(t), 0.9), hump(len * 0.45, len));
 const box_ = (list: [number, string, number][], sec = 2.6) => inside(spread(list.map(([t, p, v]) => [box(pitch(p), v, d), t]), sec), 0.35, { t60: 2, dark: 3000 });
 const strings = (list: [number, string, number, number?][], sec: number, o = {}) => list.map(([t, p, v, pan = 0]) => [pluck(pitch(p), v, d, { soft: 0.65, ...o }), t, 1, pan] as [Mono, number, number, number]);
 const hall = { t60: 2.4, dark: 2600 };
@@ -125,7 +125,7 @@ const swell = (notes: [string, number, number, number][], sec: number, slow = 0.
 // --- The wooden horse -------------------------------------------------------------------------------------------------
 
 /** A knock on planks. Hollow: the belly answers. Full: somebody sits behind it. */
-function planks(full: boolean) {
+export function planks(full: boolean) {
 	const y = mono(1.1), hit = () => shape(noise(1, d), t => Math.exp(-t / 0.003)); put(y, thud(full ? 118 : 96, full ? 0.024 : 0.06, 0.7, 700), 0);
 	for (const [f, q, g] of full ? [[190, 4, 1.4], [340, 5, 0.9], [600, 5, 0.4]] : [[124, 24, 5], [218, 26, 4], [371, 26, 2.4], [655, 20, 1.2]]) put(y, band(hit(), f * d.range(0.97, 1.03), q), 0, g);
 	if (full) put(y, cloth(0.16), 0.03, 0.12); return full ? y : inside(y, 0.3, { t60: 0.7, dark: 1300, size: 0.45, before: 0.004 });
@@ -157,9 +157,9 @@ const saw = () => { const y = mono(2.9); for (let i = 0; i < 5; i++) { const l =
 
 // --- The list: how to make it, how many, how it is kept -------------------------------------------------------------------
 
-type Entry = { make: (i: number) => Sound; count?: number; wide?: boolean; quality?: number };
-const one = (make: (i: number) => Sound, count = 1): Entry => ({ make, count });
-const wide = (make: (i: number) => Sound, count = 1): Entry => ({ make, count, wide: true });
+export type Entry = { make: (i: number) => Sound; count?: number; wide?: boolean; quality?: number };
+export const one = (make: (i: number) => Sound, count = 1): Entry => ({ make, count });
+export const wide = (make: (i: number) => Sound, count = 1): Entry => ({ make, count, wide: true });
 
 export const SOUNDS: Record<string, Entry> = {
 	step_earth: one(underEarth, 6), step_stone: one(onStone, 6), step_straw: one(inStraw, 6), step_wood: one(onWood, 4), crumbs: one(crumbs, 3), heart: one(heart),
