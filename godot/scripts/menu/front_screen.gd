@@ -124,6 +124,7 @@ func _wake() -> void:
 	_port.own_world_3d = true
 	_port.msaa_3d = Viewport.MSAA_4X if Graphics.level > Graphics.LOW else Viewport.MSAA_DISABLED
 	add_child(_port)
+	Graphics.watch(_port)
 	village = Village.new()
 	_port.add_child(village)
 	village.ducked.connect(_whispered)

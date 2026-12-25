@@ -1,7 +1,7 @@
 extends "res://tests/hideouts.gd"
 ## A night that was reached can be played again, and nothing that was reached is lost by it. In a file of its own.
 
-const FILE := "user://test-book.cfg"
+static var FILE := own_file("book")
 
 
 func run() -> bool:
@@ -21,9 +21,7 @@ func run() -> bool:
 
 func _clean() -> void:
 	NightBook._from = "-"
-	for f: String in [FILE, FILE + ".bak"]:
-		if FileAccess.file_exists(f):
-			DirAccess.remove_absolute(f)
+	throw_away(FILE)
 
 
 ## As if the game was closed and opened.

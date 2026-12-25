@@ -1,9 +1,9 @@
 extends SceneTree
 ## Plays the real game without a window, and closes and opens it in between. Started by test_play_saves.gd, or by hand:
 ## Godot --headless --path godot --script res://tests/play_saves.gd -- --no-title --save=user://test-play.cfg
-## With --hammer it only saves, over and over, until somebody stops it.
-
-const FILE := "user://test-play.cfg"
+## With --hammer it only saves, over and over, until somebody stops it, and notes each save that is finished in a file beside it.
+## --die=n: it kills itself before the n-th change on the disk, so without any luck involved.
+## --beside: as another run of the tests would do it at the same time, with the file that such a run takes.
 
 var m: Node
 var passed := 0
@@ -34,19 +34,39 @@ func _run() -> void:
 		print("FAILED not with this file")
 		quit(1)
 		return
+	if "--beside" in OS.get_cmdline_user_args():
+		Progress.path = load("res://tests/test_play_saves.gd").FILE
+		load("res://tests/test_case.gd").throw_away(Progress.path)
 	if "--hammer" in OS.get_cmdline_user_args():
-		var n := int(Journal.best("well", 1).get("left", 0))
-		while true:
-			n += 1
-			Progress.together(func() -> void:
-				Journal.put("medals", "well_1", {"survived": true, "left": n})
-				Journal.add({"place": "well", "night": 1, "text": "x".repeat(300), "left": n, "medals": {}}))
+		_hammer()
 	await _nothing()
 	await _nights()
 	await _aside()
 	await _over()
 	print("PLAYED %d passed, %d failed" % [passed, failed])
 	quit()
+
+
+func _hammer() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--die="):
+			var die := a.trim_prefix("--die=").to_int()
+			Progress.step = func() -> bool:
+				steps += 1
+				if steps == die:
+					OS.kill(OS.get_process_id())
+				return true
+	var n := int(Journal.best("well", 1).get("left", 0))
+	var done := FileAccess.open(Progress.path.get_basename() + "-done", FileAccess.WRITE)
+	while true:
+		n += 1
+		Progress.together(func() -> void:
+			Journal.put("medals", "well_1", {"survived": true, "left": n})
+			Journal.add({"place": "well", "night": 1, "text": "x".repeat(300), "left": n, "medals": {}}))
+		if Progress._unsaved == null:
+			done.seek(0)
+			done.store_32(n)
+			done.flush()
 
 
 func open() -> void:
@@ -107,7 +127,7 @@ func _nothing() -> void:
 	await frames(2)
 	m._leave_front()
 	m._save()
-	ok(not FileAccess.file_exists(FILE), "looking around writes nothing")
+	ok(not FileAccess.file_exists(Progress.path), "looking around writes nothing")
 	await reopen()
 	ok(m.kept.is_empty(), "and it is still the first night")
 

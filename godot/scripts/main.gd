@@ -481,6 +481,7 @@ func _begin_night(s: GameState) -> void:
 
 
 func _brief() -> void:
+	Graphics.unseen()
 	phase = "brief"
 	var n := place.night_info(state.night, state.visit)
 	var other := "Take the other hideout you have for this night" if NightBook.others(place.id(), state.night) > 0 else ""

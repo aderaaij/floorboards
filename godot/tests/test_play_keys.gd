@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## The game can be played from the title to the result of a duel without a mouse. play_keys.gd does it, in a process of its own.
 
-const FILE := "user://test-keys.cfg"
+static var FILE := own_file("keys")
 
 
 func run() -> bool:
@@ -26,6 +26,4 @@ func run() -> bool:
 
 
 func _clean() -> void:
-	for f in DirAccess.get_files_at("user://"):
-		if f.begins_with("test-keys"):
-			DirAccess.remove_absolute("user://" + f)
+	throw_away(FILE)

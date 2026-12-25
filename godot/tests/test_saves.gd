@@ -1,7 +1,7 @@
 extends "res://tests/hideouts.gd"
 ## What is written comes back, and what older versions wrote still opens. All in a file of its own.
 
-const FILE := "user://test-saves.cfg"
+static var FILE := own_file("saves")
 const NEW_PARTS: Array[String] = ["visit", "foul"]
 
 var well: WellPlace = WellPlace.new()
@@ -26,9 +26,7 @@ func run() -> bool:
 
 
 func _clean() -> void:
-	for f: String in [FILE, "user://test-saves-v1.cfg", FILE + ".bak"]:
-		if FileAccess.file_exists(f):
-			DirAccess.remove_absolute(f)
+	throw_away(FILE)
 
 
 ## A file as the version before two patrols wrote it.

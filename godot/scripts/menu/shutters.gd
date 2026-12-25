@@ -63,6 +63,7 @@ func _go(change: Callable) -> void:
 	await get_tree().process_frame
 	if leaving:
 		return
+	Graphics.unseen()
 	if change.is_valid():
 		change.call()
 	for i in 3: # the first pictures of something new come late
