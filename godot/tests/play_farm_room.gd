@@ -101,6 +101,7 @@ func _run() -> void:
 	for i in 90:
 		room._process(1.0 / 60.0)
 	ok(absf(room.gives(11)) < 0.002, "and comes up again")
+	_the_rest(room, s)
 	# every board can be pointed at, above the floor and below it
 	var cam := Camera3D.new()
 	top.add_child(cam)
@@ -116,6 +117,79 @@ func _run() -> void:
 	room.free()
 	print("CHECKED %d" % _checked)
 	quit()
+
+
+## The door, the clock, the table that is carried away, and the morning.
+func _the_rest(room: FarmRoom, s: FarmState) -> void:
+	var step := 1.0 / 60.0
+	var v := Visit.new(s, 1)
+	room.evening()
+	ok(room.door == 0.0 and room.day == 0.0 and room.bare == 0.0, "in the evening it is shut and dark")
+	v.officer.pose = &"outside"
+	for i in 60:
+		room.watch(v, step)
+	ok(room.door == 0.0, "he only knocks")
+	v.officer.pose = &"enter"
+	var widest := 0.0
+	for i in 96:
+		room.watch(v, step)
+		room._process(step)
+		widest = maxf(widest, room.door)
+	ok(widest > 0.95 and room.door == 0.0, "it opens for him and shuts behind him: %.2f %.2f" % [widest, room.door])
+	ok(absf(room.lamp.position.x - FarmRoom.LAMP.x) > 0.001 and absf(room.lamp.position.x - FarmRoom.LAMP.x) < 0.3, "the lamp feels it: %.3f" % room.lamp.position.x)
+	v.beat = &"leave"
+	v.officer.pose = &"outside"
+	widest = 0.0
+	for i in 72:
+		room.watch(v, step)
+		widest = maxf(widest, room.door)
+	ok(widest > 0.95 and room.door == 0.0, "and when he goes")
+	# the clock
+	room.still = 0.0
+	widest = 0.0
+	for i in 120:
+		room._process(step)
+		widest = maxf(widest, absf(room.things.pendulum.rotation.z))
+	ok(widest > 0.2, "the pendulum goes")
+	room.still = 1.0
+	for i in 60:
+		room._process(step)
+	var hand := room.things.minute.rotation.z
+	for i in 60:
+		room._process(step)
+		ok(room.things.pendulum.rotation.z == 0.0, "it hangs still when the clock has stopped")
+	ok(room.things.minute.rotation.z == hand, "and so do the hands")
+	room.still = 0.0
+	# found: the table is carried away
+	v.beat = &"table"
+	v.officer.pose = &"point"
+	var chairs := [room.things.chairs[0].global_position.x, room.things.chairs[1].global_position.x]
+	var highest := 0.0
+	for i in 270:
+		room.watch(v, step)
+		room._process(step)
+		highest = maxf(highest, room.things.table.position.y)
+	var at := room.things.table.position
+	ok(room.bare == 1.0 and absf(at.x - s.table) >= 2.0, "it stands elsewhere: %.1f" % at.x)
+	ok(highest > 0.19 and is_zero_approx(at.y), "it was lifted, and is put down")
+	for i in 2:
+		ok(absf(room.things.chairs[i].global_position.x - chairs[i]) < 2.2, "chair %d stays behind" % i)
+	# the morning
+	room.evening()
+	ok(is_equal_approx(room.things.table.position.x, s.table) and is_equal_approx(room.things.chairs[0].position.x, FarmFurniture.SEAT) and room.things.chairs[0].position.z == 0.0, "everything is back")
+	room.wake(0.0)
+	ok(room.lifted != null and room.day == 0.0, "the board is ready")
+	var under := room.lifted.position
+	ok(is_equal_approx(under.x, room.lifted_board() + FarmRoom.GAP * 0.5) and under.y == 0.0, "in its place")
+	room.wake(6.0)
+	room._process(step)
+	ok(room.lifted.position.x > under.x + 1.0 and room.dark == 1.0 and room.door == 1.0 and room.day > 0.6 and room.day < 1.0, "it is up, the lamp is out, the door open")
+	ok(room.lamp.light_energy == 0.0, "no light from the lamp")
+	room.wake(FarmRoom.AWAY + 1.0)
+	ok(room.day == 1.0, "day")
+	room.evening()
+	room._process(step)
+	ok(room.lifted == null and room.lamp.light_energy > 1.0 and room.creaks(room.lifted_board()) == s.creaks(room.lifted_board()), "and evening again")
 
 
 func _line(s: FarmState, id: StringName) -> Dictionary:

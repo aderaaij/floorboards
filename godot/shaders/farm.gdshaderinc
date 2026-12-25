@@ -7,6 +7,10 @@ uniform float gaps[15]; // how wide each crack is, in boards. Number n lies left
 uniform vec4 shades[12]; // what lies or stands on the floor: x from, x to, z from, z to
 uniform vec4 hole = vec4(-9.0, 0.0, 0.0, 0.0); // one crack is wide enough for a key: which, z from, z to, how wide there
 uniform vec3 faces[3]; // of the three below: at rest no light falls on them
+uniform float day = 0.0; // 1: the morning, grey and wet
+uniform float door = 0.0; // how far it is open
+uniform float bare = 0.0; // 1: the table is gone, and nothing spares the three below any more
+uniform vec2 lifted = vec2(-9.0, 0.0); // the board that is up in the morning: its middle, and how much light falls through
 uniform float mood = 0.0; // 1: he has stopped being friendly, and the colour goes out of the room
 
 const vec3 LAMP_WARM = vec3(1.0, 0.70, 0.36);
@@ -37,7 +41,7 @@ float strength(vec3 p) {
 }
 
 // 1 where a crack is as wide as it gets when somebody steps beside it.
-float parted(float gap) { return smoothstep(0.058, 0.105, gap); }
+float parted(float gap) { return max(bare, smoothstep(0.058, 0.105, gap)); }
 
 // Old boards do not lie straight: at rest the light comes through here and there, and thin. A step opens the whole crack.
 float gap_at(float n, float z) {
@@ -75,7 +79,9 @@ vec3 around(vec3 p, vec3 n) {
 	if (p.y < -0.095 && p.y > -1.30 && p.x > 1.95 && p.x < 13.05 && p.z < -0.012) {
 		float up = 0.55 + 0.45 * n.y;
 		float front = smoothstep(-5.0, 0.0, p.z);
-		return vec3(0.031, 0.060, 0.122) * (0.45 + 0.85 * up) * (0.45 + 0.75 * front);
+		float wide = 0.62 + 0.55 * -p.y;
+		float falls = lifted.y * smoothstep(wide, wide * 0.35, abs(p.x - lifted.x)) * smoothstep(-3.2, -1.2, p.z);
+		return vec3(0.031, 0.060, 0.122) * (0.45 + 0.85 * up) * (0.45 + 0.75 * front) + vec3(0.50, 0.57, 0.62) * falls * (0.35 + 0.65 * up);
 	}
 	vec3 d = p - lamp;
 	float inside = step(-0.03, p.y) * step(p.y, 5.4) * step(-0.05, p.x) * step(p.x, 14.05) * step(DEEP - 0.05, p.z);
@@ -83,5 +89,9 @@ vec3 around(vec3 p, vec3 n) {
 	vec3 warm = lamp_colour() * 0.20 * lamp_power / (1.0 + dot(d, d) * 0.03);
 	vec3 pane = vec3(0.10, 0.17, 0.28) / (1.0 + dot(w, w) * 0.5);
 	warm *= 1.0 + 0.9 * clamp(n.z, 0.0, 1.0); // from where we sit
-	return inside * (warm + pane) + (1.0 - inside) * (p.y > 5.3 ? vec3(0.10, 0.14, 0.21) : p.y < -0.1 && p.z > -0.1 ? vec3(0.16, 0.19, 0.27) : vec3(0.045, 0.066, 0.10));
+	vec3 o = p - vec3(1.03, 1.8, DEEP);
+	pane += vec3(0.09, 0.15, 0.24) * door * (1.0 - day) / (1.0 + dot(o, o) * 0.6);
+	float faces_us = 0.75 + 0.35 * n.y + 0.2 * n.z;
+	pane += day * faces_us * (vec3(0.085, 0.098, 0.110) + vec3(0.36, 0.41, 0.45) / (1.0 + dot(w, w) * 0.16) + vec3(0.40, 0.45, 0.48) * door / (1.0 + dot(o, o) * 0.16));
+	return inside * (warm + pane) + (1.0 - inside) * (p.y > 5.3 ? mix(vec3(0.10, 0.14, 0.21), vec3(0.30, 0.34, 0.38), day) : p.y < -0.1 && p.z > -0.1 ? mix(vec3(0.16, 0.19, 0.27), vec3(0.36, 0.38, 0.42), day) : mix(vec3(0.045, 0.066, 0.10), vec3(0.62, 0.70, 0.75), day));
 }

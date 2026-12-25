@@ -198,9 +198,14 @@ func _furnish(state: Object) -> void:
 	if one:
 		if _fetched != &"cup" and officer.cup.taken < 0.02:
 			officer.cup.visible = false
-		one.visible = not officer.cup.visible and (state.clues as Array).has(&"cup")
+		one.visible = (not officer.cup.visible or _fetched == &"cup" or farmer.has == &"cup" or _mine == &"reach") and (state.clues as Array).has(&"cup")
 		if (state.clues as Array).has(&"cup"):
 			o[&"cup"] = one.global_position + Vector3(0, 0.07, 0)
+	var hook := _hook()
+	if hook: # the one that he fetches is not on the dresser any more
+		hook.visible = farmer.has != &"cup" and _fetched != &"cup" and not (_mine == &"reach" and _mine_for > 0.8)
+		if _mine == &"reach" and _mine_for <= 0.8 or not hook.visible and officer.cup.taken < 0.02 and _fetched != &"cup":
+			o[&"cup"] = hook.global_position + Vector3(0, 0.07, 0)
 	officer.lay_out()
 	var f := farmer.lay
 	f[&"rest"] = Vector3(_table + 1.95, top, TABLE_Z + 0.3)
@@ -219,6 +224,12 @@ func _furnish(state: Object) -> void:
 	var from := Vector3(_table + 1.9, o[&"glass"].y, TABLE_Z + 0.34)
 	officer.glass.put(from.lerp(o[&"glass"], smoothstep(0.5, 1.2, _pushed)))
 	farmer.own_glass.put(Vector3(_table + 2.0, o[&"glass"].y, TABLE_Z - 0.12))
+
+
+## The one that he takes from its hook when he brings a cup himself.
+func _hook() -> Node3D:
+	var things: Variant = room.get("things") if room else null
+	return things.cups[1] if things is Node and things.get("cups") is Array and things.cups.size() > 1 else null
 
 
 ## The one that is too many, when it still stands on the dresser.

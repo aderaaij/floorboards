@@ -189,6 +189,11 @@ func rest() -> void:
 	_take(&"whole")
 
 
+## In the morning: the whole house right of the card, so that the road is in the picture too. left: a part of the window.
+func beside(left: float) -> void:
+	_soon = Rect2(left, 0.0, 1.0 - left, 1.0)
+
+
 ## Straight to where the shot is now, without drifting.
 func snap() -> void:
 	_inside.fill(true)

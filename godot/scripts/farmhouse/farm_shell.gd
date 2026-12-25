@@ -26,6 +26,7 @@ const STONE := Color("6d7682")
 var room: FarmRoom
 var pane: ShaderMaterial
 var beyond: ShaderMaterial
+var wet: MultiMeshInstance3D ## The rain that is seen through the open door.
 
 
 func build(room_: FarmRoom) -> void:
@@ -333,27 +334,30 @@ func _night() -> void:
 	sky.position = Vector3(7, 9.2, -24)
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sky)
-	for side in 2: # rain on both sides of the house, never in it
+	for side in 3: # rain on both sides of the house, never in it, and a little behind the door
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		var streak := QuadMesh.new()
 		streak.size = Vector2(0.018, 0.75)
 		mm.mesh = streak
-		mm.instance_count = 170
+		mm.instance_count = 170 if side < 2 else 60
 		for i in mm.instance_count:
 			mm.set_instance_transform(i, Transform3D.IDENTITY)
 			mm.set_instance_custom_data(i, Color(MeshKit.rnd(i, 1, side), MeshKit.rnd(i, 2, side), MeshKit.rnd(i, 3, side), MeshKit.rnd(i, 4, side)))
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/drops.gdshader")
-		m.set_shader_parameter("low", Vector3(-15.0 if side == 0 else 15.4, -0.3, -7.0))
-		m.set_shader_parameter("size", Vector3(13.6, 14.0, 7.0))
+		m.set_shader_parameter("low", Vector3([-15.0, 15.4, -1.2][side], -0.3, -7.0 if side < 2 else -10.5))
+		m.set_shader_parameter("size", Vector3(13.6, 14.0, 7.0) if side < 2 else Vector3(5.0, 7.0, 4.5))
 		m.set_shader_parameter("speed", Vector3(-1.2, -17.0, 0))
-		m.set_shader_parameter("colour", Color(0.55, 0.68, 0.82, 0.16))
+		m.set_shader_parameter("colour", Color(0.55, 0.68, 0.82, 0.16 if side < 2 else 0.34))
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm
 		inst.material_override = m
 		inst.custom_aabb = AABB(Vector3(-16, -1, -8), Vector3(48, 18, 9))
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if side == 2:
+			inst.visible = false
+			wet = inst
 		Graphics.thin(inst)
 		add_child(inst)
