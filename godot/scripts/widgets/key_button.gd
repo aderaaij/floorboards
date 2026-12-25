@@ -16,19 +16,37 @@ func _init(key_: String = "", label_: String = "") -> void:
 	_cap = maxf(23.0, GameTheme.SIGN.get_string_size(key_, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12)
 	custom_minimum_size = Vector2(11 + _cap + GameTheme.TEXT.get_string_size(label_, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 30)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if Touch.on:
+		custom_minimum_size = _for_finger()
 
 
 ## Says something else from now on, in the same place.
 func rename(label_: String) -> void:
 	label = label_
 	accessibility_name = label_
+	if Touch.on:
+		custom_minimum_size = _for_finger()
 	queue_redraw()
+
+
+## Without the key, which nobody has there.
+func _for_finger() -> Vector2:
+	return Vector2(maxf(Touch.finger(), GameTheme.TEXT_STRONG.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 26.0), Touch.finger())
 
 
 func _draw() -> void:
 	var ink := GameTheme.MOON if is_hovered() and not disabled else GameTheme.MOON_DIM
 	if disabled:
 		ink = Color(GameTheme.MOON_FAINT, 0.6)
+	if Touch.on:
+		var face := StyleBoxFlat.new()
+		face.bg_color = Color(GameTheme.NIGHT, 0.6 if not is_pressed() else 0.95)
+		face.border_color = Color(ink, 0.55)
+		face.set_border_width_all(1)
+		face.set_corner_radius_all(6)
+		draw_style_box(face, Rect2(Vector2(0, 4), size - Vector2(0, 8)))
+		draw_string(GameTheme.TEXT_STRONG, Vector2(0, size.y / 2 + 5), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, ink if disabled else GameTheme.MOON)
+		return
 	var b := StyleBoxFlat.new()
 	b.bg_color = Color(GameTheme.NIGHT, 0.6)
 	b.border_color = ink

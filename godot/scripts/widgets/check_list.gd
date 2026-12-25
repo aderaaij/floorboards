@@ -22,7 +22,11 @@ var _title: Label
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 1)
-	custom_minimum_size.x = WIDE
+	custom_minimum_size.x = room()
+
+
+static func room() -> float:
+	return 292.0 if Touch.compact else WIDE
 
 
 func _ready() -> void:
@@ -59,7 +63,9 @@ func show_patrols(patrols: Array[Dictionary], now: int) -> void:
 		c.queue_free()
 	_all.clear()
 	_rows.clear()
-	_title.visible = patrols.size() == 1 and not (list[1] as Array).is_empty()
+	pinned = null
+	_only = self
+	_title.visible = not Touch.compact and patrols.size() == 1 and not (list[1] as Array).is_empty()
 	for v in patrols.size():
 		var from := _all.size()
 		if patrols.size() > 1:
@@ -86,9 +92,14 @@ func _add_rows(list: Array, v: int, takes: PackedInt32Array) -> void:
 		var r := CheckRow.new(i + 1, c.text)
 		r.paper = true
 		r.minutes = takes[i] if i < takes.size() else 0
-		for s: Signal in [r.mouse_entered, r.focus_entered]:
+		if Touch.on: # nothing hovers there: a tap holds the line up against the hideout, and another one lets it go
+			r.set_meta("check", c)
+			r.mouse_filter = MOUSE_FILTER_PASS # so that the list can be pushed up under the finger
+			r.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+			r.pressed.connect(func() -> void: pin(null if pinned == r else r))
+		for s: Signal in [r.mouse_entered, r.focus_entered] if not Touch.on else []:
 			s.connect(func() -> void: pointed.emit(c))
-		for s: Signal in [r.mouse_exited, r.focus_exited]:
+		for s: Signal in [r.mouse_exited, r.focus_exited] if not Touch.on else []:
 			s.connect(func() -> void: pointed.emit({}))
 		add_child(r)
 		_all.append(r)
@@ -123,6 +134,70 @@ func follow(running: int, begun: int, failed: int, phase: String) -> void:
 		_rows[i].how = how
 
 
+# --- For fingers ---------------------------------------------------------------------------------------------------
+
+var pinned: CheckRow ## The line that was tapped.
+var _only: Variant = self ## All of it (the list itself), one row, or nothing.
+var _titled := true
+
+
+func pin(row: CheckRow) -> void:
+	if row == pinned:
+		return
+	if is_instance_valid(pinned):
+		pinned.held = false
+	pinned = row
+	if row:
+		row.held = true
+	pointed.emit(row.get_meta("check") if row else {})
+
+
+## The row he is at, or null.
+func running() -> CheckRow:
+	for r in _rows:
+		if r.how == CheckRow.RUNNING:
+			return r
+	return null
+
+
+## The line that gave the player away, or null.
+func failed() -> CheckRow:
+	for r in _rows:
+		if r.how == CheckRow.FAILED:
+			return r
+	return null
+
+
+func heading() -> String:
+	return _title.text
+
+
+func count() -> int:
+	return _rows.size()
+
+
+func is_empty_now() -> bool:
+	return _rows.is_empty() or _only == null
+
+
+func is_blank() -> bool:
+	return _rows.is_empty()
+
+
+## what: this list for all of it, one of its rows, or null.
+func show_only(what: Variant) -> void:
+	if is_same(what, _only):
+		return
+	if is_same(_only, self):
+		_titled = _title.visible
+	_only = what
+	for c in _all:
+		c.visible = is_same(what, self) or is_same(what, c)
+	_title.visible = is_same(what, self) and _titled and not Touch.compact # there the fold says it
+	reset_size()
+	queue_redraw()
+
+
 func _draw() -> void:
-	if not _rows.is_empty(): # the order he was given; it keeps the words apart from whatever is behind them
+	if not _rows.is_empty() and _only != null: # the order he was given; it keeps the words apart from whatever is behind them
 		PaperSheet.paint(self, Rect2(Vector2(-6, -9), size + Vector2(10, 18)), PaperSheet.DIM, 8, PaperSheet.ORDER, 14.0)

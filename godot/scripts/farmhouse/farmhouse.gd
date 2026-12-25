@@ -27,6 +27,7 @@ var _who := 0
 var _hover := -1
 var _breath := false
 var _mouse_breath := false
+var _aims := false ## A finger is on the picture and has not chosen one of the three.
 var _pick := 0
 var _over_for := 0.0
 var _says := ""
@@ -48,6 +49,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(1024, 640)
 	get_window().size_changed.connect(_fit_pixels)
+	Touch.settle(get_window())
 	audio = GameAudio.new()
 	add_child(audio)
 	state = kept if kept else FarmPlace.new_game()
@@ -76,6 +78,8 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = FarmHud.new()
 	canvas.add_child(hud)
+	if Touch.on:
+		hud.touch.breath.connect(func(on: bool) -> void: _mouse_breath = on and phase == &"visit" and not hud.covered())
 	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
 	hud.marks.him = func() -> Vector2: return lens.on_screen(room.on_board(visit.officer.board) + Vector3(0, 2.8, 0)) * hud.size
 	_connect()
@@ -116,6 +120,7 @@ func _on_setting(key: String) -> void:
 func _fit_pixels() -> void:
 	if is_inside_tree():
 		Graphics.fit()
+		Touch.fit(get_window())
 
 
 # --- The evening -----------------------------------------------------------------------------------------------------------
@@ -382,12 +387,25 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_breath = false # the key comes up elsewhere
 		_mouse_breath = false
+		if Touch.on and hud and what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_put_down()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and hud:
+		_put_down()
 	elif what == NOTIFICATION_EXIT_TREE and Settings.bus.changed.is_connected(_on_setting):
 		Settings.bus.changed.disconnect(_on_setting)
 
 
+## A call, or another app: the visit waits.
+func _put_down() -> void:
+	kept = state
+	Settings.write()
+	if phase == &"visit" and not hud.covered():
+		set_paused(true)
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
+	Touch.keep_awake(phase == &"visit" and not hud.pause.visible)
 	if not hud.pause.visible and not hud.settings.visible:
 		match phase:
 			&"visit":
@@ -405,7 +423,7 @@ func _process(dt: float) -> void:
 					_open_result()
 			&"build":
 				var mouse := get_viewport().get_mouse_position()
-				var b := _hover if mouse == _mouse_was else room.board_at(mouse) if get_viewport().gui_get_hovered_control() == null else -1
+				var b := _hover if mouse == _mouse_was or Touch.on else room.board_at(mouse) if get_viewport().gui_get_hovered_control() == null else -1
 				_mouse_was = mouse
 				if b != _hover:
 					_hover = b
@@ -552,11 +570,18 @@ func _build_key(k: InputEventKey) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if Touch.on and e is InputEventMouseMotion and _aims and phase == &"build":
+		_point_at((e as InputEventMouseMotion).position)
+		return
 	var b := e as InputEventMouseButton
 	if b == null or b.button_index != MOUSE_BUTTON_LEFT or hud.covered():
 		return
+	if Touch.on and b.pressed and hud.touch.over(b.position): # a line of his list passes on what it gets
+		return
 	if phase == &"visit":
 		_mouse_breath = b.pressed
+	elif phase == &"build" and Touch.on:
+		_finger(b)
 	elif phase == &"build" and b.pressed and _hover >= 0:
 		if FarmPlace.jobs()[job].job == FarmPlace.Job.MOVE:
 			var who := room.folk_at(get_viewport().get_mouse_position())
@@ -565,3 +590,33 @@ func _unhandled_input(e: InputEvent) -> void:
 				refresh()
 				return
 		work(aim())
+
+
+## The finger points while it is down, and does the job when it is lifted. Somebody under the floor is chosen by touching them.
+func _finger(b: InputEventMouseButton) -> void:
+	if b.pressed:
+		hud.touch.unpin()
+		_aims = true
+		if FarmPlace.jobs()[job].job == FarmPlace.Job.MOVE:
+			var who := room.folk_at(b.position)
+			if who >= 0:
+				_who = who
+				_aims = false
+				refresh()
+		if _aims:
+			_point_at(b.position)
+		return
+	var at := room.board_at(b.position)
+	if _aims and at >= 0:
+		_hover = at
+		work(aim())
+	_aims = false
+
+
+## What the finger points at stays marked when it is gone.
+func _point_at(where: Vector2) -> void:
+	var at := room.board_at(where)
+	if at >= 0 and at != _hover:
+		_hover = at
+		_says = ""
+		refresh()

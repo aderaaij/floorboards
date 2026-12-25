@@ -29,6 +29,7 @@ func _ready() -> void:
 
 
 func point(at: Rect2, text: String, framed: bool = true) -> void:
+	text = Touch.words(text)
 	if text != _said:
 		if _show > 0.02 and _said != "": # the old one leaves first
 			_to = 0.0
@@ -103,8 +104,10 @@ func _draw() -> void:
 
 ## Beside what it is about, on the side where it covers the least. It stays there as long as nothing gets in under it.
 func _place(r: Rect2, box: Vector2) -> Vector2:
-	const TOP := 74.0
-	var dock := size.y - Hud.DOCK - 8.0
+	var top := 74.0 if not Touch.compact else 10.0
+	var left := maxf(10.0, Touch.margins.x)
+	var right := maxf(10.0, Touch.margins.z)
+	var dock := size.y - Touch.dock() - 8.0
 	var in_dock := r.position.y > dock
 	var low := size.y - box.y - 10.0 if in_dock else dock - box.y - 4.0
 	var middle := r.get_center() - box * 0.5
@@ -120,7 +123,7 @@ func _place(r: Rect2, box: Vector2) -> Vector2:
 	var best := 0
 	var least := INF
 	for i in spots.size():
-		spots[i] = Vector2(clampf(spots[i].x, 10.0, maxf(10.0, size.x - box.x - 10.0)), clampf(spots[i].y, TOP, maxf(TOP, low)))
+		spots[i] = Vector2(clampf(spots[i].x, left, maxf(left, size.x - box.x - right)), clampf(spots[i].y, top, maxf(top, low)))
 		var here := Rect2(spots[i], box)
 		var cost := here.get_center().distance_to(r.get_center()) * 0.5 + here.intersection(r).get_area() * 4.0 - (30.0 if i == _side else 0.0)
 		for a in avoid:

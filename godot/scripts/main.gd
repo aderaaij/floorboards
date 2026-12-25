@@ -58,6 +58,7 @@ var _tip_time := 0.0
 var _coming: GameState ## What follows when this patrol is survived, and the state it was worked out for.
 var _coming_after: GameState
 var front: FrontScreen
+var hand: TouchHand ## Only for fingers.
 
 
 func _ready() -> void:
@@ -65,6 +66,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(1024, 640)
 	get_window().size_changed.connect(_fit_pixels)
+	Touch.settle(get_window())
 	rig = CameraRig.new()
 	add_child(rig)
 	audio = GameAudio.new()
@@ -73,6 +75,11 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = Hud.new()
 	canvas.add_child(hud)
+	if Touch.on:
+		hand = TouchHand.new(self)
+		hud.add_child(hand)
+		hud.move_child(hand, hud.card.get_index())
+		rig.off_centre = hud.touch.off_centre
 	front = FrontScreen.new()
 	front.audio = audio
 	canvas.add_child(front)
@@ -306,7 +313,8 @@ func _open_scene(path: String) -> void:
 	Shutters.through(self, func() -> void:
 		audio.stop()
 		get_viewport().disable_3d = false
-		get_window().content_scale_factor = 1.0
+		if not Touch.on:
+			get_window().content_scale_factor = 1.0
 		SceneSwap.swap(self, path))
 
 
@@ -354,6 +362,9 @@ func _connect() -> void:
 ## Very large windows are drawn at about 1600 lines and scaled up. The interface stays sharp.
 func _fit_pixels() -> void:
 	Graphics.fit()
+	if Touch.on:
+		Touch.fit(get_window())
+		return
 	get_window().content_scale_factor = 1.1 if get_window().size.x < 1200 else 1.0 # the small words stay readable
 
 
@@ -384,6 +395,8 @@ func choose(j: int) -> void:
 			audio.play("no")
 			feel.refused(_button_of(j))
 	else:
+		if Touch.on and job == j and view.job_hint(j) != "": # what a tooltip says elsewhere
+			hud.say(view.job_hint(j))
 		job = j
 		audio.play("click", -8.0)
 		coach.chose(j)
@@ -504,6 +517,8 @@ func _seat_card() -> void:
 	if not hud.card.visible:
 		return
 	rig.standard(layer)
+	if Touch.compact: # there the sheet lies over nearly everything
+		return
 	var wide := hud.size.x
 	var you := rig.lands_at(view.me()).x
 	var right := you < wide * 0.5
@@ -987,7 +1002,7 @@ func refresh() -> void:
 		b.short_of_time = price(b.job) > state.minutes_left
 		b.spoil = state.spoil
 		b.quiet = coach.is_quiet(b.job)
-		b.tooltip_text = view.job_hint(b.job)
+		b.tooltip_text = view.job_hint(b.job) if not Touch.on else ""
 		b.queue_redraw()
 
 
@@ -1118,6 +1133,8 @@ func _follow_mouse(mouse: Vector2, crawl: bool) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if hud.covered():
+		return
+	if hand and hand.takes(e):
 		return
 	if e is InputEventMouseButton:
 		_mouse_button(e)
@@ -1321,6 +1338,19 @@ func quit() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and state:
 		quit()
+	elif Touch.on and state and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_put_down()
+
+
+## A call comes in, or somebody goes to another app: it may be the last that is heard of this one. Nothing goes on without them.
+func _put_down() -> void:
+	if hand:
+		hand.let_go()
+	if not front.visible:
+		_save()
+		if (phase in ["arriving", "search", "dawn"] or (phase == "build" and pressure)) and not hud.covered():
+			set_paused(true)
+	Settings.write()
 
 
 func _save_soon() -> void:
@@ -1346,6 +1376,7 @@ func _save() -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.25)
+	Touch.keep_awake(phase in ["arriving", "search", "dawn"] and not hud.covered())
 	if _save_in > 0.0:
 		_save_in -= dt
 		if _save_in <= 0.0:

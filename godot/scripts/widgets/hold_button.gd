@@ -19,6 +19,8 @@ func _init(text_: String = "") -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tooltip_text = "Or hold %s" % KeyPlaces.label(KEY)
+	if Touch.on:
+		theme_type_variation = "MainButton" # no room for a key
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -34,6 +36,24 @@ func _input(e: InputEvent) -> void:
 	if k and not k.pressed and _held >= 0.0 and KeyPlaces.of(k) == KEY:
 		_let_go()
 		tapped.emit()
+
+
+## A finger holds it as a key does: it is large, it lies where thumbs are, and it cannot be taken back.
+func _gui_input(e: InputEvent) -> void:
+	if not Touch.on:
+		return
+	# A button takes the touch itself, and not the mouse that is made out of it: both must end here, or a tap is enough.
+	if e is InputEventScreenTouch or e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if e.is_pressed() and _held >= 0.0:
+			pass
+		elif e.is_pressed() and _may():
+			_held = 0.0
+		elif not e.is_pressed() and _held >= 0.0:
+			_let_go()
+			tapped.emit()
+		accept_event()
+	elif (e is InputEventMouseMotion or e is InputEventScreenDrag) and _held >= 0.0 and not Rect2(Vector2.ZERO, size).grow(16.0).has_point(e.get("position")):
+		_let_go()
 
 
 func _notification(what: int) -> void:
@@ -70,6 +90,8 @@ func _draw() -> void:
 		fill.bg_color = Color(GameTheme.INK, 0.2)
 		fill.set_corner_radius_all(3)
 		draw_style_box(fill, Rect2(0, 0, size.x * minf(1.0, _held / HOLD), size.y))
+	if Touch.on:
+		return
 	var cap := StyleBoxFlat.new()
 	cap.draw_center = false
 	cap.border_color = ink

@@ -27,6 +27,7 @@ var to_distance := distance
 var to_yaw := yaw
 var to_pitch := pitch
 var pace := 9.0 ## How fast it follows. Low while it directs itself.
+var off_centre := Callable() ## How far the free part of the window lies beside its middle, where buttons stand on one side.
 var guided := false ## True while the search moves the camera.
 
 var tremble := 0.0 ## 0 to 1. What the hands of whoever holds the camera do, for the search to set.
@@ -73,6 +74,8 @@ func standard(layer: int) -> void:
 	to_distance = standard_distance()
 	to_yaw = home_yaw
 	to_pitch = home_pitch
+	if off_centre.is_valid():
+		aside(off_centre.call())
 
 
 ## The view from the standard place, further in on the chosen layer.

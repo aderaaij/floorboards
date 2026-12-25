@@ -100,6 +100,7 @@ var journal: Control: ## The notebook, over everything. Made by Coach.
 		journal = v
 		top.add(v)
 var top: TopLayer
+var touch: TouchHud ## Only for fingers.
 
 var _jobs_row: BoxContainer
 
@@ -131,6 +132,10 @@ func _ready() -> void:
 	_floating()
 	_make_card()
 	_make_pause()
+	if Touch.on:
+		touch = TouchHud.new(self)
+		add_child(touch)
+		move_child(touch, card.get_index())
 
 
 # --- Small makers ------------------------------------------------------------------------------------------------
@@ -285,7 +290,8 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 			b.mouse_exited.connect(func() -> void: job_hovered.emit(-1))
 		_jobs_row.add_child(b)
 		tools.append(b)
-	air_info.tooltip_text = view.air_hint
+	air_info.tooltip_text = view.air_hint if not Touch.on else ""
+	air_info.set_meta("hint", view.air_hint)
 	come.text = view.come_words
 	for c in help.get_children():
 		help.remove_child(c)
@@ -300,6 +306,9 @@ func set_place(jobs: Array[Dictionary], depth: int, view: PlaceView) -> void:
 		lines.append(["Shift + pull", "crawl on, and stuff it shut behind you"])
 	lines.append_array([["Middle-drag", "slide the view"], ["V", "standard view"], ["Arrows, Enter", "work without a mouse"], ["Tab", "to the buttons, and arrows back"],
 		["Hold %s" % KeyPlaces.label(HoldButton.KEY), view.come_words.left(1).to_lower() + view.come_words.substr(1)], [Keys.undo(), "undo"], ["Escape", "menu"]])
+	if Touch.on:
+		lines = [["Hold and slide", "choose a tile"], ["Lift", "do the job there"], ["Second finger", "changed your mind"], ["Two fingers", "slide, zoom and turn the view"],
+			["Tap a line", "see what he would find"], ["Tap a job twice", "what it is good for"]]
 	for line in lines:
 		var r := _stack(help, HBoxContainer.new(), 14)
 		var k := _label(r, line[0], "Sign", 19)
@@ -375,7 +384,7 @@ func _section(gap: int) -> BoxContainer:
 
 func _dock() -> void:
 	dock_build = _section(18)
-	_jobs_row = _stack(dock_build, HBoxContainer.new(), 2)
+	_jobs_row = _stack(dock_build, VBoxContainer.new() if Touch.compact else HBoxContainer.new(), 2)
 	_jobs_row.size_flags_horizontal = SIZE_EXPAND_FILL
 	_jobs_row.size_flags_vertical = SIZE_SHRINK_CENTER
 	var side := _stack(dock_build, VBoxContainer.new(), 2)
@@ -430,7 +439,7 @@ func _hold_button(parent: Node, text: String, done: Callable) -> HoldButton:
 	var b := HoldButton.new(text)
 	b.closed = covered
 	b.pressed.connect(done)
-	b.tapped.connect(func() -> void: say("Hold %s for that, until the button is full." % KeyPlaces.label(HoldButton.KEY)))
+	b.tapped.connect(func() -> void: say("Hold %s for that, until the button is full." % KeyPlaces.label(HoldButton.KEY) if not Touch.on else "Keep your finger on it until the button is full."))
 	parent.add_child(b)
 	return b
 
@@ -446,6 +455,8 @@ func _room(dock: Container, at: int) -> Control:
 
 ## The layers stand left of the buttons of this moment, which are wider after a search than before it.
 func _seat_layers() -> void:
+	if Touch.on: # see TouchHud
+		return
 	var right := LAYERS_RIGHT
 	for room: Control in [_room_search, _room_result]:
 		room.custom_minimum_size.x = layers.size.x if layers.visible else 0.0
@@ -611,7 +622,8 @@ func _make_pause() -> void:
 	_word(box, "Hide somewhere else", 27, func() -> void: places_wanted.emit())
 	_word(box, "Start over from the first night", 25, _ask_over)
 	_word(box, "To the title", 27, func() -> void: title_wanted.emit())
-	_word(box, "Quit", 27, func() -> void: quit_wanted.emit())
+	if not Touch.on: # an app there is left, not closed
+		_word(box, "Quit", 27, func() -> void: quit_wanted.emit())
 	_menu = box
 	_sure = _stack(row, VBoxContainer.new(), 12)
 	(_sure as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
@@ -625,6 +637,7 @@ func _make_pause() -> void:
 	_sure_no = _word(_sure, "No, go on with this night", 27, func() -> void: resumed.emit())
 	help = _stack(row, VBoxContainer.new(), 7) as VBoxContainer
 	help.alignment = BoxContainer.ALIGNMENT_CENTER
+	help.visible = not Touch.compact
 
 
 func _ask_over() -> void:
@@ -648,7 +661,7 @@ func covered() -> bool:
 # --- Showing things ----------------------------------------------------------------------------------------------
 
 func say(text: String) -> void:
-	note_text.text = text
+	note_text.text = Touch.words(text)
 	note.reset_size()
 	_note_left = 3.8 + text.length() * 0.02
 

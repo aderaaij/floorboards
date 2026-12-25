@@ -19,7 +19,6 @@ const COMES := 1.0 / 70.0 ## The push-in, in parts per second: it starts when he
 const COMES_ON := 1.0 / 17.0 ## and goes on through the turn. By the time one sees that it is close, it has been going for a minute.
 const TOP := 92.0 ## What the words need, in pixels: his line on top,
 const LOW := 92.0 ## the breath at the bottom,
-const CARDS := 222.0 ## and the answers instead. See FarmHud.EARTH.
 const CRACK := 11 ## The key falls through at the left of this board,
 const CRACK_Z := -0.95 ## about here.
 const COMING := 0.35 ## A cough this far on brings its owner into the picture. It is more than four seconds from being heard.
@@ -142,7 +141,7 @@ func _ink() -> void:
 	quad.size = Vector2.ONE
 	sheet.mesh = quad
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/forward/farm_ink.gdshader")
+	mat.shader = Ink.shader()
 	mat.render_priority = -120 # before the rain and the light in the cracks
 	sheet.material_override = mat
 	sheet.position.z = -1.0
@@ -275,12 +274,17 @@ func leave_room(window: Vector2, notebook := Rect2()) -> void:
 		return
 	paper = Rect2(notebook.position / window, notebook.size / window)
 	_asks = not _visit.answers.is_empty() or String(_visit.said.get("id", "")).begins_with("ask_")
-	_soon = _between_papers(window, CARDS if _asks or calm else LOW)
-	open = _between_papers(window, CARDS if not _visit.answers.is_empty() or calm else LOW)
+	_soon = _between_papers(window, FarmHud.earth() + 2.0 if _asks or calm else _low())
+	open = _between_papers(window, FarmHud.earth() + 2.0 if not _visit.answers.is_empty() or calm else _low())
+
+
+func _low() -> float:
+	return LOW + Touch.margins.w if not Touch.compact else 76.0 + Touch.margins.w
 
 
 func _between_papers(window: Vector2, low: float) -> Rect2:
-	return Rect2(0.0, TOP / window.y, 1.0, 1.0 - (TOP + low) / window.y)
+	var top := TOP if not Touch.compact else 62.0
+	return Rect2(0.0, top / window.y, 1.0, 1.0 - (top + low) / window.y)
 
 
 ## Where a point of the house is in the window, in parts of it.

@@ -22,6 +22,8 @@ func _enter_tree() -> void:
 	if "--check" in OS.get_cmdline_user_args():
 		_check_rules()
 		return
+	if Touch.on:
+		_for_fingers()
 	if _headless:
 		set_process(false)
 		return
@@ -38,9 +40,36 @@ func _enter_tree() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	_set_fps()
 	add_child(WarmUp.new())
-	if not _driven():
+	if not _driven() and not Touch.is_device(): # there an app has no window, and never runs twice
 		_place_window()
 		_take_lock()
+
+
+# --- For fingers -------------------------------------------------------------------------------------------------
+
+var _relaid := 0 ## How often in a row the window had the shape of the other layout.
+
+
+func _for_fingers() -> void:
+	if not Touch.is_device():
+		Input.emulate_touch_from_mouse = true
+	Touch.keep_awake(false)
+	get_tree().node_added.connect(Touch.roomy)
+
+
+## The mouse that Godot makes out of a finger stays where the finger was, and what lies there would stay lit. It goes away.
+func _input(e: InputEvent) -> void:
+	var t := e as InputEventScreenTouch
+	if Touch.on and t and not t.pressed and t.index == 0:
+		_leave.call_deferred()
+
+
+func _leave() -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = Vector2(-4000, -4000)
+	m.global_position = m.position
+	m.device = InputEvent.DEVICE_ID_EMULATION
+	get_viewport().push_input(m)
 
 
 ## Started with "-- --check": says whether this computer works out the same duels as the one the game was made on, and stops.
@@ -83,6 +112,14 @@ func _process(dt: float) -> void:
 		_lock_in -= dt
 		if _lock_in <= 0.0:
 			_mind_lock()
+	if Touch.on and Engine.get_process_frames() % 30 == 0:
+		Touch.look_again(get_window())
+		_relaid = _relaid + 1 if Touch.is_device() and Touch.outgrown(get_window()) else 0
+		if _relaid == 3: # it stays like that. What was dug is kept first; then everything is laid out anew
+			var scene := get_tree().current_scene
+			if scene and scene.has_method("_put_down"):
+				scene._put_down()
+			get_tree().reload_current_scene.call_deferred()
 	var now := Time.get_ticks_usec()
 	_judge((now - _last) / 1e6)
 	_last = now
@@ -104,6 +141,8 @@ func _fresh_look() -> void:
 
 func _set_fps() -> void:
 	_fps = Graphics.frames(DisplayServer.screen_get_refresh_rate(get_window().current_screen), Graphics.level)
+	if Touch.on: # a quiet game, and a battery
+		_fps = mini(_fps, 60)
 	Engine.max_fps = BACKGROUND_FPS if _away else _fps
 
 
@@ -142,6 +181,8 @@ func _set_away(on: bool) -> void:
 	_away = on
 	_pace.pause()
 	_set_fps()
+	if Touch.is_device(): # the system stops the sound there, and nothing is drawn
+		return
 	var master := AudioServer.get_bus_index("Master")
 	var way := create_tween()
 	way.tween_method(func(db: float) -> void: AudioServer.set_bus_volume_db(master, db), AudioServer.get_bus_volume_db(master),
@@ -154,6 +195,12 @@ func _set_away(on: bool) -> void:
 func _place_window() -> void:
 	var w := get_window()
 	if w.mode != Window.MODE_WINDOWED or w.is_embedded():
+		return
+	if Touch.on:
+		var full := DisplayServer.screen_get_usable_rect(w.current_screen)
+		var by := minf(DisplayServer.screen_get_scale(w.current_screen), minf(full.size.x * 0.96 / Touch.shape().x, full.size.y * 0.9 / Touch.shape().y))
+		w.size = Vector2i((Touch.shape() * by).round())
+		w.position = full.position + (full.size - w.size) / 2
 		return
 	var kept: Rect2i = Settings.get_value("window")
 	var frame := w.get_size_with_decorations() - w.size
@@ -187,7 +234,7 @@ static func place(room: Rect2i, frame: Vector2i, scale: float, kept: Rect2i) -> 
 
 func _keep_window() -> void:
 	var w := get_window()
-	if _driven() or w.mode != Window.MODE_WINDOWED:
+	if _driven() or Touch.on or w.mode != Window.MODE_WINDOWED:
 		return
 	Settings.put("window", Rect2i(w.position, w.size))
 

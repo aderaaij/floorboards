@@ -34,6 +34,8 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
+	if Touch.on:
+		draw_set_transform(Vector2(0, (size.y - (50.0 if hint else 34.0)) * 0.5))
 	var lit := is_hovered() or has_focus(true)
 	var ink := Chalk.WHITE if lit else GameTheme.MOON
 	var box := Rect2(2, 6, BOX, BOX)

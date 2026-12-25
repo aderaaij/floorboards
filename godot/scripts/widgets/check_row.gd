@@ -9,6 +9,7 @@ const SIZE := 16
 const TIME := 58.0 ## Kept free on the right for the minutes.
 
 var number := 1
+var _down := 0.0 ## With more room than the words need, they stand in the middle.
 var line := ""
 var paper := false ## Written in ink on an order, not in chalk on the dark.
 var minutes := 0: ## How long it takes him. 0 is not shown.
@@ -22,6 +23,10 @@ var breathless := false: ## The player's air runs out during this one.
 		if v != breathless:
 			breathless = v
 			queue_redraw()
+var held := false: ## Tapped, and pointed out in the picture.
+	set(v):
+		held = v
+		queue_redraw()
 var how := TO_COME:
 	set(v):
 		if v != how:
@@ -40,12 +45,13 @@ func _init(number_: int = 1, line_: String = "") -> void:
 
 ## What is left for the words beside the minutes.
 func _room() -> float:
-	return CheckList.WIDE - LEFT - (10.0 if minutes == 0 else TIME)
+	return CheckList.room() - LEFT - (10.0 if minutes == 0 else TIME)
 
 
 func _fit() -> void:
 	var tall := GameTheme.TEXT_STRONG.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, _room(), SIZE).y
-	custom_minimum_size = Vector2(CheckList.WIDE, tall + 12)
+	custom_minimum_size = Vector2(CheckList.room(), maxf(tall + 12, Touch.finger() if Touch.on else 0.0))
+	_down = (custom_minimum_size.y - tall - 12) * 0.5
 
 
 func _draw_minutes(ink: Color) -> void:
@@ -88,11 +94,12 @@ func _draw() -> void:
 ## The line he is at lies in the light of his lantern.
 func _draw_on_paper(warm: bool) -> void:
 	var ink := PaperSheet.INK if how != NEVER and how != PASSED else PaperSheet.FAINT
-	if warm or is_hovered() or has_focus(true):
+	if warm or held or (is_hovered() and not Touch.on) or has_focus(true):
 		var b := StyleBoxFlat.new()
 		b.bg_color = Color(GameTheme.LANTERN, 0.85) if warm else Color(1, 1, 1, 0.28)
 		b.set_corner_radius_all(3)
 		draw_style_box(b, Rect2(Vector2.ZERO, size))
+	draw_set_transform(Vector2(0, _down))
 	if how == PASSED:
 		draw_polyline([Vector2(10, 16), Vector2(15, 21), Vector2(23, 11)], ink, 2.2, true)
 	elif how == FAILED:

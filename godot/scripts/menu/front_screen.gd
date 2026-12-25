@@ -18,6 +18,7 @@ var go: WordButton
 var menu: Array[WordButton] = []
 var signs: Array[PlaceSign] = []
 var settings: SettingsPanel
+var nights: NightBoard ## Only for fingers.
 var audio: GameAudio
 
 var _port: SubViewport
@@ -47,6 +48,9 @@ func _ready() -> void:
 	places.visible = false
 	var ask := _words("Where to hide?", 54, places)
 	ask.position = Vector2(34, 10)
+	if Touch.on:
+		ask.position = Vector2(Touch.inset(34.0).x, 2.0 + Touch.margins.y)
+		ask.add_theme_font_size_override("font_size", 54 if not Touch.compact else 34)
 	var back := WordButton.new("Back", 30)
 	back.tooltip_text = "Escape"
 	_outline(back)
@@ -55,6 +59,10 @@ func _ready() -> void:
 	back.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	back.offset_left = 34
 	back.offset_top = -62
+	if Touch.on:
+		back.offset_left = Touch.inset(34.0).x
+		back.offset_bottom = -Touch.inset(10.0).w
+		back.offset_top = back.offset_bottom - Touch.finger()
 	_whisper = _words("", 26, self)
 	_whisper.modulate.a = 0.0
 	settings = SettingsPanel.new()
@@ -63,6 +71,11 @@ func _ready() -> void:
 	add_child(_top)
 	for layer: Control in [title, places, settings]:
 		_top.add(layer)
+	if Touch.on:
+		nights = NightBoard.new()
+		add_child(nights)
+		_top.add(nights)
+		nights.picked.connect(func(id: String, night: int) -> void: night_wanted.emit(id, night))
 	Graphics.bus.changed.connect(_fit)
 	get_window().size_changed.connect(_fit)
 
@@ -93,9 +106,14 @@ func _make_title() -> void:
 	title.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 	title.anchor_left = 0.058
 	title.offset_bottom = -36
+	if Touch.on:
+		title.offset_left = Touch.margins.x
+		title.offset_bottom = -(36.0 if not Touch.compact else 8.0) - Touch.margins.w
 	for m: Array in [["Continue", func() -> void: continue_wanted.emit()], ["Where to hide", _to_places],
 			["Two players", func() -> void: duel_wanted.emit()], ["Settings", func() -> void: settings.open()], ["Quit", func() -> void: quit_wanted.emit()]]:
-		var b := WordButton.new(m[0], 48 if menu.is_empty() else 32)
+		if Touch.on and m[0] in ["Two players", "Quit"]: # one player there, and an app is left, not closed
+			continue
+		var b := WordButton.new(m[0], (48 if menu.is_empty() else 32) - (12 if Touch.compact else 0))
 		b.pressed.connect(func() -> void: _sound("menu_open"))
 		b.pressed.connect(m[1])
 		b.mouse_entered.connect(_sound.bind("menu_move"))
@@ -158,7 +176,7 @@ func open_title(words: String, first: bool) -> void:
 	_wake()
 	go.text = "The first night" if first else "Continue"
 	go.small = words
-	go.custom_minimum_size.y = 84
+	go.custom_minimum_size.y = 84 if not Touch.compact else 66
 	visible = true
 	settings.visible = false
 	places.visible = false
@@ -185,7 +203,7 @@ func open_places(list: Array[Dictionary]) -> void:
 		if not village.spots.has(p.id):
 			continue
 		var s := PlaceSign.new(p)
-		s.picked.connect(func(id: String, night: int) -> void: night_wanted.emit(id, night))
+		s.picked.connect(func(id: String, night: int) -> void: _picked(id, night))
 		s.pointed.connect(_point)
 		places.add_child(s)
 		signs.append(s)
@@ -198,7 +216,19 @@ func open_places(list: Array[Dictionary]) -> void:
 	village.go(true, not was_open or bool(Settings.get_value("calm")))
 	_place_signs()
 	if here:
-		here.word.grab_focus(true)
+		if here.word.focus_mode != Control.FOCUS_NONE: # with fingers the whole sign is one button
+			here.word.grab_focus(true)
+
+
+## A finger first gets the names of the nights to choose from, where there is a choice.
+func _picked(id: String, night: int) -> void:
+	if Touch.on:
+		for s in signs:
+			if s.place.id == id and int(s.place.nights) > 1:
+				_point(id)
+				nights.open(s.place)
+				return
+	night_wanted.emit(id, night)
 
 
 func _point(id: String) -> void:
@@ -224,6 +254,8 @@ func close() -> void:
 	title.visible = false
 	places.visible = false
 	settings.visible = false
+	if nights:
+		nights.visible = false
 	_from_title = false
 	_sleep()
 
@@ -238,6 +270,9 @@ func _whispered() -> void:
 
 ## Every sign under its place, and none over another.
 func _place_signs() -> void:
+	if Touch.compact:
+		_place_low_signs()
+		return
 	var put: Array[Rect2] = []
 	var order := signs.duplicate()
 	order.sort_custom(func(a: PlaceSign, b: PlaceSign) -> bool: return village.where(a.place.id)[0].y < village.where(b.place.id)[0].y)
@@ -252,6 +287,26 @@ func _place_signs() -> void:
 				r.position.y = other.end.y + 8.0
 		put.append(r)
 		s.position = r.position.round()
+
+
+## On a phone they are smaller, and there is less room to step aside: up or down, whichever is nearer.
+func _place_low_signs() -> void:
+	var m := Touch.inset(8.0)
+	var room := Rect2(m.x, 48.0, size.x - m.x - m.z, size.y - 48.0 - m.w)
+	var put: Array[Rect2] = [Rect2(m.x, size.y - m.w - Touch.finger(), 120, Touch.finger())] # Back
+	for s in signs:
+		var at := village.where(s.place.id)[0] * _ratio() + Vector2(-s.size.x * 0.5, 4.0)
+		var best := at
+		var least := INF
+		for dy in range(-6, 7):
+			for dx in range(-3, 4):
+				var r := Rect2((at + Vector2(dx * 40.0, dy * 22.0)).clamp(room.position, room.end - s.size), s.size)
+				var far := r.position.distance_to(at)
+				if far < least and not put.any(func(p: Rect2) -> bool: return p.grow(4.0).intersects(r)):
+					least = far
+					best = r.position
+		put.append(Rect2(best, s.size))
+		s.position = best.round()
 
 
 func _process(dt: float) -> void:
@@ -288,7 +343,7 @@ func _gui_input(e: InputEvent) -> void:
 		if _over_hider(e.position):
 			village.find()
 		elif _place_at(e.position):
-			night_wanted.emit(_place_at(e.position), 0)
+			_picked(_place_at(e.position), 0)
 
 
 func _input(e: InputEvent) -> void:

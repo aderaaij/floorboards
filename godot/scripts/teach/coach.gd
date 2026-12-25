@@ -53,6 +53,11 @@ func open(game_: Node) -> void:
 	slip.offset_right = -26
 	slip.offset_left = -26 - NightSlip.WIDE
 	slip.offset_top = 92
+	if Touch.on:
+		var m := Touch.inset(26.0)
+		slip.offset_right = -m.z
+		slip.offset_left = -m.z - NightSlip.WIDE
+		slip.offset_top = 10.0 + Touch.finger() + Touch.margins.y
 	pointer = Pointer.new()
 	add_child(pointer)
 	goals = Goals.new()
@@ -287,6 +292,9 @@ func _keep_clear(target: Dictionary) -> void:
 	out.append(Rect2(feet.x - tall * 0.5, head.y, tall, tall))
 	if game.hud.checks.is_visible_in_tree():
 		out.append(game.hud.checks.get_global_rect().grow(8.0))
+	if Touch.compact and game.hud.dock_build.is_visible_in_tree() and game.hud.tools.size() > 0: # the jobs on the right
+		out.append((game.hud.tools[0].get_parent() as Control).get_global_rect())
+		out.append(game.hud.touch.tab.get_global_rect())
 	if _strip.visible:
 		out.append(_strip.get_global_rect())
 	pointer.avoid = out
@@ -416,6 +424,8 @@ func _check_rect(n: int) -> Rect2:
 	if not list.is_visible_in_tree():
 		return Rect2()
 	var rows: Variant = list.get("_rows")
+	if Touch.compact and game.hud.touch.tab.visible and not game.hud.touch.open: # his list is folded up
+		return game.hud.touch.tab.get_global_rect()
 	return (rows[n] as Control).get_global_rect() if n >= 0 and rows is Array and n < rows.size() else list.get_global_rect()
 
 
@@ -444,15 +454,15 @@ func _make_strip() -> void:
 	add_child(_offer)
 	_offer.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_offer.grow_vertical = GROW_DIRECTION_BEGIN
-	_offer.offset_left = 34
-	_offer.offset_bottom = -Hud.DOCK - 16
+	_offer.offset_left = 34 if not Touch.on else Touch.inset(24.0).x + 10
+	_offer.offset_bottom = -Touch.dock() - 16
 	_offer.visible = false
 	_strip = PaperSheet.new(Vector4(18, 16, 18, 10), PaperSheet.TORN)
 	add_child(_strip)
 	_strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_strip.grow_vertical = GROW_DIRECTION_BEGIN
-	_strip.offset_left = 24
-	_strip.offset_bottom = -Hud.DOCK - 14
+	_strip.offset_left = 24 if not Touch.on else Touch.inset(24.0).x
+	_strip.offset_bottom = -Touch.dock() - 14
 	var box := VBoxContainer.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 6)
@@ -583,7 +593,7 @@ func _think(dt: float) -> void:
 func _where_to(t: Dictionary) -> String:
 	var where := "Where the light is."
 	if not game.needs_tile(t.job) or game.job != t.job:
-		where = "It is down here."
+		where = "It is down here." if not Touch.compact else "It is on the right."
 	elif t.tile.z != game.layer:
 		where = "On layer %d." % (t.tile.z + 1)
 	return "%s. %s" % [Hints.next_job(_plan, _next, game.place, game.view), where]

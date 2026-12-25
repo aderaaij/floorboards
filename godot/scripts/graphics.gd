@@ -66,6 +66,8 @@ static func wanted() -> int:
 
 
 static func first_guess() -> int:
+	if Touch.is_device(): # whatever the name says: a phone has no fan, and Keeper finds out the rest
+		return LOW
 	return guess(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), old_renderer())
 
 
@@ -152,7 +154,7 @@ static func fit() -> void:
 	var view := _tree.root
 	var scale := part(view.size.y)
 	view.scaling_3d_scale = scale
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 and level > LOW and not old_renderer() else Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 and level > LOW and RenderingServer.get_current_rendering_method() == "forward_plus" else Viewport.SCALING_3D_MODE_BILINEAR
 
 
 ## As many frames as the screen shows, or an even part of that: 60 on a screen of 120, 72 on one of 144. This is a quiet

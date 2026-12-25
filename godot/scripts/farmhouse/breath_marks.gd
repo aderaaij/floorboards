@@ -26,7 +26,7 @@ func _draw() -> void:
 		var f := visit.folk[i]
 		var out: Vector2 = where.call(i)
 		# Whoever is outside the picture keeps the ring, at the edge, with a point that shows the way.
-		var at := out.clamp(Vector2(46, 90), Vector2(size.x - 46, minf(low - 30.0, size.y - 90)))
+		var at := out.clamp(Vector2(46 + Touch.margins.x, 90), Vector2(size.x - 46 - Touch.margins.z, minf(low - 30.0, size.y - 90)))
 		var coming: bool = f.state == &"coughing"
 		var quiet: bool = not visit.hears(i) # under a noise, or far away in a blanket: nobody hears it
 		coming = coming and not quiet
@@ -41,7 +41,7 @@ func _draw() -> void:
 		if coming:
 			var push := (float(f.cough) - Visit.COMING) / (1.0 - Visit.COMING)
 			draw_arc(at, 23.0 + 10.0 * (1.0 - push), 0, TAU, 32, Color(GameTheme.MOON, push), 2.0, true)
-	var mid := Vector2(size.x / 2, size.y - 34)
+	var mid := Vector2(size.x / 2, size.y - (34 if not Touch.compact else 11) - Touch.margins.w)
 	var long := 360.0
 	var low := visit.hold < Visit.SHORT # and only then: from here on letting go is heard
 	draw_rect(Rect2(mid.x - long / 2 - 2, mid.y - 6, long + 4, 12), Color(GameTheme.NIGHT, 0.8))

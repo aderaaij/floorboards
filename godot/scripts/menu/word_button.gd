@@ -6,6 +6,11 @@ var small := "" : ## A quieter line under the word.
 	set(v):
 		if v != small:
 			small = v
+			if Touch.on: # the word makes room for it
+				var room := StyleBoxEmpty.new()
+				room.content_margin_bottom = 17.0 if v else 0.0
+				for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+					add_theme_stylebox_override(state, room)
 			update_minimum_size()
 			queue_redraw()
 
@@ -48,7 +53,9 @@ func _word() -> Vector2:
 
 func _draw() -> void:
 	var w := _word()
+	if Touch.on and small == "": # it is higher than the word
+		draw_set_transform(Vector2(0, (size.y - w.y) * 0.5))
 	if _lit > 0.0:
 		Chalk.line(self, Vector2(1, w.y - 1), Vector2(w.x + 6, w.y - 3), Chalk.WHITE, 3.0, _seed, _lit)
 	if small:
-		draw_string(GameTheme.TEXT, Vector2(1, size.y - 5), small, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if _lit > 0.5 else GameTheme.MOON_DIM)
+		draw_string(GameTheme.TEXT, Vector2(1, size.y - (5 if not Touch.on else 7)), small, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if _lit > 0.5 else GameTheme.MOON_DIM)

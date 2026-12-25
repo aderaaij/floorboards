@@ -19,6 +19,8 @@ var held := false:
 		held = v
 		_hold.text = "Resume" if v else "Pause"
 
+var _top := TOP if not Touch.compact else 22.0
+var _bottom := BOTTOM if not Touch.on else Touch.dock() + 6.0
 var _hud: Hud
 var _front := Control.new() ## The words lie over the interface, the bars under it.
 var _in := 0.0
@@ -40,9 +42,9 @@ func _init(hud: Hud) -> void:
 	_hold = Button.new()
 	_hold.text = "Pause"
 	_front.theme = GameTheme.build()
-	_line = _words(36)
-	_hint = _words(17)
-	_hint.text = "Press space or click to hurry"
+	_line = _words(36 if not Touch.compact else 25)
+	_hint = _words(17 if not Touch.compact else 15)
+	_hint.text = Touch.words("Press space or click to hurry")
 	_hint.add_theme_color_override("font_color", GameTheme.MOON_DIM)
 	_bar = HBoxContainer.new()
 	_bar.add_theme_constant_override("separation", 26)
@@ -108,7 +110,7 @@ func quiet() -> void:
 ## Tells the player once that they need not wait.
 func offer_to_hurry(yes: bool) -> void:
 	if yes:
-		_hint.text = "Press space or click to hurry"
+		_hint.text = Touch.words("Press space or click to hurry")
 	_hint.set_meta("on", yes)
 
 
@@ -150,20 +152,24 @@ func _process(dt: float) -> void:
 		say(_next)
 	_line.modulate.a = move_toward(_line.modulate.a, 1.0 if _for > 0.0 and on else 0.0, dt * (4.5 if _for > 0.0 else 2.2))
 	_line.reset_size()
-	var low := size.y - BOTTOM - 26.0
+	var low := size.y - _bottom - 26.0
 	_line.position = Vector2((size.x - _line.size.x) * 0.5, low - _line.size.y).round()
 	_hint.modulate.a = move_toward(_hint.modulate.a, 0.8 if on and (_hint.get_meta("on", false) or _hint.get_meta("known", false)) else 0.0, dt * 2.0)
 	_hint.reset_size()
-	_hint.position = Vector2((size.x - _hint.size.x) * 0.5, size.y - BOTTOM * 0.5 - _hint.size.y * 0.5).round()
+	if Touch.on and _bar.visible:
+		_hint.modulate.a = 0.0
+	_hint.position = Vector2((size.x - _hint.size.x) * 0.5, size.y - _bottom * 0.5 - _hint.size.y * 0.5).round()
 	_bar.visible = on and replaying
 	if _bar.visible:
 		_bar.reset_size()
-		_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - BOTTOM * 0.5 - _bar.size.y * 0.5).round()
+		_bar.position = Vector2((size.x - _bar.size.x) * 0.5, size.y - _bottom * 0.5 - _bar.size.y * 0.5).round()
+		if Touch.on: # the buttons of the hud are on the right
+			_bar.position = Vector2(Touch.inset(24.0).x, size.y - Touch.inset(10.0).w - _bar.size.y).round()
 
 
 func _draw() -> void:
 	if _in <= 0.0:
 		return
 	var k := _in * _in * (3.0 - 2.0 * _in)
-	draw_rect(Rect2(0, 0, size.x, TOP * k), Color(0.012, 0.016, 0.026))
-	draw_rect(Rect2(0, size.y - BOTTOM * k, size.x, BOTTOM * k), Color(0.012, 0.016, 0.026))
+	draw_rect(Rect2(0, 0, size.x, _top * k), Color(0.012, 0.016, 0.026))
+	draw_rect(Rect2(0, size.y - _bottom * k, size.x, _bottom * k), Color(0.012, 0.016, 0.026))

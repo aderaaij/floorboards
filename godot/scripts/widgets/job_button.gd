@@ -39,7 +39,7 @@ func _process(dt: float) -> void:
 
 func _init() -> void:
 	theme_type_variation = "JobButton"
-	custom_minimum_size = Vector2(93, 90)
+	custom_minimum_size = Vector2(93, 90) if not Touch.compact else Vector2(TouchHud.RAIL, Touch.finger())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
@@ -55,7 +55,11 @@ func _draw() -> void:
 		b.corner_radius_bottom_right = 3
 		draw_style_box(b, Rect2(Vector2.ZERO, size))
 	var ink := GameTheme.MOON if lit else GameTheme.MOON_DIM
-	draw_string(GameTheme.SIGN, Vector2(9, 20), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if on else GameTheme.MOON_FAINT)
+	if Touch.compact:
+		_draw_low(on, ink)
+		return
+	if not Touch.on:
+		draw_string(GameTheme.SIGN, Vector2(9, 20), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameTheme.MOON if on else GameTheme.MOON_FAINT)
 	JobIcon.draw(self, job, Vector2(size.x / 2 - 18, 8 - 3.0 * _lift), 0.45 if short_of_time else 1.0, spoil)
 	draw_string(GameTheme.TEXT_STRONG, Vector2(0, 62), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, ink)
 	var dim := GameTheme.MOON if on else GameTheme.MOON_DIM
@@ -63,3 +67,14 @@ func _draw() -> void:
 	if short_of_time:
 		var w := GameTheme.TEXT.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		draw_line(Vector2((size.x - w) / 2, 75), Vector2((size.x + w) / 2, 75), dim, 1.0)
+
+
+## On a phone: the picture beside the words, as low as a finger is high.
+func _draw_low(on: bool, ink: Color) -> void:
+	var mid := size.y / 2
+	JobIcon.draw(self, job, Vector2(5, mid - 18), 0.45 if short_of_time else 1.0, spoil)
+	draw_string(GameTheme.TEXT_STRONG, Vector2(46, mid - 2), label, HORIZONTAL_ALIGNMENT_LEFT, size.x - 48, 15, ink)
+	var dim := GameTheme.MOON if on else GameTheme.MOON_DIM
+	draw_string(GameTheme.TEXT, Vector2(46, mid + 14), cost, HORIZONTAL_ALIGNMENT_LEFT, size.x - 48, 13, dim)
+	if short_of_time:
+		draw_line(Vector2(46, mid + 10), Vector2(46 + GameTheme.TEXT.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, mid + 10), dim, 1.0)
