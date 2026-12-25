@@ -162,6 +162,9 @@ func _on_places_wanted() -> void:
 
 func _on_night_wanted(id: String, night: int) -> void:
 	audio.cue("menu_open")
+	if id == Village.FARM:
+		_open_scene(Village.FARM_SCENE)
+		return
 	Shutters.through(self, func() -> void:
 		if night == 0:
 			_choose_place(id)
@@ -275,6 +278,9 @@ func open_places() -> void:
 			survived[-1] = survived[-1] or Journal.medal(id, n) > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
 			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "buttons": buttons})
+	if Village.has_farm():
+		list.append({"id": Village.FARM, "title": "The farmhouse", "nights": 1, "night": 1, "done": false, "begun": false, "here": false, "titles": ["The visit"],
+			"open": [true], "kept": [true], "survived": [false], "buttons": [[] as Array[int]], "line": "You are the farmer"})
 	front.open_places(list)
 
 
@@ -290,12 +296,17 @@ func _choose_place(id: String) -> void:
 
 
 func _open_duel() -> void:
+	_open_scene("res://scenes/duel.tscn")
+
+
+## What is not one of the nights here has a scene of its own.
+func _open_scene(path: String) -> void:
 	_save()
 	Shutters.through(self, func() -> void:
 		audio.stop()
 		get_viewport().disable_3d = false
 		get_window().content_scale_factor = 1.0
-		SceneSwap.swap(self, "res://scenes/duel.tscn"))
+		SceneSwap.swap(self, path))
 
 
 func _connect() -> void:

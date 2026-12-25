@@ -51,7 +51,7 @@ func _check_rules() -> void:
 	var text := DuelCheck.report()
 	print(text)
 	if DisplayServer.get_name() != "headless":
-		OS.alert(text, "Hiding")
+		OS.alert(text, "Floorboards")
 	get_tree().quit(0 if text.contains("the same as") else 1)
 
 
