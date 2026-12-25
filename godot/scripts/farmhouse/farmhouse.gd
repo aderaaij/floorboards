@@ -30,6 +30,7 @@ var _mouse_breath := false
 var _pick := 0
 var _over_for := 0.0
 var _says := ""
+var _lesson := FarmLessons.new()
 
 
 func _ready() -> void:
@@ -48,16 +49,23 @@ func _ready() -> void:
 	people.open(room)
 	lens = FarmLens.new()
 	add_child(lens)
-	lens.open(room)
-	lens.calm = _calm()
+	lens.board = 1.0
+	lens.hollow = FarmRoom.DEEP
+	lens.ceiling = FarmRoom.TALL
+	lens.stands = 1.75 * 1.9
+	lens.sits = 1.22 * 1.9
+	lens.also = []
+	lens.rest()
+	lens.snap()
 	sounds = FarmSounds.new()
 	add_child(sounds)
-	sounds.open(audio)
+	people.cued.connect(func(id: StringName, _where: Vector3) -> void: sounds.cue(String(id).trim_prefix("farm_")))
+	lens.cut.connect(func() -> void: sounds.cue("light"))
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	hud = FarmHud.new()
 	canvas.add_child(hud)
-	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.45, 0))
+	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
 	_connect()
 	_fit_pixels()
 	audio.set_on(bool(Settings.get_value("sound")))
@@ -88,10 +96,8 @@ func _calm() -> bool:
 
 
 func _on_setting(key: String) -> void:
-	if key == "calm":
-		lens.calm = _calm()
-		if visit:
-			visit.calm = _calm()
+	if key == "calm" and visit:
+		visit.calm = _calm()
 
 
 func _fit_pixels() -> void:
@@ -105,6 +111,8 @@ func _open_evening() -> void:
 	phase = &"card"
 	hud.build.visible = false
 	hud.talk.visible = false
+	lens.rest()
+	sounds.evening()
 	hud.open_card(FarmTalk.all().evening[0], FarmTalk.all().evening[1], "Get to work")
 
 
@@ -113,7 +121,10 @@ func _begin_build() -> void:
 	visit = null
 	hud.card.visible = false
 	hud.dim(0.0)
+	_lit(0.0)
 	room.show_state(state)
+	lens.rest()
+	sounds.evening()
 	refresh()
 	hud.jobs[job].grab_focus(true)
 
@@ -169,7 +180,7 @@ func work(at: Variant) -> void:
 	history.append(state)
 	state = FarmPlace.apply(state, j, at)
 	_says = ""
-	audio.play("move" if j == FarmPlace.Job.MOVE else "boards" if j == FarmPlace.Job.NAIL else "scatter")
+	sounds.job("sawdust" if str(at) == "sawdust" else String(FarmPlace.jobs()[job].id), at if at is int else at.y if at is Vector2i else state.clue_at(at) if history[-1].clues.has(at) else 7)
 	room.show_state(state)
 	refresh()
 
@@ -194,6 +205,11 @@ func restart() -> void:
 func point(index: int) -> void:
 	if phase == &"build":
 		room.point(FarmPlace.plan(state)[index] if index >= 0 else {})
+		if index >= 0:
+			FarmLessons.pointed()
+			hud.tell(FarmTalk.of("shows", FarmPlace.plan(state)[index].id))
+		else:
+			refresh()
 
 
 func refresh() -> void:
@@ -213,7 +229,7 @@ func refresh() -> void:
 		_:
 			what = "Board %d. " % (at + 1)
 	var tells: String = _says if _says else what + (FarmTalk.all().jobs[String(j.id)][1] if c.ok else c.reason)
-	hud.show_build(state, job, tells, not history.is_empty())
+	hud.show_build(state, job, tells, not history.is_empty(), FarmLessons.preparing().get("words", ""))
 
 
 # --- The visit --------------------------------------------------------------------------------------------------------------
@@ -233,18 +249,26 @@ func begin_visit() -> void:
 	visit = Visit.new(state, tries)
 	visit.calm = _calm()
 	visit.known = known.duplicate()
+	visit.times = FarmTalk.time_of
 	visit.spoke.connect(func(id: StringName) -> void: known[id] = true)
 	visit.noted.connect(func(_n: Dictionary) -> void: hud.show_notes(visit))
 	visit.ended.connect(_on_ended)
-	sounds.attach(visit)
+	_lesson = FarmLessons.new()
+	room.show_state(state)
+	_lit(0.0)
+	lens.begin(visit)
+	sounds.begin(visit, FarmPlace.CREAKING)
 	hud.begin_talk(visit)
 	hud.get_viewport().gui_release_focus()
 
 
 func answer(index: int) -> void:
-	if phase == &"visit" and not hud.covered() and index < visit.answers.size():
+	if phase == &"visit" and not hud.covered() and not visit.answers.is_empty() and index <= visit.answers.size():
 		audio.play("click", -8.0)
-		visit.answer(index)
+		if index == visit.answers.size(): # the last card is always to say nothing
+			visit.say_nothing()
+		else:
+			visit.answer(index)
 		_pick = 0
 
 
@@ -255,15 +279,15 @@ func _on_ended(how: StringName) -> void:
 		var best: String = f.get_value(ID, "best", "")
 		if best != "clean" and how != &"found":
 			f.set_value(ID, "best", String(how)))
+	if how != &"found":
+		Journal.add({"place": ID, "night": 1, "text": FarmTalk.page(how, visit.glass, tries, FarmTalk.key_of(visit.log_, visit.key)), "left": int(state.minutes_left), "medals": 0})
 
 
 func _open_result() -> void:
-	var e: Array = FarmTalk.all().ends[String(visit.over)]
+	var e := FarmTalk.ending(visit.over, visit.glass)
 	var words: String = e[1]
-	if not visit.notes.is_empty():
-		words += "\n\nHe wrote:"
-		for n in visit.notes:
-			words += "\n" + FarmTalk.of("notes", n.id)
+	for n in visit.notes: # what did it, in the order in which he wrote it down
+		words += "\n\n" + FarmTalk.why(n)
 	hud.talk.visible = false
 	if visit.over == &"found":
 		hud.open_card(e[0], words, "Back to the evening", "The same morning again")
@@ -280,7 +304,11 @@ func _on_go() -> void:
 				_begin_build()
 			else:
 				phase = &"dawn"
-				hud.open_card(FarmTalk.all().morning[0], FarmTalk.all().morning[1], "Where to hide", "The evening once more")
+				_over_for = 0.0
+				lens.rest()
+				sounds.dawn()
+				var words := FarmTalk.morning(visit.over)
+				hud.open_card(words[0], words[1], "Where to hide", "The evening once more")
 		&"dawn":
 			leave()
 
@@ -323,9 +351,12 @@ func _process(dt: float) -> void:
 	if not hud.pause.visible and not hud.settings.visible:
 		match phase:
 			&"visit":
-				visit.step(dt, _breath or _mouse_breath)
+				var by := dt * lens.pace
+				visit.step(by, _breath or _mouse_breath)
 				if phase == &"visit":
 					hud.refresh_talk(visit, _pick)
+					hud.teach(_lesson.visiting(by, visit.listening != &"", visit.folk.reduce(func(most: float, f: Dictionary) -> float: return maxf(most, f.cough), 0.0),
+						visit.holding, visit.hold, "Space").get("words", ""))
 			&"result":
 				_over_for += dt
 				if visit.over == &"found":
@@ -338,13 +369,34 @@ func _process(dt: float) -> void:
 					_hover = b
 					_says = ""
 					refresh()
-		if visit:
-			people.play(visit, dt)
-		else:
+		_show(dt)
+
+
+## The picture and the sound of this moment.
+func _show(dt: float) -> void:
+	match phase:
+		&"visit", &"result":
+			people.play(visit, dt * lens.pace)
+			lens.watch(visit, dt)
+			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
+			room.still = 0.0 if visit.clock_runs else 1.0
+			_lit(1.0 if visit.beat in [&"turn", &"table"] else float(visit.officer.mood) * 0.5)
+			sounds.below = clampf(inverse_lerp(1.6, -0.5, lens.camera.position.y), 0.0, 1.0)
+			sounds.ear = visit.officer.board
+		&"dawn":
+			_over_for += dt
+			people.morning(state, _over_for, dt)
+			lens.idle(dt)
+		_:
 			people.idle(state, dt)
-	var watched := visit if phase in [&"visit", &"result"] else null
-	lens.follow(phase, watched, dt)
-	sounds.follow(phase, watched, dt)
+			lens.idle(dt)
+
+
+func _lit(cold: float) -> void:
+	room.cold = lerpf(room.cold, cold, 0.03) if cold > 0.0 else 0.0
+	if cold == 0.0:
+		room.still = 0.0
+		room.kettle_boils = 0.4
 
 
 # --- Keys and mouse ------------------------------------------------------------------------------------------------------------
@@ -389,10 +441,10 @@ func _visit_key(k: InputEventKey) -> void:
 	if n == 0 or k.echo:
 		return
 	var key := KeyPlaces.of(k)
-	if key >= KEY_1 and key < KEY_1 + n:
+	if key >= KEY_1 and key <= KEY_1 + n:
 		answer(key - KEY_1)
 	elif key == KEY_LEFT or key == KEY_RIGHT:
-		_pick = posmod(_pick + (1 if key == KEY_RIGHT else -1), n)
+		_pick = posmod(_pick + (1 if key == KEY_RIGHT else -1), n + 1)
 	elif key == KEY_ENTER:
 		answer(_pick)
 	else:
@@ -446,9 +498,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_mouse_breath = b.pressed
 	elif phase == &"build" and b.pressed and _hover >= 0:
 		if FarmPlace.jobs()[job].job == FarmPlace.Job.MOVE:
-			for i in state.folk.size(): # first who, then where
-				if state.far(i, _hover) <= 0.0:
-					_who = i
-					refresh()
-					return
+			var who := room.folk_at(get_viewport().get_mouse_position())
+			if who >= 0: # first who, then where
+				_who = who
+				refresh()
+				return
 		work(aim())

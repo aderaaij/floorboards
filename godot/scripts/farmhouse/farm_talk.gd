@@ -8,7 +8,6 @@ extends RefCounted
 
 const FILE := "res://data/farmhouse_talk.json"
 const PLACE := "farmhouse" ## The page in the journal is kept under this.
-const WAS: Dictionary[String, String] = {"pipe": "clock", "match": "key"} ## Until the rules have the ids of the watch and its key.
 const A_WORD := 0.34 ## Seconds to read one word while looking at something else.
 
 static var _all: Dictionary = {}
@@ -22,11 +21,7 @@ static func all() -> Dictionary:
 
 ## What is said, by him or by the farmer. Empty for an id that is not there.
 static func line(id: StringName) -> String:
-	var known := String(id)
-	for old in WAS:
-		if known.begins_with(old + "_"):
-			known = WAS[old] + known.trim_prefix(old)
-	var l: Variant = all().lines.get(known, all().answers.get(known))
+	var l: Variant = all().lines.get(String(id), all().answers.get(String(id)))
 	return l.text if l is Dictionary else ""
 
 
@@ -44,7 +39,7 @@ static func of(list: String, id: StringName) -> String:
 ## How many wordings there are of one of his lines: greet_1, greet_2, ...
 static func ways(id: String) -> int:
 	var n := 0
-	while all().lines.has("%s_%d" % [WAS.get(id, id), n + 1]):
+	while all().lines.has("%s_%d" % [id, n + 1]):
 		n += 1
 	return n
 

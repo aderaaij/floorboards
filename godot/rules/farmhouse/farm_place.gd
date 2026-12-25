@@ -7,6 +7,7 @@ enum Job { NAIL, RUG, TABLE, TIDY, BLANKET, MOVE }
 const MINUTES := 14.0
 const CREAKING: Array[int] = [4, 7, 11]
 const SAWDUST := 5
+const KEY := 11 ## Where the key of his watch falls through: beside the loose board next to the window.
 const RUG_WIDE := 3
 const TABLE_FROM := 4
 const TABLE_TO := 8
@@ -135,7 +136,8 @@ static func plan(s: FarmState = null) -> Array[Dictionary]:
 	out.append(_line(&"sit", FarmState.DOOR, seat, range(seat - 3, seat + 4), [&"sawdust", &"blanket"], Visit.REACH))
 	out.append(_line(&"milk", seat, seat, [], [], -1))
 	out.append(_line(&"dresser", seat, FarmState.DRESSER, [], [&"cup"], Visit.REACH))
-	out.append(_line(&"window", FarmState.DRESSER, FarmState.WINDOW, range(9, FarmState.BOARDS), [], -1))
+	out.append(_line(&"window", FarmState.DRESSER, FarmState.WINDOW, range(9, FarmState.BOARDS), [], -1 if s.has(KEY, FarmState.Flag.RUG) else Visit.REACH))
+	out[-1]["key"] = KEY # it lies there on the rug, or falls through
 	out.append(_line(&"stove", FarmState.WINDOW, FarmState.STOVE, range(2, 6), [&"mitten"], Visit.REACH))
 	out.append(_line(&"again", FarmState.STOVE, seat, [], [], -1))
 	out.append(_line(&"turn", seat, seat, [], [], FarmState.BOARDS))

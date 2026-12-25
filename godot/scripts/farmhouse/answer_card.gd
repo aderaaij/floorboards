@@ -2,7 +2,8 @@ class_name AnswerCard
 extends Button
 ## One answer: its key, what is said, and what the farmer does for it. The price is in the deed, never in a number.
 
-const WIDE := 372.0
+const WIDE := 296.0
+const QUIET := 190.0 ## The one for saying nothing.
 
 var key := 1
 var says := ""
@@ -19,7 +20,7 @@ func _init() -> void:
 	theme_type_variation = "JobButton"
 	focus_mode = FOCUS_NONE # the keys go to the breath; numbers, and arrows with Enter, choose
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	custom_minimum_size = Vector2(WIDE, 104)
+	size = Vector2(WIDE, 112)
 
 
 func fill(key_: int, says_: String, does_: String, against_: String) -> void:
@@ -39,6 +40,6 @@ func _draw() -> void:
 	draw_multiline_string(GameTheme.SIGN, Vector2(40, y + 31), says, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 23, 1, PaperSheet.INK)
 	draw_multiline_string(GameTheme.TEXT, Vector2(40, y + 54), does, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, 2, PaperSheet.FAINT)
 	if against:
-		draw_string(GameTheme.TEXT_STRONG, Vector2(40, y + 90), against, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, PaperSheet.RED)
+		draw_string(GameTheme.TEXT_STRONG, Vector2(40, y + 94), against, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, PaperSheet.RED)
 	if lit:
 		draw_rect(Rect2(1, 1, size.x - 6, size.y - 10), PaperSheet.INK, false, 2.0)
