@@ -1,4 +1,4 @@
-// Makes icon.ico, icon.icns and icon.png from icon.svg and, for 48 pixels and less, icon_small.svg. Needs rsvg-convert, and
+// Makes icon.ico, icon.icns, icon.png and icon_ios.png from icon.svg and, for 48 pixels and less, icon_small.svg. Needs rsvg-convert, and
 // iconutil on a Mac for the icns. Run it after changing the drawing: bun godot/tools/icons.ts
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -73,6 +73,17 @@ sizes.forEach((s, i) => {
 await Bun.write(assets + "icon.ico", Buffer.concat([head, ...pictures]));
 await $`cp ${await draw(512, false)} ${assets}icon.png`;
 
+// An iPhone rounds the corners itself, and Apple wants 1024 pixels without transparency: the drawing to its edges, no shadow.
+const round = /<clipPath id="p">.*?<\/clipPath>/s, shadow = /<path [^>]*transform="translate\(0 12\)"[^>]*\/>/, rim = /<path [^>]*stroke="#9cc0d8"[^>]*\/>/;
+const soft = 'id="soft" x="-30%" y="-30%" width="160%" height="160%"'; // too tight at this size: it cuts the light of the crack
+if (![round, shadow, rim].every(r => r.test(big)) || !big.includes(soft)) throw new Error("icon.svg has changed: look at the icon for iOS again");
+await Bun.write(tmp + "/ios.svg", big.replace('viewBox="0 0 1024 1024"', 'viewBox="100 100 824 824"')
+  .replace(round, '<clipPath id="p"><path d="M100 100h824v824H100z"/></clipPath>').replace(shadow, "").replace(rim, "").replace(soft, 'id="soft" x="-60%" y="-200%" width="220%" height="500%"'));
+await $`rsvg-convert -w 1024 -h 1024 ${tmp}/ios.svg -o ${tmp}/ios.png`;
+const ios = Buffer.from(await Bun.file(tmp + "/ios.png").arrayBuffer());
+if (ios[25] !== 2) throw new Error("the icon for iOS is transparent somewhere"); // rsvg-convert leaves alpha out when all is covered
+await Bun.write(assets + "icon_ios.png", ios);
+
 if (process.platform === "darwin") {
   const set = tmp + "/icon.iconset";
   await mkdir(set);
@@ -81,4 +92,4 @@ if (process.platform === "darwin") {
   await $`iconutil -c icns ${set} -o ${assets}icon.icns`;
 }
 await rm(tmp, { recursive: true });
-console.log("icon.ico, icon.icns, icon.png");
+console.log("icon.ico, icon.icns, icon.png, icon_ios.png");

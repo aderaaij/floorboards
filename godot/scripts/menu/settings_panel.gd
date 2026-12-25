@@ -8,6 +8,7 @@ signal closed
 const WIDE := 560.0
 
 var done: WordButton
+var licences: WordButton ## Only with touch: elsewhere they lie beside the game.
 var sound: TickRow
 var sliders: Dictionary[String, ChalkSlider] = {}
 var ticks: Dictionary[String, TickRow] = {}
@@ -70,6 +71,13 @@ func _ready() -> void:
 	done.tooltip_text = "Escape"
 	done.pressed.connect(close)
 	_box.add_child(done)
+	if Touch.on:
+		var sheet := LicencesSheet.new()
+		add_child(sheet)
+		licences = WordButton.new("Licences", 20)
+		licences.pressed.connect(sheet.open)
+		_box.add_child(licences)
+		_box.move_child(licences, done.get_index())
 	if Touch.compact:
 		_two_columns(title)
 	if not Touch.on:
@@ -104,7 +112,7 @@ func _two_columns(title: Label) -> void:
 		both.add_child(side)
 	for c in _box.get_children():
 		if c != head and c != both:
-			c.reparent(right if c in [ticks.pressure, ticks.calm, ticks.hints] else left, false)
+			c.reparent(right if c in [ticks.pressure, ticks.calm, ticks.hints, licences] else left, false)
 	ticks.pressure.hint = "The clock runs while you think"
 	ticks.calm.hint = "No shaking or sudden moves"
 	ticks.hints.hint = "Help when a night goes wrong"
