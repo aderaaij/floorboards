@@ -59,14 +59,16 @@ ordered dictionaries. To compare, start the game on the other computer with `-- 
   title and at the top of the screen. After a crash the next copy waits ten seconds before it writes, and then writes everything.
 - 1 to 9, Q and E go by place on the keyboard, other letters by what is printed on them. F11 or Alt + Enter fills the screen.
 - Progress: `%APPDATA%\Godot\app_userdata\Hiding`, `~/.local/share/godot/app_userdata/Hiding`,
-  `~/Library/Application Support/Godot/app_userdata/Hiding`.
+  `~/Library/Application Support/Godot/app_userdata/Hiding`. The game was called Hiding until 0.7, and the folder keeps that name
+  (custom_user_dir_name in project.godot, with small letters for Linux): nothing had to be copied, and an older version beside it
+  finds the same progress and the same sign that the game is open. The first line of the file still says hiding-save. **Leave both.**
 
 ## To try on real computers
 
 Windows and Linux, best on a laptop without a graphics card of its own:
 
 1. Unpack the zip and start it as README.txt says. Is the warning as described? Does a virus scanner object?
-2. Icon in the folder, the taskbar and the title bar. Properties, Details: Hiding, 0.6.0.
+2. Icon in the folder, the taskbar and the title bar. Properties, Details: Floorboards, 0.7.0. With an older version played before: is the progress there?
 3. Start with `-- --check` and wait a minute or two. It should say the answers are the same.
 4. Every place, one search each, and the duel: black or missing things, stutter the second time a place is opened.
 5. Settings: low, medium, high while playing. Then auto for five minutes: does it settle?
