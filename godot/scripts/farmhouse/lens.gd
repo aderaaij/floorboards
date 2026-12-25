@@ -18,11 +18,14 @@ const HARD := 0.015 ## And the least there ever is, also when he walks faster th
 const COMES := 1.0 / 70.0 ## The push-in, in parts per second: it starts when he sits down again, long before the turn,
 const COMES_ON := 1.0 / 17.0 ## and goes on through the turn. By the time one sees that it is close, it has been going for a minute.
 const CLOSE: Array[StringName] = [&"sink", &"glass", &"push"] ## Shots that may leave out who lies quietly.
+const CRACK := 11 ## The key falls through at the left of this board,
+const CRACK_Z := -0.95 ## about here,
+const HEARS := 3.0 ## and with his eye there he sees and hears this many boards to both sides.
 const KEEPS := 7.0 ## Seconds that somebody stays in a close shot after their cough has passed, so that it does not go to and fro.
 const COMING := 0.35 ## A cough this far on brings its owner into the picture. It is more than four seconds from being heard.
 const STAYS := 4.5 ## Seconds that the picture stays with what he looked at.
 
-## The parts of a view. Where it looks (on the plane where the house is cut pane), how much it sees from top to bottom, how
+## The parts of a view. Where it looks (on the plane where the house is cut open), how much it sees from top to bottom, how
 ## far the eye is above and beside that, the angle of the lens, how deep it is still sharp, and how unsharp it gets behind that.
 enum {X, Y, TALL, LIFT, SIDE, ANGLE, DEPTH, BLUR, PARTS}
 
@@ -32,9 +35,10 @@ const SHOT_OF: Dictionary[StringName, StringName] = {
 	&"again": &"push", &"turn": &"push", &"table": &"under", &"leave": &"under",
 }
 
-var calm := false ## A plain, steady view of both floors: no close shots, no cut, no slow motion, no pulse.
+var calm: bool: ## A plain, steady view of both floors: no close shots, no cut, no slow motion, no pulse.
+	get: return Settings.get_value("calm")
 var pace := 1.0 ## How fast the visit should go by. A little under 1 at the end of the turn, which gives the player time too.
-var pane := Rect2(0, 0, 1, 1) ## The part of the window that no panel covers.
+var open := Rect2(0, 0, 1, 1) ## The part of the window that no panel covers.
 var also: Array[Vector3] = [] ## Other points that have to be seen: where the answers hang, for example.
 var aspect := 0.0 ## Width by height. 0: that of the window.
 var shot: StringName = &"whole"
@@ -43,18 +47,19 @@ var black := 0.0 ## 1: the end, after the light has fallen on them.
 var spots: Dictionary = {} ## Where things are, by name. Anything the room does not know is worked out from the boards.
 
 # The house, until a room says otherwise. The floor is at y 0 and the house is cut open at z 0.
-const BOARD := 1.0
 const BOARDS := 14
 const WALK := -1.55 ## How far back he walks,
 const SEAT := -2.8 ## and sits.
 const LIE := -1.2 ## How far back the three lie,
 const HEADS := -0.55 ## and how high they come, against the floor.
+var board := 1.0 ## How wide a board is.
 var hollow := 1.2 ## How deep it is under the floor.
 var ceiling := 5.3
-var sits := 2.6 ## How high his eyes are when he sits.
+var stands := 3.3 ## How high his eyes are,
+var sits := 2.6 ## and when he sits.
 
 var camera := Camera3D.new()
-var room: Node3D ## The FarmRoom, for its lamp and its clock.
+var key: Node3D ## The little key of his watch. Without it, the lens guesses where it is.
 
 var _now := PackedFloat64Array()
 var _speed := PackedFloat64Array()
@@ -64,6 +69,9 @@ var _ended: StringName
 var _gaze: StringName
 var _gaze_for := 0.0
 var _gaze_at := Vector3.INF
+var _key_for := 0.0
+var _key_was: Variant = null
+var _back := 0.0 ## In the shot of the key: 0 close to it, 1 back, with everybody who is in the light.
 var _push := 0.0
 var _push_speed := 0.0
 var _since := 0.0 ## Seconds since it ended.
@@ -118,26 +126,6 @@ func _ready() -> void:
 	_edges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## The room it films. Without one it films where the room would be.
-func open(room_: Node3D) -> void:
-	room = room_
-	camera.make_current()
-	rest()
-	snap()
-
-
-## Every frame, after the people have moved. phase: card, build, visit, result, dawn. visit is null outside the visit and its result.
-func follow(phase: StringName, visit: Object, dt: float) -> void:
-	if visit:
-		watch(visit, dt)
-		return
-	if _visit:
-		rest()
-		snap()
-	_take_if(&"dawn" if phase == &"dawn" else &"whole")
-	idle(dt)
-
-
 ## A new visit: the whole house, at once.
 func begin(visit: Object) -> void:
 	if _visit and _visit != visit:
@@ -154,6 +142,8 @@ func begin(visit: Object) -> void:
 	pace = 1.0
 	_gaze = &""
 	_gaze_for = INF
+	_key_was = null
+	_back = 0.0
 	_push = 0.0
 	_push_speed = 0.0
 	_since = 0.0
@@ -204,6 +194,7 @@ func watch(visit: Object, dt: float) -> void:
 		_push_speed = move_toward(_push_speed, COMES_ON if _beat == &"turn" else COMES, dt * 0.02)
 		_push = minf(1.0, _push + _push_speed * dt)
 	_follow_him(dt)
+	_follow_key(dt)
 	_choose()
 	_who(dt)
 	var want := fit(_wish(), _must(0.9), SOFT)
@@ -237,7 +228,7 @@ func on_screen(at: Vector3) -> Vector2:
 
 ## Where the middle of a board is, on the floor.
 func board_at(b: float) -> Vector3:
-	return Vector3((b + 0.5) * BOARD, 0, 0)
+	return Vector3((b + 0.5) * board, 0, 0)
 
 
 func spot(what: StringName) -> Vector3:
@@ -265,8 +256,8 @@ func fit(view: PackedFloat64Array, points: PackedVector3Array, margin: float) ->
 	var v := view.duplicate()
 	if points.is_empty():
 		return v
-	var lo := Vector2(pane.position.x * 2.0 - 1.0 + margin, 1.0 - pane.end.y * 2.0 + margin)
-	var hi := Vector2(pane.end.x * 2.0 - 1.0 - margin, 1.0 - pane.position.y * 2.0 - margin)
+	var lo := Vector2(open.position.x * 2.0 - 1.0 + margin, 1.0 - open.end.y * 2.0 + margin)
+	var hi := Vector2(open.end.x * 2.0 - 1.0 - margin, 1.0 - open.position.y * 2.0 - margin)
 	for pass_ in 7:
 		var a := Vector2(INF, INF)
 		var b := Vector2(-INF, -INF)
@@ -324,11 +315,6 @@ func _on_ended(how: StringName) -> void:
 		_take(&"left")
 
 
-func _take_if(next: StringName) -> void:
-	if shot != next:
-		_take(next)
-
-
 func _take(next: StringName) -> void:
 	shot = next
 	_for = 0.0
@@ -363,13 +349,38 @@ func _follow_him(dt: float) -> void:
 
 
 func _choose() -> void:
-	if shot == &"under" and _beat == &"leave":
+	if _beat == &"window":
+		var on_the_way: bool = _key_was in [&"rolls", &"below", &"up"]
+		if on_the_way and shot != &"key":
+			_take(&"key")
+		elif not on_the_way and shot == &"key":
+			_take(&"window")
+	elif shot == &"under" and _beat == &"leave":
 		if _visit.officer.pose == &"turn_round":
 			_take(&"door")
 		elif _for > 4.0 and _visit.officer.board < _first() - 0.5:
 			_take(&"rise")
 	elif shot == &"rise" and _visit.officer.pose == &"turn_round":
 		_take(&"door")
+
+
+## The key, and whether it is time to come back from it. Close is for the seconds in which there is nothing to do yet; before he
+## listens, everybody that he could hear is in the picture.
+func _follow_key(dt: float) -> void:
+	var now: Variant = _visit.get("key")
+	_key_for = _key_for + dt if now == _key_was else 0.0
+	_key_was = now
+	var close: bool = now == &"rolls" or now == &"below" and _key_for < 1.7
+	_back = move_toward(_back, 0.0 if close else 1.0, dt * 1.2) if shot == &"key" else 0.0
+
+
+func _key_at() -> Vector3:
+	if key and key.is_inside_tree() and key.is_visible_in_tree():
+		return key.global_position
+	var there := Vector3(CRACK * board, 0.05, CRACK_Z)
+	if _key_was == &"rolls":
+		return Vector3(12.4 * board, 0.05, WALK).lerp(there, smoothstep(0.3, 2.2, _key_for))
+	return there + Vector3(0, -hollow * smoothstep(0.0, 0.4, _key_for), 0) if _key_was == &"below" else there
 
 
 ## Does the picture stay with something he has seen?
@@ -390,12 +401,15 @@ func _who(dt: float) -> void:
 	var folk: Array = _visit.state.folk
 	var nearest := 0
 	for i in folk.size():
-		if absf(folk[i] + 0.5 - _visit.officer.board) < absf(folk[nearest] + 0.5 - _visit.officer.board):
+		if shot == &"key" and _far_from_crack(folk[i]) < _far_from_crack(folk[nearest]):
+			nearest = i
+		elif shot != &"key" and absf(folk[i] + 0.5 - _visit.officer.board) < absf(folk[nearest] + 0.5 - _visit.officer.board):
 			nearest = i
 	for i in folk.size():
 		var f: Dictionary = _visit.folk[i]
 		_needs[i] = maxf(0.0, _needs[i] - dt)
-		if not shot in CLOSE or f.cough > COMING or f.state == &"coughing" or i == nearest:
+		var in_it: bool = not shot in CLOSE and (shot != &"key" or _back > 0.0 and _far_from_crack(folk[i]) <= HEARS)
+		if in_it or f.cough > COMING or f.state == &"coughing" or i == nearest:
 			_needs[i] = KEEPS if f.cough > COMING else maxf(_needs[i], 0.5)
 		if _needs[i] <= 0.0:
 			_inside[i] = false
@@ -403,18 +417,23 @@ func _who(dt: float) -> void:
 			_inside[i] = _sees(i)
 
 
+## Boards between the crack and somebody who lies from this board on. 0: right under it.
+func _far_from_crack(b: int) -> float:
+	return maxf(0.0, maxf(b - CRACK, CRACK - b - 2.0))
+
+
 ## Is one of the three whole in the picture?
 func _sees(i: int) -> bool:
 	for p in _lies(i):
 		var at := on_screen(p)
-		if not pane.grow(-HARD).has_point(at):
+		if not open.grow(-HARD).has_point(at):
 			return false
 	return true
 
 
 func _lies(i: int) -> PackedVector3Array:
 	var b: int = _visit.state.folk[i]
-	return PackedVector3Array([Vector3(b * BOARD, HEADS, LIE), Vector3((b + 2) * BOARD, -hollow, LIE), Vector3((b + 1) * BOARD, -hollow, LIE + 0.4)])
+	return PackedVector3Array([Vector3(b * board, HEADS, LIE), Vector3((b + 2) * board, -hollow, LIE), Vector3((b + 1) * board, -hollow, LIE + 0.4)])
 
 
 func _last() -> int:
@@ -431,6 +450,7 @@ func _patience() -> float:
 		&"sink": return 1.6 # it moves by itself, over many seconds
 		&"push": return 1.2
 		&"glass": return 3.6
+		&"key": return lerpf(0.8, 1.9, _back)
 		&"under": return 2.2
 		&"rise", &"left", &"door": return 3.2
 	return 2.8
@@ -439,19 +459,13 @@ func _patience() -> float:
 ## What the shot would like to see. The rest is up to fit().
 func _wish() -> PackedFloat64Array:
 	var him := _boots().x if _visit else 7.0
-	var middle := BOARDS * BOARD * 0.5
+	var middle := BOARDS * board * 0.5
 	var table := spot(&"table").x
 	var all := ceiling + hollow
 	var v := _view(Vector2(middle, (ceiling - hollow) * 0.5), all, 1.4, 0.0)
 	if shot in [&"whole", &"rise"] or calm or _visit == null:
 		# the whole house, whatever the window is like and wherever the panels are
-		v = fit(v, [Vector3(0.1, -hollow, 0), Vector3(BOARDS * BOARD - 0.1, ceiling, 0)], 0.03)
-	if shot == &"dawn":
-		# He lifts a board, and somebody looks up.
-		var over: float = room.get("state").folk[0] + 1.0 if room else 6.0
-		if not calm:
-			v = _view(Vector2(lerpf(middle, over, 0.7), 1.1), all * lerpf(0.95, 0.72, smoothstep(0.0, 14.0, _for)), 1.6, 0.0)
-		return v
+		v = fit(v, [Vector3(0.1, -hollow, 0), Vector3(BOARDS * board - 0.1, ceiling, 0)], 0.03)
 	if calm or _visit == null:
 		return v
 	if _gazes():
@@ -487,6 +501,22 @@ func _wish() -> PackedFloat64Array:
 			v[DEPTH] = -5.6
 			v[Y] -= 0.45 * smoothstep(2.0, 14.0, _for)
 			v[BLUR] = 0.3
+		&"key":
+			# With it over the boards, through the crack, and down to whoever lies there; then back, until all are in the
+			# picture that the light falls on. One movement, and it goes through the floor as if there were none.
+			var at := _key_at()
+			var under := smoothstep(0.1, -hollow * 0.6, at.y)
+			v = _view(Vector2(at.x, lerpf(0.75, -0.25, under)), lerpf(3.4, 2.3, under), lerpf(0.9, -0.25, under), 0.0)
+			v[ANGLE] = lerpf(32.0, 44.0, under)
+			v[DEPTH] = -3.0
+			v[BLUR] = 1.0
+			if _back > 0.0:
+				var all_of_it := _view(Vector2(CRACK * board, 0.35), 3.9, -0.55, 0.0)
+				all_of_it[ANGLE] = 40.0
+				all_of_it[DEPTH] = -3.4
+				all_of_it[BLUR] = 0.8
+				for i in PARTS:
+					v[i] = lerpf(v[i], all_of_it[i], _ease(_back))
 		&"push":
 			var k := _pushed()
 			v = _view(Vector2(lerpf(_between(him), him, k * 0.6), lerpf(1.6, (sits + 0.6 - hollow) * 0.5, k)), lerpf(all * 0.94, sits + hollow + 0.7, k), lerpf(0.3, -0.5, k), 0.0)
@@ -495,7 +525,7 @@ func _wish() -> PackedFloat64Array:
 			v[DEPTH] = -3.5
 			v[BLUR] = 0.4 + 0.6 * k
 		&"under":
-			var wide := maxf(hollow + 1.7, (_last() + 2 - _first()) * BOARD * 1.1 / _aspect())
+			var wide := maxf(hollow + 1.7, (_last() + 2 - _first()) * board * 1.1 / _aspect())
 			v = _view(Vector2(_between(him), wide * 0.5 - hollow * 1.05), wide, hollow * 1.05 - wide * 0.5 - hollow * 0.6, 0.0)
 			v[ANGLE] = 46.0
 			v[DEPTH] = -3.2
@@ -545,6 +575,12 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 	for i in _needs.size():
 		if _needs[i] > 0.0 and (_inside[i] or not reached):
 			list.append_array(_lies(i))
+	if shot == &"key":
+		var crack := Vector3(CRACK * board, 0.0, CRACK_Z)
+		list.append(_key_at())
+		list.append(crack + Vector3(-0.3, 0.0, 0.0))
+		list.append(crack + Vector3(0.3, 0.75 if _back > 0.0 else 0.3, 0.0)) # and his face, when it comes down
+		return list
 	for more: float in ([0.0, _walks * ahead] if ahead > 0.0 else [0.0]):
 		var at := _boots(more)
 		list.append(at + Vector3(-0.4, 0.0, 0.3))
@@ -585,7 +621,7 @@ func _room_left(v: PackedFloat64Array) -> float:
 			points.append_array(_lies(i))
 	for p in points:
 		var n := _project(v, p)
-		least = minf(least, minf(minf(n.x - (pane.position.x * 2.0 - 1.0), pane.end.x * 2.0 - 1.0 - n.x), minf(n.y - (1.0 - pane.end.y * 2.0), 1.0 - pane.position.y * 2.0 - n.y)))
+		least = minf(least, minf(minf(n.x - (open.position.x * 2.0 - 1.0), open.end.x * 2.0 - 1.0 - n.x), minf(n.y - (1.0 - open.end.y * 2.0), 1.0 - open.position.y * 2.0 - n.y)))
 	return least
 
 
@@ -636,11 +672,6 @@ func _light(dt: float) -> void:
 		_fall.light_energy = 7.0 * _ease((_since - 0.4) / 2.4)
 		black = clampf((_since - 4.5) / 2.0, 0.0, 1.0)
 	_fall.visible = _fall.light_energy > 0.0
-	if room and "still" in room:
-		# At the turn the clock seems to stop, and the lamp loses its warmth. When he gets up, both come back.
-		var stopped := 1.0 if _visit and _beat in [&"turn", &"table"] else 0.0
-		room.set("still", move_toward(room.get("still"), stopped, dt * 0.5))
-		room.set("cold", move_toward(room.get("cold"), stopped, dt * 0.16))
 	_grade()
 
 
@@ -672,7 +703,8 @@ func _edge(dt: float) -> void:
 			holding = holding or f.state == &"holding"
 	holding = holding and _ended == &""
 	_held = lerpf(_held, 1.0 if holding else 0.0, 1.0 - exp(-dt * (2.2 if holding else 3.5)))
-	_close = move_toward(_close, 1.0 if shot == &"under" and not calm else 0.0, dt * (4.0 if shot == &"under" else 0.35))
+	var dim := 0.0 if calm else 1.0 if shot == &"under" else 0.75 if shot == &"key" and _key_was != &"rolls" else 0.0
+	_close = move_toward(_close, dim, dt * (4.0 if shot == &"under" else 0.6))
 	var shut := maxf(_held, _close)
 	_pulse = maxf(0.0, _pulse - dt * 2.2)
 	if holding:
@@ -687,7 +719,7 @@ func _edge(dt: float) -> void:
 	var push := _pushed() if shot == &"push" and not calm else 0.0
 	var base := 0.0 if _visit == null else (0.25 if calm else 0.5 + 0.25 * push)
 	_dark = lerpf(_dark, lerpf(base, 0.62 if calm else 0.93, shut), 1.0 - exp(-dt * 3.0))
-	var want := Rect2(pane.position + pane.size * 0.1, pane.size * 0.8)
+	var want := Rect2(open.position + open.size * 0.1, open.size * 0.8)
 	if shut > 0.01:
 		var close := _around(false)
 		want = Rect2(want.position.lerp(close.position, shut), want.size.lerp(close.size, shut))
@@ -713,7 +745,7 @@ func _around(face: bool) -> Rect2:
 	for i in _needs.size():
 		points.append_array(_lies(i))
 	if points.is_empty():
-		return pane
+		return open
 	if face:
 		points.append(Vector3(_boots().x, sits + 0.7, SEAT))
 	var a := Vector2(INF, INF)

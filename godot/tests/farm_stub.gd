@@ -40,6 +40,7 @@ var noise := 0.0
 var cover := 0.0
 var notes: Array = []
 var over: StringName = &""
+var key: StringName = &"his"
 
 var _row := 0
 
@@ -72,6 +73,10 @@ func step(dt: float, _holding := false) -> void:
 	var there: bool = is_equal_approx(officer.board, row[2])
 	officer.pose = row[3] if there else &"walk"
 	officer.looks_at = row[4] if there else &""
+	if beat == &"window":
+		key = &"his" if t < 76.0 else &"rolls" if t < 78.6 else &"below" if t < 86.0 else &"back"
+		if there and key == &"below":
+			officer.pose = &"kneel" if t < 81.6 else &"peer" if t < 83.2 else &"stand"
 	officer.mood = 1.0 if beat in [&"turn", &"leave"] else 0.2
 	hold = 1.0
 	var holds := false
