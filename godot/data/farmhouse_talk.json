@@ -9,7 +9,7 @@
 		"sit": "Sits down and opens his notebook. Then he listens",
 		"milk": "Asks for a glass of milk",
 		"dresser": "Wants to look at the dresser. Then he listens",
-		"window": "Goes to the window, and drops a match",
+		"window": "Winds his watch at the window, and drops the key",
 		"stove": "Goes to the kettle, if you let him, and listens",
 		"again": "Sits down again, and asks about the floor",
 		"turn": "Says nothing, and listens longer than one breath",
@@ -21,7 +21,7 @@
 		"sit": "He sees the floor round his chair, and hears who breathes there",
 		"milk": "You walk these boards. The pump is loud",
 		"dresser": "He counts the cups, unless you bring him something",
-		"window": "It shines through the boards here, on whoever lies there",
+		"window": "It falls through here. He kneels and looks after it",
 		"stove": "He sees what lies beside the stove",
 		"again": "The same boards, once more",
 		"turn": "He hears all three now. Breathe when he sets something down",
@@ -318,36 +318,6 @@
 			"text": "You make jokes when I count.",
 			"cue": "still"
 		},
-		"pipe_1": {
-			"who": "officer",
-			"text": "From here one sees everybody who comes.",
-			"cue": "still"
-		},
-		"pipe_2": {
-			"who": "officer",
-			"text": "A good window. You stand here often, I think.",
-			"cue": "still"
-		},
-		"pipe_3": {
-			"who": "officer",
-			"text": "Your yard is all mud. You must hardly go out.",
-			"cue": "still"
-		},
-		"match_1": {
-			"who": "officer",
-			"text": "Oh. My match. It has gone between the boards.",
-			"cue": "match"
-		},
-		"match_2": {
-			"who": "officer",
-			"text": "I have dropped my match. Did you hear it land?",
-			"cue": "match"
-		},
-		"match_3": {
-			"who": "officer",
-			"text": "My match. Your floor has eaten it.",
-			"cue": "match"
-		},
 		"ask_kettle_1": {
 			"who": "officer",
 			"text": "Your kettle has something to say. Shall I?",
@@ -592,6 +562,101 @@
 			"who": "officer",
 			"text": "You can rest soon. Only the table is left.",
 			"cue": "still"
+		},
+		"clock_1": {
+			"who": "officer",
+			"text": "Your clock is slow. Or my watch is fast.",
+			"cue": "look_up"
+		},
+		"clock_2": {
+			"who": "officer",
+			"text": "I set my watch by yours. One should agree on the time.",
+			"cue": "look_up"
+		},
+		"clock_3": {
+			"who": "officer",
+			"text": "Four minutes between us. Who is right, I wonder?",
+			"cue": "look_up"
+		},
+		"key_1": {
+			"who": "officer",
+			"text": "Oh. My little key.",
+			"cue": "look_down"
+		},
+		"key_2": {
+			"who": "officer",
+			"text": "There it goes. I heard it land.",
+			"cue": "look_down"
+		},
+		"key_rug_1": {
+			"who": "officer",
+			"text": "There. A rug is a kind thing.",
+			"cue": "look_down"
+		},
+		"key_rug_2": {
+			"who": "officer",
+			"text": "It lies on the rug. How lucky I am.",
+			"cue": "look_down"
+		},
+		"ask_key_1": {
+			"who": "officer",
+			"text": "It lies there, in the light. How do we get it?",
+			"cue": "look_down"
+		},
+		"ask_key_2": {
+			"who": "officer",
+			"text": "I can see it shine. What would you do?",
+			"cue": "look_down"
+		},
+		"key_back_1": {
+			"who": "officer",
+			"text": "There it is. Thank you. I would have missed it.",
+			"cue": "smile"
+		},
+		"key_back_2": {
+			"who": "officer",
+			"text": "Now I can wind it again. Thank you.",
+			"cue": "smile"
+		},
+		"to_wire_1": {
+			"who": "officer",
+			"text": "You have done this before, I think.",
+			"cue": "still"
+		},
+		"to_wire_2": {
+			"who": "officer",
+			"text": "How handy you are.",
+			"cue": "still"
+		},
+		"to_gone_1": {
+			"who": "officer",
+			"text": "Gone. It is strange how quickly you say that.",
+			"cue": "still"
+		},
+		"to_gone_2": {
+			"who": "officer",
+			"text": "As you say. I will remember where it is.",
+			"cue": "still"
+		},
+		"to_own_key_1": {
+			"who": "officer",
+			"text": "It fits. And your own clock?",
+			"cue": "smile"
+		},
+		"to_own_key_2": {
+			"who": "officer",
+			"text": "You give me your time. That is kind.",
+			"cue": "smile"
+		},
+		"to_look_there_1": {
+			"who": "officer",
+			"text": "No. Nobody. Only the rain.",
+			"cue": "look_up"
+		},
+		"to_look_there_2": {
+			"who": "officer",
+			"text": "I see nothing. But I am glad that you look out too.",
+			"cue": "look_up"
 		}
 	},
 	"answers": {
@@ -658,6 +723,22 @@
 		"old_house": {
 			"text": "The house is old.",
 			"does": "Think first. No noise, but he watches your face"
+		},
+		"wire": {
+			"text": "I have a bit of wire.",
+			"does": "Fetch it and fish. It scratches loudly, over their heads"
+		},
+		"gone": {
+			"text": "Then it is gone.",
+			"does": "At once. He keeps thinking about it"
+		},
+		"own_key": {
+			"text": "Take the key of my clock.",
+			"does": "Slowly. Your clock will stop early"
+		},
+		"look_there": {
+			"text": "Who is that on the road?",
+			"does": "He looks out. She pushes it up, if no cough is coming"
 		}
 	},
 	"quiet": [
@@ -690,8 +771,8 @@
 			"It creaks {where}. Twice now."
 		],
 		"light": [
-			"Something moved in the light {where}.",
-			"The match fell deep {where}."
+			"Something moved down there, in the light.",
+			"Beside my key, something breathes."
 		],
 		"cough": [
 			"A cough {where}. Not his.",
@@ -720,6 +801,10 @@
 		"lie_mice": [
 			"The wind, he says. The wind does not breathe.",
 			"The wind, he says. I heard no wind."
+		],
+		"lie_gone": [
+			"Gone, he says. The floor says otherwise.",
+			"Only earth, he says. I heard it breathe."
 		]
 	},
 	"why": {
@@ -729,12 +814,13 @@
 		"blanket": "The second blanket was still on the chair.",
 		"nails": "The new nails shone. The rug or the table would have covered them.",
 		"board": "A board creaked twice {where}. A nail or the rug keeps it quiet.",
-		"light": "His match shone on somebody {where}. Nobody should lie there, or the rug should.",
+		"light": "He looked after his key, and saw somebody breathe {where}. Hold on, lie elsewhere, or use the rug.",
 		"cough": "He heard a cough {where}. Hold their breath, or make a louder noise.",
 		"breath": "He listened, and somebody breathed {where}. Hold their breath when he goes still.",
 		"gasp": "They held their breath too long. Let go sooner, best under a noise.",
 		"lie": "What you said did not fit what he saw in the room.",
-		"lie_mice": "You said it was the wind, and he had heard somebody."
+		"lie_mice": "You said it was the wind, and he had heard somebody.",
+		"lie_gone": "You said it was gone, and he had heard somebody."
 	},
 	"ends": {
 		"clean": [

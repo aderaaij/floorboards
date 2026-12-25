@@ -19,6 +19,7 @@ var _miss: Dictionary = {}
 func play(s: FarmState, seed_: int, calm := false) -> Visit:
 	visit = Visit.new(s, seed_)
 	visit.calm = calm
+	visit.times = FarmTalk.time_of
 	_rng.seed = seed_ * 7919 + 13
 	var guard := 0
 	while visit.over == &"" and guard < 9000:
