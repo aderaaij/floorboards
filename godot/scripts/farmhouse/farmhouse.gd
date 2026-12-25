@@ -1,0 +1,454 @@
+class_name FarmHouse
+extends Node
+## Runs the farmhouse: a card, the evening, the visit, how it ended, the morning after. The rules are in FarmPlace and Visit, the picture
+## in FarmRoom, FarmPeople and FarmLens, the sound in FarmSounds, the words in FarmHud and FarmTalk.
+
+const ID := "farmhouse"
+
+static var known: Dictionary = {} ## His lines that were heard already: he says them faster. For as long as the game runs.
+static var kept: FarmState ## The room as it was left, when somebody comes back in the same session.
+
+var phase: StringName = &"card" ## card, build, visit, result, dawn
+var state: FarmState
+var history: Array[FarmState] = []
+var job := 0
+var visit: Visit
+var tries := 0
+
+var room: FarmRoom
+var people: FarmPeople
+var lens: FarmLens
+var sounds: FarmSounds
+var audio: GameAudio
+var hud: FarmHud
+
+var _at := 7 ## The board that the keyboard points at.
+var _who := 0
+var _hover := -1
+var _breath := false
+var _mouse_breath := false
+var _pick := 0
+var _over_for := 0.0
+var _says := ""
+
+
+func _ready() -> void:
+	Progress.start()
+	get_tree().auto_accept_quit = false
+	get_window().min_size = Vector2i(1024, 640)
+	get_window().size_changed.connect(_fit_pixels)
+	audio = GameAudio.new()
+	add_child(audio)
+	state = kept if kept else FarmPlace.new_game()
+	room = FarmRoom.new()
+	add_child(room)
+	room.build(state)
+	people = FarmPeople.new()
+	add_child(people)
+	people.open(room)
+	lens = FarmLens.new()
+	add_child(lens)
+	lens.open(room)
+	lens.calm = _calm()
+	sounds = FarmSounds.new()
+	add_child(sounds)
+	sounds.open(audio)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	hud = FarmHud.new()
+	canvas.add_child(hud)
+	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.45, 0))
+	_connect()
+	_fit_pixels()
+	audio.set_on(bool(Settings.get_value("sound")))
+	SettingsPanel.apply_fullscreen()
+	Settings.bus.changed.connect(_on_setting)
+	_open_evening()
+
+
+func _connect() -> void:
+	hud.job_picked.connect(choose)
+	hud.undo_pressed.connect(undo)
+	hud.restart_pressed.connect(restart)
+	hud.come_pressed.connect(begin_visit)
+	hud.line_pointed.connect(point)
+	hud.answer_picked.connect(answer)
+	hud.go_pressed.connect(_on_go)
+	hud.other_pressed.connect(_on_other)
+	hud.menu_pressed.connect(set_paused.bind(true))
+	hud.pause_closed.connect(set_paused.bind(false))
+	hud.again_pressed.connect(func() -> void:
+		set_paused(false)
+		begin_visit() if phase in [&"visit", &"result"] else _begin_build())
+	hud.places_pressed.connect(leave)
+
+
+func _calm() -> bool:
+	return bool(Settings.get_value("calm"))
+
+
+func _on_setting(key: String) -> void:
+	if key == "calm":
+		lens.calm = _calm()
+		if visit:
+			visit.calm = _calm()
+
+
+func _fit_pixels() -> void:
+	if is_inside_tree():
+		Graphics.fit()
+
+
+# --- The evening -----------------------------------------------------------------------------------------------------------
+
+func _open_evening() -> void:
+	phase = &"card"
+	hud.build.visible = false
+	hud.talk.visible = false
+	hud.open_card(FarmTalk.all().evening[0], FarmTalk.all().evening[1], "Get to work")
+
+
+func _begin_build() -> void:
+	phase = &"build"
+	visit = null
+	hud.card.visible = false
+	hud.dim(0.0)
+	room.show_state(state)
+	refresh()
+	hud.jobs[job].grab_focus(true)
+
+
+func choose(index: int) -> void:
+	if phase != &"build":
+		return
+	job = index
+	_says = ""
+	audio.play("click", -8.0)
+	refresh()
+
+
+## What the job in hand would be done to, with the board under the mouse or the one the keyboard is at.
+func aim() -> Variant:
+	var b := _hover if _hover >= 0 else _at
+	match FarmPlace.jobs()[job].job:
+		FarmPlace.Job.NAIL:
+			return b
+		FarmPlace.Job.RUG:
+			return clampi(b - 1, 1, FarmState.BOARDS - FarmPlace.RUG_WIDE)
+		FarmPlace.Job.TABLE:
+			return clampi(b - 1, FarmPlace.TABLE_FROM, FarmPlace.TABLE_TO)
+		FarmPlace.Job.TIDY:
+			var best := &""
+			for c in state.clues:
+				if best == &"" or absi(state.clue_at(c) - b) < absi(state.clue_at(best) - b):
+					best = c
+			return best
+		FarmPlace.Job.BLANKET:
+			return _nearest(b) if _hover >= 0 else _who
+	return Vector2i(_who, clampi(b, FarmState.HOLLOW.x, FarmState.HOLLOW.y - 1))
+
+
+func _nearest(board: int) -> int:
+	var best := 0
+	for i in state.folk.size():
+		if state.far(i, board) < state.far(best, board):
+			best = i
+	return best
+
+
+func work(at: Variant) -> void:
+	if phase != &"build":
+		return
+	var j: int = FarmPlace.jobs()[job].job
+	var c := FarmPlace.check(state, j, at)
+	if not c.ok:
+		_says = c.reason
+		audio.play("no")
+		refresh()
+		return
+	history.append(state)
+	state = FarmPlace.apply(state, j, at)
+	_says = ""
+	audio.play("move" if j == FarmPlace.Job.MOVE else "boards" if j == FarmPlace.Job.NAIL else "scatter")
+	room.show_state(state)
+	refresh()
+
+
+func undo() -> void:
+	if phase == &"build" and not history.is_empty():
+		state = history.pop_back()
+		audio.play("undo")
+		room.show_state(state)
+		refresh()
+
+
+func restart() -> void:
+	if phase == &"build" and not history.is_empty():
+		history.append(state) # undo brings the work back
+		state = FarmPlace.new_game()
+		room.show_state(state)
+		audio.play("undo")
+		refresh()
+
+
+func point(index: int) -> void:
+	if phase == &"build":
+		room.point(FarmPlace.plan(state)[index] if index >= 0 else {})
+
+
+func refresh() -> void:
+	if phase != &"build":
+		return
+	var j := FarmPlace.jobs()[job]
+	var at: Variant = aim()
+	var c := FarmPlace.check(state, j.job, at)
+	var what := ""
+	match j.job:
+		FarmPlace.Job.TIDY:
+			what = FarmTalk.of("clues", at) + ". "
+		FarmPlace.Job.BLANKET:
+			what = FarmTalk.of("folk", FarmPlace.FOLK[at].id) + ". "
+		FarmPlace.Job.MOVE:
+			what = FarmTalk.of("folk", FarmPlace.FOLK[_who].id) + ". "
+		_:
+			what = "Board %d. " % (at + 1)
+	var tells: String = _says if _says else what + (FarmTalk.all().jobs[String(j.id)][1] if c.ok else c.reason)
+	hud.show_build(state, job, tells, not history.is_empty())
+
+
+# --- The visit --------------------------------------------------------------------------------------------------------------
+
+func begin_visit() -> void:
+	if hud.covered() and phase == &"build":
+		return
+	kept = state
+	phase = &"visit"
+	tries += 1
+	_breath = false
+	_mouse_breath = false
+	_over_for = 0.0
+	hud.card.visible = false
+	hud.dim(0.0)
+	room.point({})
+	visit = Visit.new(state, tries)
+	visit.calm = _calm()
+	visit.known = known.duplicate()
+	visit.spoke.connect(func(id: StringName) -> void: known[id] = true)
+	visit.noted.connect(func(_n: Dictionary) -> void: hud.show_notes(visit))
+	visit.ended.connect(_on_ended)
+	sounds.attach(visit)
+	hud.begin_talk(visit)
+	hud.get_viewport().gui_release_focus()
+
+
+func answer(index: int) -> void:
+	if phase == &"visit" and not hud.covered() and index < visit.answers.size():
+		audio.play("click", -8.0)
+		visit.answer(index)
+		_pick = 0
+
+
+func _on_ended(how: StringName) -> void:
+	phase = &"result"
+	_over_for = 0.0
+	Progress.change(func(f: ConfigFile) -> void:
+		var best: String = f.get_value(ID, "best", "")
+		if best != "clean" and how != &"found":
+			f.set_value(ID, "best", String(how)))
+
+
+func _open_result() -> void:
+	var e: Array = FarmTalk.all().ends[String(visit.over)]
+	var words: String = e[1]
+	if not visit.notes.is_empty():
+		words += "\n\nHe wrote:"
+		for n in visit.notes:
+			words += "\n" + FarmTalk.of("notes", n.id)
+	hud.talk.visible = false
+	if visit.over == &"found":
+		hud.open_card(e[0], words, "Back to the evening", "The same morning again")
+	else:
+		hud.open_card(e[0], words, "Lift the board", "Back to the evening")
+
+
+func _on_go() -> void:
+	match phase:
+		&"card":
+			_begin_build()
+		&"result":
+			if visit.over == &"found":
+				_begin_build()
+			else:
+				phase = &"dawn"
+				hud.open_card(FarmTalk.all().morning[0], FarmTalk.all().morning[1], "Where to hide", "The evening once more")
+		&"dawn":
+			leave()
+
+
+func _on_other() -> void:
+	if phase == &"result" and visit.over == &"found":
+		begin_visit()
+	else:
+		_begin_build()
+
+
+func leave() -> void:
+	kept = state
+	audio.play("click", -4.0)
+	Shutters.through(self, func() -> void:
+		sounds.stop()
+		SceneSwap.swap(self, "res://scenes/main.tscn"))
+
+
+func quit() -> void:
+	if not Shutters.leave(get_tree()):
+		return
+	Settings.write()
+	process_mode = PROCESS_MODE_DISABLED
+	sounds.stop()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud:
+		quit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_breath = false # the key comes up elsewhere
+		_mouse_breath = false
+	elif what == NOTIFICATION_EXIT_TREE and Settings.bus.changed.is_connected(_on_setting):
+		Settings.bus.changed.disconnect(_on_setting)
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.1)
+	if not hud.pause.visible and not hud.settings.visible:
+		match phase:
+			&"visit":
+				visit.step(dt, _breath or _mouse_breath)
+				if phase == &"visit":
+					hud.refresh_talk(visit, _pick)
+			&"result":
+				_over_for += dt
+				if visit.over == &"found":
+					hud.dim(smoothstep(0.4, 1.8, _over_for) * 0.92)
+				if _over_for > 2.0 and not hud.card.visible:
+					_open_result()
+			&"build":
+				var b := room.board_at(get_viewport().get_mouse_position()) if get_viewport().gui_get_hovered_control() == null else -1
+				if b != _hover:
+					_hover = b
+					_says = ""
+					refresh()
+		if visit:
+			people.play(visit, dt)
+		else:
+			people.idle(state, dt)
+	var watched := visit if phase in [&"visit", &"result"] else null
+	lens.follow(phase, watched, dt)
+	sounds.follow(phase, watched, dt)
+
+
+# --- Keys and mouse ------------------------------------------------------------------------------------------------------------
+
+func set_paused(on: bool) -> void:
+	if on == hud.pause.visible:
+		return
+	hud.pause.visible = on
+	_breath = false
+	audio.cue("menu_open" if on else "menu_close")
+	if not on and phase == &"visit":
+		hud.get_viewport().gui_release_focus()
+
+
+func _input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null:
+		return
+	if KeyPlaces.fullscreen(k):
+		Settings.put("fullscreen", DisplayServer.window_get_mode() < DisplayServer.WINDOW_MODE_FULLSCREEN)
+		SettingsPanel.apply_fullscreen()
+		get_viewport().set_input_as_handled()
+		return
+	if k.keycode == KEY_ESCAPE and k.pressed and not k.echo and not hud.settings.visible:
+		set_paused(not hud.pause.visible)
+		get_viewport().set_input_as_handled()
+		return
+	if phase == &"visit" and k.keycode == KEY_SPACE and not (k.pressed and hud.covered()):
+		_breath = k.pressed
+		get_viewport().set_input_as_handled()
+		return
+	if not k.pressed or hud.covered():
+		return
+	if phase == &"visit":
+		_visit_key(k)
+	elif phase == &"build":
+		_build_key(k)
+
+
+func _visit_key(k: InputEventKey) -> void:
+	var n := visit.answers.size()
+	if n == 0 or k.echo:
+		return
+	var key := KeyPlaces.of(k)
+	if key >= KEY_1 and key < KEY_1 + n:
+		answer(key - KEY_1)
+	elif key == KEY_LEFT or key == KEY_RIGHT:
+		_pick = posmod(_pick + (1 if key == KEY_RIGHT else -1), n)
+	elif key == KEY_ENTER:
+		answer(_pick)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## Numbers take a job, left and right point at a board, up and down at one of the three, Enter does it. Tab goes round the rest.
+func _build_key(k: InputEventKey) -> void:
+	var key := KeyPlaces.of(k)
+	var on_list := hud.lines.any(func(b: Button) -> bool: return b.has_focus())
+	if KeyPlaces.undo(k):
+		undo()
+	elif key >= KEY_1 and key < KEY_1 + hud.jobs.size() and not k.echo:
+		choose(key - KEY_1)
+		hud.jobs[job].grab_focus(true)
+	elif on_list:
+		return
+	elif key == KEY_LEFT or key == KEY_RIGHT:
+		var by := 1 if key == KEY_RIGHT else -1
+		_hover = -1
+		_says = ""
+		if FarmPlace.jobs()[job].job == FarmPlace.Job.MOVE:
+			var to := state.folk[_who] + by
+			while to >= FarmState.HOLLOW.x and to < FarmState.HOLLOW.y and not FarmPlace.check(state, FarmPlace.Job.MOVE, Vector2i(_who, to)).ok:
+				to += by
+			if to >= FarmState.HOLLOW.x and to < FarmState.HOLLOW.y:
+				work(Vector2i(_who, to))
+		else:
+			_at = clampi(_at + by, 0, FarmState.BOARDS - 1)
+		refresh()
+	elif key == KEY_UP or key == KEY_DOWN:
+		_who = posmod(_who + (1 if key == KEY_DOWN else -1), state.folk.size())
+		_says = ""
+		refresh()
+	elif key == KEY_ENTER or key == KEY_SPACE:
+		if not hud.jobs.any(func(b: Button) -> bool: return b.has_focus()) and get_viewport().gui_get_focus_owner():
+			return # Undo, or the door
+		if FarmPlace.jobs()[job].job != FarmPlace.Job.MOVE and not k.echo:
+			work(aim())
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	var b := e as InputEventMouseButton
+	if b == null or b.button_index != MOUSE_BUTTON_LEFT or hud.covered():
+		return
+	if phase == &"visit":
+		_mouse_breath = b.pressed
+	elif phase == &"build" and b.pressed and _hover >= 0:
+		if FarmPlace.jobs()[job].job == FarmPlace.Job.MOVE:
+			for i in state.folk.size(): # first who, then where
+				if state.far(i, _hover) <= 0.0:
+					_who = i
+					refresh()
+					return
+		work(aim())

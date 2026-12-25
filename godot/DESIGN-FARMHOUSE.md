@@ -93,4 +93,20 @@ scripts/farmhouse/people.gd (FarmPeople: officer, farmer, three below; play(visi
 scripts/farmhouse/lens.gd (FarmLens: the camera and everything that makes hearts beat: sinking through the floor, focus, slow, light; number 6)
 scripts/farmhouse/sounds.gd (FarmSounds: listens to the Visit's signals and values; number 5)
 scripts/farmhouse/farmhouse.gd (the scene: phases title card, build, visit, result, dawn; the screens; puts all of it together; number 10)
+
+### What the contract became in code (the skeleton; everything here can be called now)
+- One board is one metre: board b goes from x = b to b + 1, the floor is y = 0, the hollow goes down to -1.25, the back wall is z = -4, the cut z = 0. FarmRoom.WALK and LIE
+  say where people walk and lie. Room spots: door, his_chair, my_chair, stove, dresser, window, milk, kettle, cup, mitten, sawdust, blanket, folk_0 to folk_2.
+- FarmState: FarmState.Flag, his_chair(), my_chair(), rug(), creaks(board), shows_nails(board), far(who, board), clue_at(clue).
+- FarmPlace: aims are a leftmost board (nail, rug, table), a clue (tidy), a number (blanket) or Vector2i(who, board) (move). plan(state) gives {id, from, at, path, sees, clues, listens}.
+- Visit.step(dt, holding), answer(index), foresee(index) -> {path, creaks, him, cover, secs, against}: what an answer will do, for showing before it is chosen.
+  Also to be read: question, holding, listening (soon, now), listen_left, reach, kettle, glass, winded(), creaked(board), log_. calm and known are set before the first step.
+- officer.pose: outside, enter, wipe, walk, shift (a board gave), sit, write, look_up, wait, stand, still (is about to listen), listen, pipe, strike, stoop, warm, pen_down, glass_up,
+  lean, point, turn_round, nod. looks_at: door, farmer, floor, notebook, window, pipe, dresser, stove, ahead. farmer.pose: stand, think, walk, pump, reach, kettle, sit. does: at_once, slow, fetch, poke, scrape.
+- beats: arrive, sit, milk, dresser, window, stove, again, turn, leave, or table when it is lost. heard(kind): step, creak, cough, gasp, breath, knock, wipe, chair, pump, rain, kettle, match, laugh,
+  poke, scrape, glass, pipe. notes: sawdust, blanket, cup, mitten, lie, nails, board, light, cough, gasp, breath.
+- FarmRoom.build/show_state/point/board_at/spot; FarmPeople.open(room), idle(state, dt), play(visit, dt); FarmLens.open(room), follow(phase, visit, dt), on_screen(at), calm;
+  FarmSounds.open(audio), attach(visit), follow(phase, visit, dt), stop(). follow gets a null visit outside the visit and its result.
+- Words: FarmTalk.line(id), does(id), of(list, id). His lines are id_1, id_2 and so on; Visit.WAYS says how many there are of each.
+
 Each part must run by itself with a stub Visit until the others are there. Calm: longer rings, no slow motion, no heartbeat shake. All by keyboard.
