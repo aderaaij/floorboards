@@ -44,6 +44,8 @@ func _ready() -> void:
 
 
 func words() -> String:
+	if place.has("words"):
+		return place.words
 	if place.done:
 		return "Survived all %d nights" % place.nights
 	return "Night %d of %d" % [place.night, place.nights] if place.begun else "%d nights, not begun" % place.nights

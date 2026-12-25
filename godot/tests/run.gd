@@ -6,7 +6,7 @@ const FILES: Array[String] = ["test_loads.gd", "test_golden.gd", "test_nights.gd
 	"test_haystack_rules.gd", "test_haystack_nights.gd", "test_horse_rules.gd", "test_horse_nights.gd", "test_well_patrols.gd", "test_well_mouth.gd", "test_well_preview.gd", "test_barrel_patrols.gd", "test_saves.gd", "test_safe_saves.gd", "test_play_saves.gd", "test_play_keys.gd", "test_quit.gd", "test_night_book.gd", "test_hay_crawl.gd",
 	"test_duel_yard.gd", "test_duel_search.gd",
 	"test_duel_net.gd", "test_duel_people.gd", "test_duel_awards.gd", "test_duel_play.gd", "test_duel_same.gd", "test_sound.gd", "test_platform.gd", "test_two_copies.gd",
-	"test_foretold.gd", "test_promises.gd", "test_par.gd", "test_hints.gd", "test_journal.gd", "test_film.gd"]
+	"test_foretold.gd", "test_promises.gd", "test_par.gd", "test_hints.gd", "test_journal.gd", "test_film.gd", "test_farm_visit.gd"]
 
 
 ## A script error only ends the function it is in, so the test around it would go on and look fine.
