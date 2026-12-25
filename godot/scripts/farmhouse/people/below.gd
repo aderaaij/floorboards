@@ -33,6 +33,7 @@ var near_boots := 0.0 ## 0 to 1: how close he stands.
 var lit := 0.0 ## The floor is open.
 var free := false ## He has gone.
 var hold_to: Array[Vector3] = [NOWHERE, NOWHERE] ## Something for each hand to hold on to, in the world: another hand, or a child.
+var finger_at := NOWHERE ## Something small that they reach for, with one finger.
 var hush_other := NOWHERE ## A mouth that is not their own.
 
 var _shine: ShaderMaterial
@@ -49,6 +50,7 @@ var _flip := 1.0
 var _look_is := Vector2.ZERO
 var _q := PackedVector3Array()
 var _cover := 0.0
+var _rise := 0.0 ## Up on an elbow.
 
 
 func _ready() -> void:
@@ -156,17 +158,13 @@ func _build_old() -> void:
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.4), mid + Vector3(side * 0.13, -0.02, 0.008)), Vector3(0.015, 0.034, 0.022), 5, 8, OLD_SKIN * 0.94)
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.5), mid + Vector3(side * 0.05, -0.022, 0.12)), Vector3(0.024, 0.009, 0.008), 4, 8, OLD_SKIN * 0.88) # the years under the eyes
 			k.bar(mid + Vector3(side * 0.03, -0.035, 0.137), mid + Vector3(side * 0.048, -0.075, 0.12), 0.0035, 0.002, 4, OLD_SKIN * 0.82)
-			k.bar(mid + Vector3(side * 0.09, 0.0, 0.092), mid + Vector3(side * 0.108, 0.012, 0.074), 0.0022, 0.0015, 4, OLD_SKIN * 0.8)
-			k.bar(mid + Vector3(side * 0.09, -0.008, 0.092), mid + Vector3(side * 0.108, -0.012, 0.074), 0.0022, 0.0015, 4, OLD_SKIN * 0.8)
-		for y: float in [0.052, 0.066]:
-			k.bar(mid + Vector3(-0.045, y, 0.122), mid + Vector3(0.045, y, 0.122), 0.002, 0.002, 4, OLD_SKIN * 0.87)
 		k.bar(mid + Vector3(0, 0.012, 0.13), mid + Vector3(0, -0.03, 0.152), 0.011, 0.015, 7, OLD_SKIN * 1.01)
 		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, 0.12, -0.085)), Vector3(0.055, 0.052, 0.052), 6, 10, OLD_HAIR * 0.94, 0.08, 2) # tied up in a knot
 		for i in 5:
 			Folk.lock(k, mid + Vector3(-0.08 + 0.04 * i, 0.115, 0.075), mid + Vector3(-0.1 + 0.05 * i, 0.125, -0.02), 0.024, OLD_HAIR * (0.93 + 0.03 * (i % 3)))
 		Folk.lock(k, mid + Vector3(0.09, 0.08, 0.08), mid + Vector3(0.115, 0.0, 0.1), 0.012, OLD_HAIR))
 	eyes_ = FarmFace.make(_rig.head, _part, _eye_part, Vector3(0, 0.142, 0.14), {"skin": OLD_SKIN, "iris": Color("6b7f8a"), "brow": OLD_HAIR * 0.8, "lips": Color("97797a"),
-		"apart": 0.05, "size": 0.0195, "bend": 3.2, "mouth": -0.068, "wide": 0.05, "brow_thick": 0.7})
+		"apart": 0.051, "size": 0.0225, "bend": 3.2, "mouth": -0.068, "wide": 0.05, "brow_thick": 0.7})
 	_face = Face.make(_rig.head, _part, Vector3.ZERO, 0.05, 0.01, 3.0, HAIR, HAIR, HAIR)
 	_face.visible = false
 
@@ -262,7 +260,7 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	var r := roll + 0.12 * _fear * (1.0 if who == Who.HIDER else 0.4)
 	var front := (Vector3.UP * cos(r) + Vector3.BACK * sin(r))
 	front = (front - up * front.dot(up)).normalized()
-	position = at
+	position = at + Vector3(0, 0.3 * _rise, 0)
 	rotation = Vector3.ZERO
 	var long := 0.62
 	_rig.transform = Transform3D(Basis(up.cross(front), up, front), Vector3(0, 0.15, 0) - up * long)
@@ -322,8 +320,15 @@ func _hands(_p: PackedVector3Array) -> void:
 	var mouth := eyes_.position + Vector3(0, -0.066, 0.022)
 	var here := _rig.global_transform.affine_inverse()
 	var held := [false, false]
+	_rise = lerpf(_rise, 1.0 if finger_at.is_finite() else 0.0, 0.07)
+	if finger_at.is_finite():
+		var i := 1 if _flip < 0.0 or who == Who.CHILD else 0 # the arm on top. The child has only one hand with fingers
+		var to := here * finger_at
+		var way := (to - _rig.chest_at * Vector3(-0.1 if i == 0 else 0.1, 0.2, 0)).normalized()
+		arms.reach(i, to - way * 0.075, way, Vector3(0.6 if i == 0 else -0.6, 0, -0.5), &"point")
+		held[i] = true
 	for i in 2:
-		if hold_to[i].is_finite():
+		if hold_to[i].is_finite() and not held[i]:
 			var to := here * hold_to[i]
 			if to.distance_to(_rig.chest_at.origin + Vector3(0, 0.2, 0)) < 0.62:
 				var way := (to - _rig.chest_at * Vector3(-0.1 if i == 0 else 0.1, 0.2, 0)).normalized()

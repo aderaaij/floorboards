@@ -22,6 +22,7 @@ var shape: StringName = &"rest"
 var tap := PackedFloat32Array([0, 0, 0, 0, 0]) ## Added to the shape, for a finger that does something of its own.
 var slip := PackedFloat32Array([0, 0, 0, 0, 0]) ## How far each finger of a glove has been pulled, 0 to 1.
 var gloved := false
+var knitted := false ## In a mitten, that does not close all the way.
 
 var _roots: Array[Node3D] = []
 var _tips: Array[Node3D] = []
@@ -37,6 +38,7 @@ func build(part: Callable, skin: Color, glove := Color.TRANSPARENT, mitten := fa
 		k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -palm * 0.5, 0)), Vector3(thick * 0.62, palm * 0.62, wide * 0.54), 6, 9, skin, 0.03, 2)
 		k.ball(Transform3D(Basis.IDENTITY, Vector3(-side * thick * 0.25, -palm * 0.38, wide * 0.3)), Vector3(thick * 0.55, palm * 0.4, wide * 0.24), 5, 7, skin * 0.97)
 		k.bar(Vector3(0, 0.012, 0), Vector3(0, -palm * 0.3, 0), thick * 0.72, thick * 0.8, 8, skin * 0.97)))
+	knitted = mitten
 	if mitten:
 		_skin[0].queue_free()
 		_skin.clear()
@@ -92,7 +94,7 @@ func settle(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 13.0)
 	for i in 5:
 		_now[i] = lerpf(_now[i], float(want[i]), k)
-		var c := clampf(_now[i] + tap[i], -0.15, 1.1)
+		var c := clampf(_now[i] + tap[i], -0.15, 0.4 if knitted else 1.1)
 		if i < 4:
 			var fan := (1.5 - i) * 0.07 * (1.0 - minf(c, 1.0))
 			_roots[i].basis = Basis(Vector3.BACK, -side * c * 1.45) * Basis(Vector3.RIGHT, -fan)
