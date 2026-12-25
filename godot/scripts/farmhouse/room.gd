@@ -528,7 +528,7 @@ func _process(dt: float) -> void:
 		if _grain_life[i] <= 0.0:
 			continue
 		var p := _grain_at[i]
-		_grain_speed[i] = _grain_speed[i].lerp(Vector3(sin(_time * 1.3 + i) * 0.05, -0.20 - 0.10 * (i % 5) * 0.4, 0), 1.0 - exp(-dt * 1.6))
+		_grain_speed[i] = _grain_speed[i].lerp(Vector3(sin(_time * 1.3 + i) * 0.05, -0.10 - 0.42 * MeshKit.rnd(i, 6, 90), 0), 1.0 - exp(-dt * 1.6))
 		p += _grain_speed[i] * dt
 		_grain_life[i] -= dt * 0.17
 		if p.y < GROUND + 0.05:
