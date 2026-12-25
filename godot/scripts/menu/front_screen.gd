@@ -239,15 +239,16 @@ func _whispered() -> void:
 func _place_signs() -> void:
 	var put: Array[Rect2] = []
 	var order := signs.duplicate()
-	order.sort_custom(func(a: PlaceSign, b: PlaceSign) -> bool: return village.where(a.place.id)[0].x < village.where(b.place.id)[0].x)
+	order.sort_custom(func(a: PlaceSign, b: PlaceSign) -> bool: return village.where(a.place.id)[0].y < village.where(b.place.id)[0].y)
 	for s: PlaceSign in order:
 		var at := village.where(s.place.id)[0] * _ratio()
 		var r := Rect2(clampf(at.x - PlaceSign.WIDE / 2, 10.0, size.x - PlaceSign.WIDE - 10.0), clampf(at.y + 6.0, 90.0, size.y - 210.0), PlaceSign.WIDE, 140)
 		for other in put:
+			var both := r.intersection(other)
+			if both.size.x > 0.0 and both.size.x < 60.0: # a small step aside is enough
+				r.position.x = clampf(r.position.x + (both.size.x + 6.0) * signf(r.position.x - other.position.x), 10.0, size.x - PlaceSign.WIDE - 10.0)
 			if r.intersects(other):
-				r.position.y = other.end.y + 8.0 if r.position.y >= other.position.y else r.position.y
-				if r.intersects(other):
-					r.position.x = other.end.x + 8.0
+				r.position.y = other.end.y + 8.0
 		put.append(r)
 		s.position = r.position.round()
 

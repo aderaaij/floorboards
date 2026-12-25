@@ -162,8 +162,8 @@ func _on_places_wanted() -> void:
 
 func _on_night_wanted(id: String, night: int) -> void:
 	audio.cue("menu_open")
-	if id == FarmHouse.ID:
-		_open_scene("res://scenes/farmhouse.tscn")
+	if id == Village.FARM:
+		_open_scene(Village.FARM_SCENE)
 		return
 	Shutters.through(self, func() -> void:
 		if night == 0:
@@ -278,9 +278,10 @@ func open_places() -> void:
 			survived[-1] = survived[-1] or Journal.medal(id, n) > 0
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
 			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "buttons": buttons})
-	var best := String(Progress.current().get_value(FarmHouse.ID, "best", "")) # a scene of its own, and one visit long
-	list.append({"id": FarmHouse.ID, "title": "The farmhouse", "nights": 1, "night": 1, "done": best != "", "begun": false, "here": false, "titles": ["The visit"], "open": [true],
-		"kept": [true], "survived": [best != ""], "buttons": [[] as Array[int]], "words": {"": "You are the farmer", "clean": "He liked the milk"}.get(best, "He will come again")})
+	if Village.has_farm():
+		var best := String(Progress.current().get_value(FarmHouse.ID, "best", "")) # a scene of its own, and one visit long
+		list.append({"id": FarmHouse.ID, "title": "The farmhouse", "nights": 1, "night": 1, "done": best != "", "begun": false, "here": false, "titles": ["The visit"], "open": [true],
+			"kept": [true], "survived": [best != ""], "buttons": [[] as Array[int]], "line": {"": "You are the farmer", "clean": "He liked the milk"}.get(best, "He will come again")})
 	front.open_places(list)
 
 
@@ -299,6 +300,7 @@ func _open_duel() -> void:
 	_open_scene("res://scenes/duel.tscn")
 
 
+## What is not one of the nights here has a scene of its own.
 func _open_scene(path: String) -> void:
 	_save()
 	Shutters.through(self, func() -> void:

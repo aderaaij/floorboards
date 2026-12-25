@@ -16,14 +16,14 @@ const out = `${here}/build/${version}`;
 
 type System = { id: string; preset: string; file: string; start: string; arch: RegExp };
 const systems: System[] = [
-  { id: "mac", preset: "macOS", file: "Hiding.app", arch: /universal binary with 2 architectures/, start: `Double-click Hiding. If it is still in the Downloads folder, drag it to Applications first.
+  { id: "mac", preset: "macOS", file: "Floorboards.app", arch: /universal binary with 2 architectures/, start: `Double-click Floorboards. If it is still in the Downloads folder, drag it to Applications first.
 
 The first time, your Mac says that Apple could not check the app. That is because it was not
 signed with a paid Apple account. Click Done, not Move to Trash. Then open System Settings,
-Privacy & Security, scroll down, and click Open Anyway next to Hiding. You have to do this once.
+Privacy & Security, scroll down, and click Open Anyway next to Floorboards. You have to do this once.
 
 Needs macOS 11 or later, on an Apple or an Intel processor.` },
-  { id: "windows", preset: "Windows", file: "Hiding.exe", arch: /PE32\+ executable.*x86-64/, start: `Unpack the zip first: right-click it, Extract All. Then double-click Hiding.exe. There is nothing
+  { id: "windows", preset: "Windows", file: "Floorboards.exe", arch: /PE32\+ executable.*x86-64/, start: `Unpack the zip first: right-click it, Extract All. Then double-click Floorboards.exe. There is nothing
 to install.
 
 The first time, Windows may say that it protected your PC, because it does not know this program.
@@ -33,18 +33,18 @@ hesitate at a new program that hardly anybody has: that is a guess, not somethin
 
 Needs Windows 10 or later, 64 bits. If the picture stays black or the game stops at once, update
 the driver of your graphics card, or start it like this from a command prompt in this folder:
-    Hiding.exe --rendering-driver opengl3` },
-  { id: "linux", preset: "Linux", file: "Hiding.x86_64", arch: /ELF 64-bit.*x86-64/, start: `Unpack the zip and double-click Hiding.x86_64, or run ./Hiding.x86_64 in a terminal. If nothing
+    Floorboards.exe --rendering-driver opengl3` },
+  { id: "linux", preset: "Linux", file: "Floorboards.x86_64", arch: /ELF 64-bit.*x86-64/, start: `Unpack the zip and double-click Floorboards.x86_64, or run ./Floorboards.x86_64 in a terminal. If nothing
 happens, the file may not be allowed to run yet: right-click it, Properties, Permissions, allow
 running it as a program, or type
-    chmod +x Hiding.x86_64
+    chmod +x Floorboards.x86_64
 There is nothing to install.
 
 Needs a 64 bits system with glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35, SteamOS 3). If the picture stays black, try
-    ./Hiding.x86_64 --rendering-driver opengl3` },
+    ./Floorboards.x86_64 --rendering-driver opengl3` },
 ];
 
-const readme = (s: System) => `HIDING ${version}
+const readme = (s: System) => `FLOORBOARDS ${version}
 
 Build a hiding place before the patrol comes. For one player, or two against each other.
 
@@ -69,6 +69,7 @@ WHERE THINGS ARE KEPT
 
 Your progress and settings are in
     ${{ mac: "~/Library/Application Support/Godot/app_userdata/Hiding", windows: "%APPDATA%\\Godot\\app_userdata\\Hiding", linux: "~/.local/share/godot/app_userdata/Hiding" }[s.id]}
+The folder still has the first name of the game, so nobody loses anything.
 To remove the game, throw away what was in the zip, and that folder.
 The game goes on the internet only when you choose to play the duel online.
 
@@ -150,7 +151,7 @@ function resources(exe: Buffer): Map<number, number> {
 
 async function build(s: System, names: string[]): Promise<void> {
   console.log(`\n${s.preset}`);
-  const folder = `${out}/Hiding ${version} ${s.preset}`;
+  const folder = `${out}/Floorboards ${version} ${s.preset}`;
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
   const app = `${folder}/${s.file}`;
@@ -161,16 +162,18 @@ async function build(s: System, names: string[]): Promise<void> {
   await Bun.write(folder + "/README.txt", s.id === "windows" ? readme(s).replaceAll("\n", "\r\n") : readme(s));
   await $`cp ${here}/CREDITS.md ${folder}/CREDITS.md`;
   await Bun.write(folder + "/LICENCES.txt", licences);
-  if (s.id === "linux") await $`cp ${here}/assets/icon.png ${folder}/hiding.png`;
+  if (s.id === "linux") await $`cp ${here}/assets/icon.png ${folder}/floorboards.png`;
 
   // Is it what it should be?
-  const inside = s.id === "mac" ? app + "/Contents/MacOS/Hiding" : app;
+  const inside = s.id === "mac" ? app + "/Contents/MacOS/Floorboards" : app;
   const type = (await $`file ${inside}`.text()).trim();
   check(s.arch.test(type), type.split("\n")[0]!.replace(folder + "/", ""));
   const program = Buffer.from(await Bun.file(inside).arrayBuffer());
-  const pack = unpack(s.id === "mac" ? Buffer.from(await Bun.file(app + "/Contents/Resources/Hiding.pck").arrayBuffer()) : program);
+  const pack = unpack(s.id === "mac" ? Buffer.from(await Bun.file(app + "/Contents/Resources/Floorboards.pck").arrayBuffer()) : program);
   for (const must of ["project.binary", "CREDITS.md", "assets/fonts/OFL.txt", "scenes/main.tscn.remap", "scenes/duel.tscn.remap", "scripts/platform/keeper.gdc"])
     check(pack.has(must), "has " + must);
+  const settings = pack.get("project.binary")!;
+  check(holds(settings, "Godot/app_userdata/Hiding") && holds(settings, "godot/app_userdata/Hiding"), "keeps progress where it always was");
   const strange = [...pack.keys()].filter(f => /(^|\/)(tests|tools|build|research|relay|node_modules)\/|DESIGN|PLATFORMS|\.ts$|\.psd$|~$/.test(f));
   check(strange.length === 0, `${pack.size} files, none that do not belong${strange.length ? ": " + strange.join(", ") : ""}`);
   const sources = [...pack.keys()].filter(f => f.endsWith(".gd"));
@@ -178,7 +181,7 @@ async function build(s: System, names: string[]): Promise<void> {
   if (s.id === "windows") {
     const kinds = resources(program);
     check((kinds.get(3) ?? 0) >= 6 && kinds.has(14) && kinds.has(16), `${kinds.get(3)} sizes of the icon, and a version`);
-    check(holds(program, "ProductName") && holds(program, version + ".0"), "says it is Hiding " + version);
+    check(holds(program, "ProductName") && holds(program, version + ".0"), "says it is Floorboards " + version);
   }
   if (s.id === "mac") {
     const plist = await $`plutil -p ${app}/Contents/Info.plist`.text();
@@ -195,7 +198,7 @@ async function build(s: System, names: string[]): Promise<void> {
   }
   check(leaks.length === 0, `no name or folder of whoever built it, also not in ${pack.size} unpacked files${leaks.length ? ": " + leaks.join(", ") : ""}`);
 
-  const zip = `${out}/Hiding-${version}-${s.id}.zip`;
+  const zip = `${out}/Floorboards-${version}-${s.id}.zip`;
   await rm(zip, { force: true });
   await $`zip -X -r -y -q -9 ${zip} ${folder.slice(out.length + 1)}`.cwd(out);
   const listed = (await $`unzip -Z1 ${zip}`.text()).trim().split("\n");
@@ -222,8 +225,10 @@ for (const s of wanted) {
 }
 if (wanted.some(s => s.id === "mac") && process.platform === "darwin") {
   console.log("\nThe finished Mac app");
-  const r = await $`${out}/${"Hiding " + version + " macOS"}/Hiding.app/Contents/MacOS/Hiding --headless --audio-driver Dummy -- --check --fresh`.nothrow().quiet();
-  check(r.exitCode === 0, r.stdout.toString().trim().split("\n").slice(-2).join(" "));
+  const r = await $`${out}/${"Floorboards " + version + " macOS"}/Floorboards.app/Contents/MacOS/Floorboards --headless --audio-driver Dummy -- --check --fresh`.nothrow().quiet();
+  const last = r.stdout.toString().trim().split("\n").slice(-3);
+  check(r.exitCode === 0, last.slice(0, -1).join(" "));
+  check(last.at(-1)!.endsWith("/Godot/app_userdata/Hiding"), "looks for progress in the folder it always had");
 }
 console.log(problems.length ? `\n${problems.length} PROBLEMS\n` + problems.join("\n") : "\nAll good.");
 process.exit(problems.length ? 1 : 0);

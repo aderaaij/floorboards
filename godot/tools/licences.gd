@@ -3,7 +3,7 @@ extends SceneTree
 
 
 func _init() -> void:
-	print("Hiding is made with Godot Engine.\n\n", Engine.get_license_text(), "\n\nParts of it are by others:\n")
+	print("Floorboards is made with Godot Engine.\n\n", Engine.get_license_text(), "\n\nParts of it are by others:\n")
 	for c: Dictionary in Engine.get_copyright_info():
 		print(c.name)
 		for p: Dictionary in c.parts:

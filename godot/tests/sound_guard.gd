@@ -3,7 +3,7 @@ extends SceneTree
 ## bus. That can crash Godot 4.8 (see AudioBuses), too seldom to wait for, so the cause is tested and not the crash.
 ## test_sound.gd starts this as a game of its own, because it needs frames.
 
-const FRAMES := 1500
+const FRAMES := 2000
 const PHASES: Array[String] = ["brief", "build", "arriving", "search", "found", "build", "search", "survived", "brief", "end", "duel_start", "duel_build", "duel_search"]
 const PLACES: Array[String] = ["well", "barrel", "haystack", "horse", "nowhere_yet"]
 
@@ -13,6 +13,8 @@ var was := {}
 var wrong := {}
 var buses := 0
 var started := 0
+var farm: FarmSounds
+var visit: Object
 
 
 func _process(_dt: float) -> bool:
@@ -37,6 +39,7 @@ func _process(_dt: float) -> bool:
 		wrong["buses came or went"] = true
 	print("RESULT ", JSON.stringify({"wrong": wrong.keys(), "started": started, "frames": frames}))
 	audio.stop()
+	farm.stop()
 	return false
 
 
@@ -55,6 +58,30 @@ func _play() -> void:
 	if frames % 50 == 0:
 		audio.air.event("owl_1", -20.0)
 	Settings.put("music", 0.4 + 0.1 * (frames % 3))
+	_farmhouse()
+
+
+## The minute of the farmhouse, twice as fast, with the camera going up and down through the floor.
+func _farmhouse() -> void:
+	if farm == null:
+		farm = FarmSounds.new()
+		root.add_child(farm)
+		visit = load("res://tests/farm_visit_stub.gd").new()
+		farm.begin(visit, visit.CREAKY)
+	visit.step(2.0 / 60.0)
+	farm.below = 0.5 + 0.5 * sin(frames * 0.01)
+	if frames % 40 == 0:
+		farm.point(frames / 40 % 14, frames % 80 == 0)
+		farm.job(FarmSounds.JOBS.keys()[frames / 40 % FarmSounds.JOBS.size()])
+	if frames % 25 == 0:
+		farm.cue(FarmSounds.KINDS.keys()[frames / 25 % FarmSounds.KINDS.size()])
+	if absf(visit.now - 50.4) < 0.02: # in the turn, with the breath held
+		if farm._loops.clock.playing or farm._db["Rain"] > -79.0 or farm._db["Low Note"] > -79.0:
+			wrong["the turn is not silent"] = true
+		if farm._dulled < 1.0 or farm._db["Heart"] < -1.0:
+			wrong["a held breath does not take the world away"] = true
+	if absf(visit.now - 59.5) < 0.02 and not farm._loops.clock.playing:
+		wrong["the clock does not go on when he has left"] = true
 
 
 func _look() -> void:

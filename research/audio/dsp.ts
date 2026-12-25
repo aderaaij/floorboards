@@ -13,6 +13,8 @@ export const smooth = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x);
 /** Chance that comes out the same every time. */
 export class Dice {
 	constructor(private s: number) { this.s = (s * 2654435761) >>> 0 || 1; }
+	/** Begins again, for a sound that has to come out the same whatever was made before it. */
+	again(name: string) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); this.s = h >>> 0 || 1; }
 	next() {
 		this.s = (this.s + 0x6d2b79f5) >>> 0;
 		let t = this.s;

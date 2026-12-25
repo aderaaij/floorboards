@@ -2,6 +2,7 @@
 // Seams of the loops, loudness and peaks as they come out of the ogg, equal length of layers, and how the tails end.
 import { readdirSync, statSync } from "fs";
 import { SR, Stereo, above, loudest, loudness, read, todb } from "./dsp";
+import { LOOPS as FARM } from "./farm";
 import { PIECES } from "./music";
 import { clashes } from "./score";
 
@@ -16,12 +17,12 @@ function seam(s: Stereo) {
 	} return worst;
 }
 const lengths: Record<string, number> = {}; let size = 0;
-const list = [...readdirSync(DIR + "music").filter(f => f.endsWith(".ogg")).map(f => "music/" + f), ...LOOPS.map(l => l + ".ogg")];
+const list = [...readdirSync(DIR + "music").filter(f => f.endsWith(".ogg")).map(f => "music/" + f), ...LOOPS.map(l => l + ".ogg"), ...FARM.filter(l => l !== "ears" /* never played to its end */).map(l => `farm/${l}.ogg`)];
 for (const f of list) {
-	const { s } = read(DIR + f), once = /found|survived|morning|dawn/.test(f), name = f.replace(/^music\/|\.ogg$/g, ""); lengths[name] = s.n; size += statSync(DIR + f).size;
+	const { s } = read(DIR + f), once = /found|survived|morning|dawn/.test(f), name = f.replace(/^(music|farm)\/|\.ogg$/g, ""); lengths[name] = s.n; size += statSync(DIR + f).size;
 	bends[1] = 0; const q = once ? NaN : seam(s), peak = todb(s.peak()), end = todb(Math.max(...s.l.subarray(s.n - 400).map(Math.abs)));
 	console.log(`${name.padEnd(18)} ${(s.n / SR).toFixed(2).padStart(7)} s ${loudness(s).toFixed(1)} LUFS, loudest 3 s ${loudest(s, 3).toFixed(1)}, peak ${peak.toFixed(1)}, above 5 kHz ${above(s, 5000).toFixed(0)}${once ? ", ends at " + end.toFixed(0) : ", seam " + q.toFixed(2) + " (" + todb(bends[1]).toFixed(0) + " dB)"}`);
-	if (peak > -1) no("too high"); if (!once && q > 1.2) no("a corner at the seam"); if (once && end > -50) no("cut off");
+	if (peak > -1) no("too high"); if (!once && q > 1.2 && !(/stove|kettle/.test(f) && bends[1] < 0.004) /* less than their own crackle */) no("a corner at the seam"); if (once && end > -50) no("cut off");
 }
 for (const [name, make] of Object.entries(PIECES)) {
 	const p = make(), n = Object.keys(p.stems).map(k => lengths[k]); if (new Set(n).size > 1) no(name + ": layers of different length");
