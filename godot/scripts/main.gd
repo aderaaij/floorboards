@@ -64,7 +64,7 @@ var hand: TouchHand ## Only for fingers.
 func _ready() -> void:
 	Progress.start()
 	get_tree().auto_accept_quit = false
-	get_window().min_size = Vector2i(1024, 640)
+	get_window().min_size = Vector2i(1024, 640) if not Touch.on else Vector2i(Touch.shape() * 0.5)
 	get_window().size_changed.connect(_fit_pixels)
 	Touch.settle(get_window())
 	rig = CameraRig.new()

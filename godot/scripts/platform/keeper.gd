@@ -198,7 +198,7 @@ func _place_window() -> void:
 		return
 	if Touch.on:
 		var full := DisplayServer.screen_get_usable_rect(w.current_screen)
-		var by := minf(DisplayServer.screen_get_scale(w.current_screen), minf(full.size.x * 0.96 / Touch.shape().x, full.size.y * 0.9 / Touch.shape().y))
+		var by := minf(maxf(2.0, DisplayServer.screen_get_scale(w.current_screen)), minf(full.size.x * 0.96 / Touch.shape().x, full.size.y * 0.9 / Touch.shape().y))
 		w.size = Vector2i((Touch.shape() * by).round())
 		w.position = full.position + (full.size - w.size) / 2
 		return

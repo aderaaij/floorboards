@@ -378,6 +378,7 @@ func _run() -> void:
 	await until("the title", func() -> bool: return current_scene != null and current_scene.is_node_ready())
 	m = current_scene
 	await frames(4)
+	ok(root.size == Vector2i(Touch.shape() * 2.0), "the window keeps the shape of the phone: %s" % root.size)
 	look()
 	for b: BaseButton in m.front.find_children("*", "BaseButton", true, false):
 		ok(not b.is_visible_in_tree() or not name_of(b) in ["Two players", "Quit"], "'%s' is not on a phone" % name_of(b))
