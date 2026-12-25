@@ -284,7 +284,7 @@ func _on_ended(how: StringName) -> void:
 		if best != "clean" and how != &"found":
 			f.set_value(ID, "best", String(how)))
 	if how != &"found":
-		Journal.add({"place": ID, "night": 1, "text": FarmTalk.page(how, visit.glass, tries), "left": int(state.minutes_left), "medals": 0})
+		Journal.add({"place": ID, "night": 1, "text": FarmTalk.page(how, visit.glass, tries, FarmTalk.key_of(visit.log_, visit.key)), "left": int(state.minutes_left), "medals": 0})
 
 
 func _open_result() -> void:
