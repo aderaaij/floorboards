@@ -279,7 +279,7 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 
 	# calm lies loose, a held breath lies as straight as a board, and a cough rolls them up
 	var curl := ((0.3 if who == Who.CHILD else 0.12) + 0.1 * _fear) * (1.0 - 0.8 * _tight) + 0.85 * _coming
-	var p := _stretched(curl)
+	var p := _stretched(curl * (1.0 - 0.6 * _cover)) # a blanket holds them down
 	p[BodyRig.CHEST_TURN] += Vector3(0.05 * _fear + 0.13 * _jerk - 0.1 * _tight, 0, 0)
 	if _q.is_empty():
 		_q = p
