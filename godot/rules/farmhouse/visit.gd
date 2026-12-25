@@ -28,13 +28,16 @@ const FASTEST := 0.13
 const WARNING := 3.0 ## Before he listens he goes still.
 const OPEN := 0.5 ## Seconds of breathing before he hears it: time to press the key.
 const PACE := 1.0 ## Boards per second.
+const SMALL := 2 ## Which of the three is the child.
 const NEAR: Array[float] = [1.0, 0.72, 0.38, 0.14, 0.0]
 
 ## How many ways there are to say each of his lines. The words are in data/farmhouse_talk.json, as id_1, id_2 and so on.
 const WAYS: Dictionary[StringName, int] = {
-	&"greet": 2, &"sits": 2, &"ask_alone": 2, &"ask_milk": 2, &"thanks_milk": 2, &"no_milk": 2, &"ask_dresser": 2, &"at_dresser": 2, &"ask_cups": 2,
-	&"brought": 2, &"pipe": 2, &"match": 2, &"ask_kettle": 2, &"at_stove": 2, &"back": 2, &"ask_floor": 2, &"turn": 2, &"laughs": 2, &"not_funny": 2,
-	&"silence": 3, &"clean": 2, &"suspicious": 2, &"found": 2, &"creak": 2,
+	&"greet": 3, &"sits": 3, &"ask_alone": 3, &"ask_milk": 3, &"thanks_milk": 3, &"no_milk": 3, &"ask_dresser": 3, &"at_dresser": 3, &"ask_cups": 3,
+	&"brought": 3, &"clock": 3, &"key": 2, &"key_rug": 2, &"ask_key": 2, &"key_back": 2, &"ask_kettle": 3, &"at_stove": 3, &"back": 3, &"ask_floor": 3, &"turn": 3,
+	&"laughs": 2, &"not_funny": 2, &"silence": 3, &"clean": 3, &"suspicious": 2, &"found": 2, &"creak": 3, &"cough": 3, &"breath": 2, &"gasp": 2, &"aside": 4, &"praise": 2,
+	&"to_alone": 3, &"to_sister": 2, &"to_one_glass": 2, &"to_two_glasses": 2, &"to_mother": 2, &"to_mice": 2, &"to_old_house": 2,
+	&"to_wire": 2, &"to_gone": 2, &"to_own_key": 2, &"to_look_there": 2,
 }
 
 var t := 0.0
@@ -59,6 +62,9 @@ var listen_left := 0.0 ## Seconds until he does, or until he stops.
 var reach := 0 ## How many boards away he hears a breath while he listens.
 var kettle := false ## It sings.
 var glass := false ## He has something to put down.
+var key: StringName = &"his" ## The small key of his watch: his, rolls, below, rug, up (on the floor again), or back, with him.
+var clock_runs := true ## The farmer's clock. It stops at the turn, and earlier when its own key was given away.
+var times := Callable() ## A line's id to the seconds it takes to read. The words are not known here; without it every line is as long.
 var calm := false ## Set before the first step: longer rings.
 var known: Dictionary = {} ## Lines that were heard in an earlier try: he says them faster. id -> true
 var log_: Array[Array] = [] ## [t, what, which], for the tests and for the morning after.
@@ -74,13 +80,14 @@ var _noises: Array[Dictionary] = [] ## {kind, loud, from, till, rise, below}
 var _creaked: Dictionary[int, int] = {}
 var _ring := RING
 var _winded := false
-var _said_alone := false
+var _said_alone := false ## And nothing has shown yet that it is not so.
 var _cup_gone := false
 var _last_heard := -9.0
 var _breath_told := false
 var _open_for := 0.0
 var _done := false ## After the turn nothing is written down any more.
 var _poked := false
+var _talks_till := 0.0
 
 
 func _init(state_: FarmState, seed_: int = 0) -> void:
@@ -96,10 +103,9 @@ func _init(state_: FarmState, seed_: int = 0) -> void:
 		_say(&"sits"), _ask(&"alone"), _listen(2.6),
 		_beat(&"milk"), _ask(&"milk"),
 		_beat(&"dresser"), _ask(&"dresser"),
-		_beat(&"window"), _walk(FarmState.WINDOW), _noise(&"kettle", 0.85, 999.0, FarmState.STOVE, 4.0), _pose(&"pipe", 3.0, &"window"), _say(&"pipe"),
-		_noise(&"match", 0.3, 0.6, 12), _pose(&"strike", 1.6, &"pipe"), _say(&"match"), _pose(&"stoop", 2.6, &"floor"), _light(), _look(range(9, FarmState.BOARDS), []),
-		_beat(&"stove"), _ask(&"kettle"),
-		_beat(&"again"), _walk(seat), _noise(&"chair", 0.75, 1.0, seat), _pose(&"sit", 1.6, &"notebook"), _say(&"back"), _ask(&"floor"), _pose(&"write", 4.0, &"notebook"),
+		_beat(&"window"), _walk(FarmState.WINDOW), _pose(&"watch", 2.2, &"clock"), _say(&"clock"), _pose(&"wind", 2.4, &"watch"), _call(_slips), _pose(&"slip", 2.6, &"floor"), {"do": &"key"},
+		_beat(&"stove"), _noise(&"kettle", 0.85, 999.0, FarmState.STOVE, 3.0), _pose(&"stand", 1.5, &"stove"), _ask(&"kettle"),
+		_beat(&"again"), _walk(seat), _noise(&"chair", 0.75, 1.0, seat), _pose(&"sit", 1.6, &"notebook"), _say(&"back"), _ask(&"floor"), _pose(&"write", 1.0, &"notebook"), _say(&"aside"), _pose(&"write", 2.0, &"notebook"),
 		{"do": &"turn"},
 	]
 
@@ -130,9 +136,6 @@ static func _noise(kind: StringName, loud: float, secs: float, board: int, rise 
 static func _look(floor_: Array, clues: Array) -> Dictionary:
 	return {"do": &"look", "floor": floor_, "clues": clues}
 
-static func _light() -> Dictionary:
-	return {"do": &"light"}
-
 static func _call(what: Callable) -> Dictionary:
 	return {"do": &"call", "what": what}
 
@@ -155,6 +158,10 @@ func _choices(ask: StringName) -> Array[Dictionary]:
 			out = [{"id": &"go_on", "does": &"at_once"}, {"id": &"bring", "does": &"fetch"}, {"id": &"dust", "does": &"slow"}]
 		&"cups":
 			out = [{"id": &"joke", "does": &"at_once"}, {"id": &"mother", "does": &"slow"}, loud]
+		&"key":
+			out = [{"id": &"wire", "does": &"fetch"}, {"id": &"gone", "does": &"at_once"}, {"id": &"own_key", "does": &"slow"}]
+			if state.far(SMALL, FarmPlace.KEY) <= 1.0:
+				out.append({"id": &"look_there", "does": &"look_there"})
 		&"kettle":
 			out = [{"id": &"leave_it", "does": &"at_once"}, {"id": &"take_off", "does": &"fetch"}]
 		&"floor":
@@ -172,10 +179,16 @@ func foresee(index: int) -> Dictionary:
 	match answers[index].id:
 		&"alone":
 			f.against = _against()
-		&"mice":
-			for n in notes:
-				if n.id in [&"cough", &"gasp", &"breath"]:
-					f.against = n.id
+		&"mice", &"gone":
+			f.against = _heard_them()
+		&"wire":
+			f.path = _boards(me, FarmState.DRESSER) + _boards(FarmState.DRESSER, FarmPlace.KEY) + _boards(FarmPlace.KEY, state.my_chair())
+			f.cover = 0.65
+			f.secs = 5.0
+		&"look_there":
+			f.cover = 0.72
+			f.secs = 5.0
+			f.against = &"cough" if folk[SMALL].cough >= COMING else &"" # she cannot do it now
 		&"scrape", &"poke":
 			f.cover = 0.8
 			f.secs = 3.0
@@ -201,6 +214,14 @@ func foresee(index: int) -> Dictionary:
 		if state.creaks(b) and not state.has(b, FarmState.Flag.RUG) and not f.creaks.has(b):
 			f.creaks.append(b)
 	return f
+
+
+## What he has heard from below and written down, or &"".
+func _heard_them() -> StringName:
+	for n in notes:
+		if n.id in [&"cough", &"gasp", &"breath"]:
+			return n.id
+	return &""
 
 
 ## The clue that shows he does not live alone: whatever still lies about.
@@ -238,14 +259,31 @@ func answer(index: int) -> void:
 		next.append(_pose(&"wait", 2.4, &"farmer"))
 		_feel(0.05)
 	next.append({"do": &"reply", "id": id})
+	if WAYS.has(StringName("to_" + id)) and not id in [&"wire", &"look_there"]:
+		next.append(_say(StringName("to_" + id)))
 	match id:
 		&"alone":
 			_said_alone = true
 			next.append(_call(_doubt))
 		&"mice":
 			next.append(_call(func() -> void:
-				if notes.any(func(n: Dictionary) -> bool: return n.id in [&"cough", &"gasp", &"breath"]):
+				if _heard_them() != &"":
 					_note(&"lie", &"mice", roundi(officer.board))))
+		&"wire":
+			_feel(-0.04)
+			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.4, &"dresser"), _walk(FarmPlace.KEY), _noise(&"wire", 0.65, 5.0, FarmPlace.KEY), _pose(&"wire", 5.0, &"floor"), _call(_key_back)]
+			_chores.append_array([_walk(mine), _noise(&"chair", 0.65, 0.9, mine), _pose(&"sit", 0.2, &"officer")])
+			next.append_array([_say(&"to_wire"), {"do": &"until_key"}, _say(&"key_back")])
+		&"gone":
+			next.append(_call(func() -> void:
+				if _heard_them() != &"":
+					_note(&"lie", &"gone", FarmPlace.KEY)))
+			_feel(0.14)
+		&"own_key":
+			_feel(-0.1)
+			clock_runs = false
+		&"look_there":
+			next.append_array([_noise(&"rain", 0.72, 5.0, FarmState.WINDOW), _pose(&"look_out", 3.0, &"window"), _call(_push_up), _say(&"to_look_there"), {"do": &"key_up"}])
 		&"poke", &"scrape":
 			_feel(0.16 if _poked else 0.08) # he looks up, and the second time he keeps looking
 			_poked = true
@@ -278,7 +316,7 @@ func answer(index: int) -> void:
 		&"bring":
 			_feel(0.06)
 			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.6, &"dresser"), _walk(mine), _noise(&"chair", 0.65, 0.9, mine), _pose(&"sit", 0.2, &"officer")]
-			next.append_array([wait, _say(&"brought"), _noise(&"rain", 0.72, 7.0, FarmState.WINDOW, 3.0), _pose(&"write", 6.0, &"notebook"), _listen(3.0)])
+			next.append_array([wait, _say(&"brought"), _noise(&"rain", 0.72, 7.0, FarmState.WINDOW, 3.0), _say(&"aside"), _pose(&"write", 3.0, &"notebook"), _listen(3.0)])
 		&"leave_it":
 			next.append_array([_walk(FarmState.STOVE), _call(_kettle_off), _pose(&"warm", 2.0, &"stove"), _look(range(2, 6), [&"mitten"]), _say(&"at_stove"), _listen(3.0)])
 		&"take_off":
@@ -286,6 +324,40 @@ func answer(index: int) -> void:
 			next.append(wait)
 	_go_first(next)
 	_act = {}
+
+
+## To give no answer, without waiting for the ring to close.
+func say_nothing() -> void:
+	if not answers.is_empty() and over == &"":
+		_silence()
+
+
+## The key rolls from the window to the loose board, and falls through the crack beside it. On the rug it only lies down.
+func _slips() -> void:
+	key = &"rolls"
+	heard.emit(&"key", FarmState.WINDOW, 0.3)
+
+
+func _falls() -> void:
+	if state.has(FarmPlace.KEY, FarmState.Flag.RUG):
+		key = &"rug"
+		heard.emit(&"key_rug", FarmPlace.KEY, 0.1)
+		_go_first([_pose(&"bend", 1.8, &"floor"), _look(range(9, FarmState.BOARDS), []), _call(_key_back), _say(&"key_rug")])
+		return
+	key = &"below"
+	heard.emit(&"key_falls", FarmPlace.KEY, 0.4)
+	_go_first([_say(&"key"), {"do": &"listen", "secs": 4.6, "kneel": true}, _look(range(9, FarmState.BOARDS), []), _ask(&"key")])
+
+
+func _key_back() -> void:
+	key = &"back"
+
+
+## The small one, while he looks out of the window. With a cough on its way she cannot.
+func _push_up() -> void:
+	if folk[SMALL].cough < COMING:
+		key = &"up"
+		heard.emit(&"key_up", FarmPlace.KEY, 0.2)
 
 
 func _silence() -> void:
@@ -325,8 +397,8 @@ func _kettle_off() -> void:
 func _doubt() -> void:
 	for n in notes:
 		if n.id in [&"cup", &"mitten", &"blanket"]:
-			_note(&"lie", n.id, n.board)
 			_said_alone = false
+			_note(&"lie", n.id, n.board)
 			return
 
 
@@ -340,8 +412,24 @@ func _note(id: StringName, cause: StringName, board: int) -> void:
 	log_.append([t, "note", id])
 	_feel(0.12)
 	noted.emit(n)
+	if WAYS.has(id) and listening == &"" and not beat in [&"arrive", &"turn"]:
+		_aside(id)
 	if notes.size() >= LINES:
 		_caught()
+
+
+## Something he says by the way, while he goes on with what he does.
+func _aside(id: StringName) -> void:
+	if said.who == &"officer" and t < _talks_till:
+		return
+	said = {"id": StringName("%s_%d" % [id, _rng.randi_range(1, WAYS[id])]), "who": &"officer"}
+	_talks_till = t + _seconds(said.id, 3.6)
+	spoke.emit(said.id)
+
+
+func _seconds(id: StringName, otherwise: float) -> float:
+	var secs: float = times.call(id) if times.is_valid() else otherwise
+	return secs * (0.55 if known.has(id) else 1.0)
 
 
 func _see(floor_: Array, clues: Array) -> void:
@@ -390,6 +478,7 @@ func _tread(board: int, his: bool) -> void:
 		_note(&"board", &"board", board)
 	elif his:
 		_act["pause"] = 1.0
+		_aside(&"creak")
 
 
 ## They have just gasped, and cannot hold it again yet.
@@ -416,8 +505,10 @@ func _caught() -> void:
 
 
 func _the_turn() -> void:
-	var long := 10.0 + 2.0 * float(officer.mood)
-	_go_first([_beat(&"turn"), _call(func() -> void: turned.emit()), _pose(&"pen_down", 1.6, &"farmer"), {"do": &"listen", "secs": long, "turn": true}, _call(func() -> void:
+	var long := 10.0 + 2.0 * float(officer.mood) + (0.0 if clock_runs else 0.8)
+	_go_first([_beat(&"turn"), _say(&"turn"), _call(func() -> void:
+		clock_runs = false
+		turned.emit()), _pose(&"pen_down", 1.6, &"farmer"), {"do": &"listen", "secs": long, "turn": true}, _call(func() -> void:
 		_done = true
 		_the_end())])
 
@@ -425,8 +516,12 @@ func _the_turn() -> void:
 func _the_end() -> void:
 	var how := &"clean" if notes.is_empty() else &"suspicious"
 	_feel(-1.0)
-	_go_first([_beat(&"leave"), _say(how), _walk(FarmState.DOOR), _pose(&"turn_round" if how == &"suspicious" else &"nod", 2.6, &"floor" if how == &"suspicious" else &"farmer"),
+	var praise: Array[Dictionary] = [_beat(&"leave")]
+	if glass:
+		praise.append(_say(&"praise"))
+	praise.append_array([_say(how), _walk(FarmState.DOOR), _pose(&"turn_round" if how == &"suspicious" else &"nod", 2.6, &"floor" if how == &"suspicious" else &"farmer"),
 		_pose(&"outside", 1.4, &"door"), {"do": &"over", "how": how}])
+	_go_first(praise)
 
 
 # --- Time ---------------------------------------------------------------------------------------------------------------
@@ -531,17 +626,19 @@ func _begin(a: Dictionary, who: Dictionary) -> void:
 		&"say":
 			var id := StringName("%s_%d" % [a.id, _rng.randi_range(1, WAYS.get(a.id, 1))])
 			said = {"id": id, "who": &"officer"}
-			a["secs"] = (2.0 if known.has(id) else 3.6)
+			a["secs"] = _seconds(id, 3.6)
+			_talks_till = t + a.secs
 			spoke.emit(id)
 		&"reply":
 			said = {"id": a.id, "who": &"farmer"}
-			a["secs"] = 1.4 if known.has(a.id) else 2.4
+			a["secs"] = _seconds(a.id, 2.4)
 			spoke.emit(a.id)
 		&"ask":
 			var id := StringName("ask_%s_%d" % [a.id, _rng.randi_range(1, WAYS.get(StringName("ask_" + a.id), 1))])
 			said = {"id": id, "who": &"officer"}
 			officer.looks_at = &"farmer"
-			a["secs"] = 1.6 if known.has(id) else 3.0
+			a["secs"] = _seconds(id, 3.0)
+			_talks_till = t + a.secs
 			spoke.emit(id)
 		&"listen":
 			listening = &"soon"
@@ -549,7 +646,8 @@ func _begin(a: Dictionary, who: Dictionary) -> void:
 			reach = FarmState.BOARDS if a.has("turn") else REACH
 			_breath_told = false
 			_open_for = 0.0
-			officer.pose = &"pen_down" if a.has("turn") else &"still"
+			officer.pose = &"pen_down" if a.has("turn") else &"kneel" if a.has("kneel") else &"still"
+			officer.looks_at = &"key" if a.has("kneel") else officer.looks_at
 		&"noise":
 			_noises.append({"kind": a.kind, "loud": a.loud, "from": t, "till": t + a.secs, "rise": a.rise, "below": false})
 			if a.kind == &"kettle":
@@ -557,10 +655,14 @@ func _begin(a: Dictionary, who: Dictionary) -> void:
 			heard.emit(a.kind, a.board, a.loud)
 		&"look":
 			_see(a.floor, a.clues)
-		&"light":
-			var b := FarmState.WINDOW
-			if not state.has(b, FarmState.Flag.RUG) and range(folk.size()).any(func(i: int) -> bool: return state.far(i, b) <= 0.0):
-				_note(&"light", &"match", b)
+		&"key":
+			_falls()
+		&"key_up":
+			if key == &"up":
+				_feel(-0.14)
+				_go_first([_pose(&"bend", 1.8, &"key"), _call(_key_back), _say(&"key_back")])
+			else:
+				_feel(0.14)
 		&"call":
 			(a.what as Callable).call()
 		&"turn":
@@ -581,6 +683,10 @@ func _goes_on(a: Dictionary, who: Dictionary, dt: float) -> bool:
 			return _act_for < a.secs
 		&"walk":
 			return _go(who, a.to, dt, true)
+		&"until_key":
+			officer.pose = &"stand"
+			officer.looks_at = &"key"
+			return key != &"back"
 		&"wait":
 			officer.pose = &"write"
 			officer.looks_at = &"farmer"
@@ -621,20 +727,24 @@ func _listens(a: Dictionary, dt: float) -> bool:
 		return true
 	listening = &"now"
 	listen_left = a.secs - into
-	officer.pose = &"listen"
-	officer.looks_at = &"floor"
+	officer.pose = &"peer" if a.has("kneel") else &"listen"
+	officer.looks_at = &"key" if a.has("kneel") else &"floor"
 	if a.has("turn"):
 		officer.looks_at = &"farmer"
 		var down: float = a.secs * 0.46
 		if into > down - 1.6 and into < down:
-			officer.pose = &"glass_up"
+			officer.pose = &"glass_up" if glass else &"watch_up"
 		if into >= down and not a.has("put"):
 			a["put"] = true
 			_noises.append({"kind": &"glass", "loud": 0.8, "from": t, "till": t + (2.0 if glass else 1.3) + (0.6 if calm else 0.0), "rise": 0.0, "below": false})
-			heard.emit(&"glass" if glass else &"pipe", state.his_chair(), 0.8)
+			heard.emit(&"glass" if glass else &"watch", state.his_chair(), 0.8)
 	_open_for = 0.0 if holding or cover >= COVERS else _open_for + dt
 	if _open_for > OPEN and not _breath_told:
 		for i in folk.size():
+			if a.has("kneel") and state.far(i, FarmPlace.KEY) <= 0.0: # the light has a face in it, and the face moved
+				_breath_told = true
+				_note(&"light", folk[i].id, FarmPlace.KEY)
+				break
 			if state.far(i, officer.board) <= reach:
 				_breath_told = true
 				_from_below(&"breath", 0.9, i)
