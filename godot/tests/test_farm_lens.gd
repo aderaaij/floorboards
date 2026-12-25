@@ -125,7 +125,8 @@ func _watch(window: Vector2, table: int, folk: Array, seed_: int, deaf := false)
 				wrong["%s: %s is not in the picture" % [v.beat, v.folk[i].id]] = v.t
 		if v.officer.pose in [&"peer", &"listen"] and due.max() > 0.0:
 			wrong["%s: he listens, and not all three are there" % v.beat] = v.t
-		if v.officer.pose == &"outside" or lens.shot in [&"key", &"under"]:
+		if v.officer.pose == &"outside" or lens.shot == &"under" or lens.shot == &"key" and lens._back < 1.0:
+			hidden = 0.0
 			continue
 		var head := lens.on_screen(lens._head) * window
 		# he may pass behind it, or get up under it, for a moment; he may not stay there

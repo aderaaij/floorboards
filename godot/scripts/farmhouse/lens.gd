@@ -529,7 +529,7 @@ func _patience() -> float:
 	match shot:
 		&"whole": return 3.0
 		&"sink": return 1.6 # it moves by itself, over many seconds
-		&"push": return 3.4
+		&"push": return 6.0
 		&"glass": return 3.6
 		&"key": return lerpf(0.8, 1.3, _back)
 		&"under": return 2.2
@@ -661,6 +661,8 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 		list.append(_key_at())
 		list.append(crack + Vector3(-0.3, 0.0, 0.0))
 		list.append(crack + Vector3(0.3, 0.75 if _back > 0.0 else 0.3, 0.0)) # and his face, when it comes down
+		if _back > 0.0 and _aim.is_finite() and (_head_in or not reached):
+			list.append(_aim)
 		return list
 	for more: float in ([0.0, _walks * ahead] if ahead > 0.0 else [0.0]):
 		var at := _boots(more)
