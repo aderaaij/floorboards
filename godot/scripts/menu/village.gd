@@ -22,7 +22,7 @@ const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack":
 ## For a place this picture has never heard of: something under a cloth, here.
 const SPARE: Array[Vector3] = [Vector3(-6.2, 0, -12.8), Vector3(-19.0, 0, -12.6), Vector3(18.5, 0, -12.0)]
 
-static var more: Array[String] = [] ## Places to show besides those of Place, for trying them out.
+static var more: Array[String] = ["farmhouse"] ## Places to show besides those of Place, for trying them out.
 const PACE := 1.75
 ## Round the letters, over the boards: before them to the right, behind them to the left.
 const ROUND: Array[Vector3] = [Vector3(-12.5, 0, 1.75), Vector3(-9.9, 0, 1.75), Vector3(-8.9, LIFT, 1.75), Vector3(8.6, LIFT, 1.75), Vector3(8.8, LIFT, 0.8), Vector3(8.8, LIFT, -0.9), Vector3(8.6, LIFT, -1.5), Vector3(-8.9, LIFT, -1.5), Vector3(-9.9, 0, -1.5), Vector3(-12.5, 0, -1.5)]

@@ -1,0 +1,398 @@
+{
+	"lines": {
+		"greet_1": {
+			"who": "officer",
+			"text": "Good morning. I hope I do not disturb. I have wiped my boots, you see.",
+			"cue": "greet"
+		},
+		"greet_2": {
+			"who": "officer",
+			"text": "Good morning. What a clean step. One does not like to walk on it.",
+			"cue": "greet"
+		},
+		"sits_1": {
+			"who": "officer",
+			"text": "May I? One stands all day in this work.",
+			"cue": "sits"
+		},
+		"sits_2": {
+			"who": "officer",
+			"text": "A good chair. One could stay in a chair like this.",
+			"cue": "sits"
+		},
+		"ask_alone_1": {
+			"who": "officer",
+			"text": "And who lives here, if I may ask?",
+			"cue": "ask_alone"
+		},
+		"ask_alone_2": {
+			"who": "officer",
+			"text": "It is a large kitchen. For how many?",
+			"cue": "ask_alone"
+		},
+		"ask_milk_1": {
+			"who": "officer",
+			"text": "Would it be a great trouble, a glass of milk?",
+			"cue": "ask_milk"
+		},
+		"ask_milk_2": {
+			"who": "officer",
+			"text": "I was told that your milk is the best in the valley.",
+			"cue": "ask_milk"
+		},
+		"thanks_milk_1": {
+			"who": "officer",
+			"text": "Cold. Very good. Thank you.",
+			"cue": "thanks_milk"
+		},
+		"thanks_milk_2": {
+			"who": "officer",
+			"text": "I have thought about this glass since the bridge.",
+			"cue": "thanks_milk"
+		},
+		"no_milk_1": {
+			"who": "officer",
+			"text": "Sour. I see. That is a pity.",
+			"cue": "no_milk"
+		},
+		"no_milk_2": {
+			"who": "officer",
+			"text": "No milk. On a farm. Well.",
+			"cue": "no_milk"
+		},
+		"ask_dresser_1": {
+			"who": "officer",
+			"text": "What a handsome dresser. May I look?",
+			"cue": "ask_dresser"
+		},
+		"ask_dresser_2": {
+			"who": "officer",
+			"text": "Are those your own cups? May I?",
+			"cue": "ask_dresser"
+		},
+		"at_dresser_1": {
+			"who": "officer",
+			"text": "My aunt had these. She counted them every evening.",
+			"cue": "at_dresser"
+		},
+		"at_dresser_2": {
+			"who": "officer",
+			"text": "One can tell everything about a house from its cups.",
+			"cue": "at_dresser"
+		},
+		"ask_cups_1": {
+			"who": "officer",
+			"text": "So many, for one mouth?",
+			"cue": "ask_cups"
+		},
+		"ask_cups_2": {
+			"who": "officer",
+			"text": "And which one is yours?",
+			"cue": "ask_cups"
+		},
+		"brought_1": {
+			"who": "officer",
+			"text": "You are too kind. I would have walked.",
+			"cue": "brought"
+		},
+		"brought_2": {
+			"who": "officer",
+			"text": "Thank you. I shall look at it from here, then.",
+			"cue": "brought"
+		},
+		"pipe_1": {
+			"who": "officer",
+			"text": "You do not mind the pipe? One thinks better.",
+			"cue": "pipe"
+		},
+		"pipe_2": {
+			"who": "officer",
+			"text": "A fine window. One sees the whole road.",
+			"cue": "pipe"
+		},
+		"match_1": {
+			"who": "officer",
+			"text": "Oh. How clumsy.",
+			"cue": "match"
+		},
+		"match_2": {
+			"who": "officer",
+			"text": "There it goes. Between the boards.",
+			"cue": "match"
+		},
+		"ask_kettle_1": {
+			"who": "officer",
+			"text": "Your kettle is singing.",
+			"cue": "ask_kettle"
+		},
+		"ask_kettle_2": {
+			"who": "officer",
+			"text": "I believe that is for us.",
+			"cue": "ask_kettle"
+		},
+		"at_stove_1": {
+			"who": "officer",
+			"text": "Warm. You heat for more than one, I would say.",
+			"cue": "at_stove"
+		},
+		"at_stove_2": {
+			"who": "officer",
+			"text": "I always look into a stove. One is never bored.",
+			"cue": "at_stove"
+		},
+		"back_1": {
+			"who": "officer",
+			"text": "Where were we? I write so slowly.",
+			"cue": "back"
+		},
+		"back_2": {
+			"who": "officer",
+			"text": "Let me see. I have nearly a page.",
+			"cue": "back"
+		},
+		"ask_floor_1": {
+			"who": "officer",
+			"text": "An old floor. Does it talk at night?",
+			"cue": "ask_floor"
+		},
+		"ask_floor_2": {
+			"who": "officer",
+			"text": "It is a hollow sort of floor, is it not?",
+			"cue": "ask_floor"
+		},
+		"turn_1": {
+			"who": "officer",
+			"text": "I should like us both to be quiet for a moment.",
+			"cue": "turn"
+		},
+		"turn_2": {
+			"who": "officer",
+			"text": "Now let us listen. Only listen.",
+			"cue": "turn"
+		},
+		"laughs_1": {
+			"who": "officer",
+			"text": "Ha. That is good. I shall use that.",
+			"cue": "laughs"
+		},
+		"laughs_2": {
+			"who": "officer",
+			"text": "Oh, very good. My wife will like that.",
+			"cue": "laughs"
+		},
+		"not_funny_1": {
+			"who": "officer",
+			"text": "Yes. I had heard that one.",
+			"cue": "not_funny"
+		},
+		"not_funny_2": {
+			"who": "officer",
+			"text": "That is a joke. I see.",
+			"cue": "not_funny"
+		},
+		"silence_1": {
+			"who": "officer",
+			"text": "You are a quiet person.",
+			"cue": "silence"
+		},
+		"silence_2": {
+			"who": "officer",
+			"text": "No? As you like.",
+			"cue": "silence"
+		},
+		"silence_3": {
+			"who": "officer",
+			"text": "I have time.",
+			"cue": "silence"
+		},
+		"clean_1": {
+			"who": "officer",
+			"text": "The best milk in the valley. They were quite right. Good day.",
+			"cue": "clean"
+		},
+		"clean_2": {
+			"who": "officer",
+			"text": "Thank you for the milk. And for the company.",
+			"cue": "clean"
+		},
+		"suspicious_1": {
+			"who": "officer",
+			"text": "Good day. I shall come again. For the milk.",
+			"cue": "suspicious"
+		},
+		"suspicious_2": {
+			"who": "officer",
+			"text": "A pleasant house. I do not think that I have seen all of it.",
+			"cue": "suspicious"
+		},
+		"found_1": {
+			"who": "officer",
+			"text": "One more thing. Would you help me with the table?",
+			"cue": "found"
+		},
+		"found_2": {
+			"who": "officer",
+			"text": "May I ask a favour? The table. If you take that end.",
+			"cue": "found"
+		},
+		"creak_1": {
+			"who": "officer",
+			"text": "Ah.",
+			"cue": "creak"
+		},
+		"creak_2": {
+			"who": "officer",
+			"text": "Oh, excuse me.",
+			"cue": "creak"
+		}
+	},
+	"answers": {
+		"alone": {
+			"text": "I live alone.",
+			"does": "At once. He will look whether it is true"
+		},
+		"sister": {
+			"text": "My sister comes on Sundays.",
+			"does": "Slowly. He watches you think"
+		},
+		"poke": {
+			"text": "Cold in here. Let me see to the stove.",
+			"does": "Rattle the poker: loud. He looks up"
+		},
+		"scrape": {
+			"text": "Forgive me, this chair.",
+			"does": "Scrape the chair: loud. He looks up"
+		},
+		"one_glass": {
+			"text": "Of course. One glass.",
+			"does": "Fetch it. The pump is loud for 5 seconds"
+		},
+		"two_glasses": {
+			"text": "I will have one with you.",
+			"does": "Fetch it with the fourth cup. The pump is loud for 8 seconds"
+		},
+		"sour": {
+			"text": "It has gone sour, I am sorry.",
+			"does": "At once. Stay where you are. He is not pleased"
+		},
+		"go_on": {
+			"text": "Please do.",
+			"does": "At once. He gets up and looks for himself"
+		},
+		"bring": {
+			"text": "Sit. I will bring one.",
+			"does": "Fetch it. He stays in his chair, over their heads"
+		},
+		"dust": {
+			"text": "If you do not mind the dust.",
+			"does": "Slowly. He gets up and looks for himself"
+		},
+		"joke": {
+			"text": "One for every day I do not wash up.",
+			"does": "A joke. If he likes you, he laughs loudly"
+		},
+		"mother": {
+			"text": "They were my mother's.",
+			"does": "Slowly. It is hard to argue with a mother"
+		},
+		"leave_it": {
+			"text": "Would you? You are nearer.",
+			"does": "He goes to the stove. It sings until he is there"
+		},
+		"take_off": {
+			"text": "I will get it.",
+			"does": "Take it off yourself. It is quiet after that"
+		},
+		"mice": {
+			"text": "Mice.",
+			"does": "At once. Unless he has heard mice cough"
+		},
+		"old_house": {
+			"text": "It is an old house. It complains.",
+			"does": "Slowly"
+		}
+	},
+	"notes": {
+		"sawdust": "Sawdust by the table. Somebody has been sawing.",
+		"blanket": "Two blankets on one chair.",
+		"cup": "Four cups. One farmer.",
+		"mitten": "A mitten by the stove. A small one.",
+		"lie": "He says he lives alone. I would like to believe him.",
+		"nails": "New nails in an old floor.",
+		"board": "The same board gives twice.",
+		"light": "The match did not burn out. Somebody blew on it.",
+		"cough": "A cough. Not mine. Not his.",
+		"gasp": "Somebody caught their breath.",
+		"breath": "The floor breathes."
+	},
+	"plan": {
+		"arrive": "He knocks, and wipes his boots",
+		"sit": "Sits down, looks round, and listens",
+		"milk": "Asks for a glass of milk",
+		"dresser": "Looks at the cups on the dresser",
+		"window": "Fills his pipe at the window, and drops the match",
+		"stove": "The kettle sings. He warms his hands",
+		"again": "Sits down again",
+		"turn": "Puts down his pen",
+		"leave": "Leaves"
+	},
+	"jobs": {
+		"nail": [
+			"Nail",
+			"A board that never creaks again. New heads show, unless something lies over them"
+		],
+		"rug": [
+			"Rug",
+			"Covers three boards: nails, sawdust, a crack. A creak under it is not noticed"
+		],
+		"table": [
+			"Table",
+			"He sits at its left end, and his boots are over whoever lies there"
+		],
+		"tidy": [
+			"Tidy",
+			"Puts one thing away that he should not see"
+		],
+		"blanket": [
+			"Blanket",
+			"For one of the three. A cough into wool only carries a few boards"
+		],
+		"move": [
+			"Move",
+			"One of the three, to other boards"
+		]
+	},
+	"clues": {
+		"cup": "The fourth cup",
+		"mitten": "A small mitten",
+		"sawdust": "Sawdust",
+		"blanket": "The second blanket"
+	},
+	"folk": {
+		"hider": "The one with the scarf",
+		"old": "The old one. The dust is bad for him",
+		"small": "The small one. Boots are bad for her"
+	},
+	"ends": {
+		"clean": [
+			"He liked the milk",
+			"He puts the glass down exactly over somebody's head. Then he is gone."
+		],
+		"suspicious": [
+			"He will come again",
+			"He turned round in the door and looked at your floor. Then he was gone."
+		],
+		"found": [
+			"He asked for help with the table",
+			"Very kindly. Under it was the floor, and under the floor was light on three faces."
+		]
+	},
+	"morning": [
+		"The morning after",
+		"You lift the board. It takes a while before they can stand. Then there are three of them on the road, and one farmer who washes four cups."
+	],
+	"evening": [
+		"The visit",
+		"Three people lie under your kitchen floor. In the morning an officer comes, alone and very polite, for a glass of milk. You have this evening to get the room ready."
+	]
+}

@@ -279,8 +279,9 @@ func open_places() -> void:
 		list.append({"id": id, "title": p.title(), "nights": p.night_count(), "night": now, "done": done, "begun": was.has("now"),
 			"here": id == place.id(), "titles": titles, "open": open_, "kept": has, "survived": survived, "buttons": buttons})
 	if Village.has_farm():
-		list.append({"id": Village.FARM, "title": "The farmhouse", "nights": 1, "night": 1, "done": false, "begun": false, "here": false, "titles": ["The visit"],
-			"open": [true], "kept": [true], "survived": [false], "buttons": [[] as Array[int]], "line": "You are the farmer"})
+		var best := String(Progress.current().get_value(FarmHouse.ID, "best", "")) # a scene of its own, and one visit long
+		list.append({"id": FarmHouse.ID, "title": "The farmhouse", "nights": 1, "night": 1, "done": best != "", "begun": false, "here": false, "titles": ["The visit"], "open": [true],
+			"kept": [true], "survived": [best != ""], "buttons": [[] as Array[int]], "line": {"": "You are the farmer", "clean": "He liked the milk"}.get(best, "He will come again")})
 	front.open_places(list)
 
 
