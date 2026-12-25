@@ -82,11 +82,22 @@ static func morning(how: String) -> Array:
 
 
 ## The page in the hider's journal after clean or suspicious. n: how often it was tried, so that it is not always the same.
-static func page(how: String, glass: bool, n: int = 0) -> String:
+## key: how he got his key back, see key_of(), or nothing when it never fell.
+static func page(how: String, glass: bool, n: int = 0, key: String = "") -> String:
 	var from: Array = all().page[how].duplicate()
 	if glass:
 		from = all().page.get(how + "_glass", []) + from
-	return pick(from, n)
+	return (pick(from, n) + " " + str(all().page_key.get(key, ""))).strip_edges()
+
+
+## What became of the key of his watch, one of page_key. log: Visit.log_, key: Visit.key.
+static func key_of(log: Array, key: StringName) -> String:
+	if key == &"his":
+		return ""
+	for l: Array in log:
+		if l[1] == "answer" and all().page_key.has(str(l[2])):
+			return "gone" if str(l[2]) == "look_there" and key != &"back" else str(l[2])
+	return "rug" if key == &"back" else "gone"
 
 
 static func pick(from: Array, n: int) -> String:

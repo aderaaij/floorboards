@@ -19,8 +19,8 @@ void fragment() {
 	vec2 f = on_floor(world);
 	float n = floor(f.x + 0.5);
 	float gap = width_at(n, f.y);
-	float now = parted(gaps[int(clamp(n, 0.0, 14.0))]);
-	float light = open_at(f) * strength(world) * spare(world, gaps[int(clamp(n, 0.0, 14.0))]) * mix(0.55, 1.0, now);
+	float now = parted(gap_at(n, f.y));
+	float light = open_at(f) * strength(world) * spare(world, gap_at(n, f.y)) * mix(0.55, 1.0, now);
 	float deep = (world.y - UNDER) / (ground - UNDER);
 	float dust = texture(noise, vec2(world.z * 0.16 + TIME * 0.006, world.y * 0.22 + f.x * 0.37 - TIME * 0.010)).r;
 	dust = 0.25 + 1.6 * dust * dust;

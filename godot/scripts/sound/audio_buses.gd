@@ -106,6 +106,7 @@ static func _farmhouse() -> void:
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _sides[n])
 	for n: String in ["Rain", "Stove", "Clock", "Kettle", "Kettle Sings"]:
 		_fader(n, "Farm Air")
+	_fader("Watch", "Farm") # small and high, but he carries it right over their heads
 	for n: String in ["Ears", "Heart"]:
 		_fader(n, "Effects")
 	_fader("Low Note", "Music")
