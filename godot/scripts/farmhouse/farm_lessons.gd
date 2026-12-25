@@ -1,0 +1,64 @@
+class_name FarmLessons
+extends RefCounted
+## The two things to learn in the farmhouse, each in the moment it is first needed and never again: pointing at his list,
+## and holding the breath. Whoever shows them decides where; this only says what, and when. What was learned is kept with
+## the lessons of the other places.
+
+const PLAN := "farm_plan"
+const HOLD := "farm_hold"
+const LET_GO := "farm_let_go"
+
+const COMING := 0.6 ## A cough that has grown this far is on its way, and there is still time to do something about it.
+const LOW := 0.45 ## With so little breath left it is time to say that it does not last.
+const SHORT := 0.12 ## Let go with less than this, and it is heard. As in the rules.
+const LONG := 0.8 ## Seconds of holding that count as having understood.
+
+var _held := 0.0
+var _low := false
+
+
+## While the kitchen is made ready: {key, words, at: "list"}, or empty.
+static func preparing() -> Dictionary:
+	return {} if _knows(PLAN) else _say(PLAN, "plan", "list")
+
+
+## A line of his list was pointed at.
+static func pointed() -> void:
+	learn(PLAN)
+
+
+## During the visit, in every frame. listens: he has gone still to listen, or does it now. cough: the largest of the three,
+## 0 to 1. holding: the key is down. left: the breath that is still there, 1 is all of it. Returns {key, words, at: "folk"}, or
+## empty.
+func visiting(dt: float, listens: bool, cough: float, holding: bool, left: float, key_name: String) -> Dictionary:
+	if holding:
+		_held += dt
+		if _held >= LONG:
+			learn(HOLD)
+		if left < LOW and not _knows(LET_GO):
+			_low = true
+			return _say(LET_GO, "let_go", "folk")
+		return {}
+	if _low:
+		_low = false
+		if left >= SHORT: # in time, so it was understood
+			learn(LET_GO)
+	_held = 0.0
+	if (listens or cough >= COMING) and not _knows(HOLD):
+		var out := _say(HOLD, "hold", "folk")
+		out.words = (out.words as String).replace("{key}", key_name)
+		return out
+	return {}
+
+
+static func learn(key: String) -> void:
+	if not _knows(key):
+		Journal.put("taught", key, true)
+
+
+static func _knows(key: String) -> bool:
+	return Journal.part("taught").has(key)
+
+
+static func _say(key: String, words: String, at: String) -> Dictionary:
+	return {"key": key, "words": FarmTalk.data().teach[words], "at": at}
