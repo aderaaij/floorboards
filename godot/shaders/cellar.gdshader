@@ -3,6 +3,7 @@ render_mode cull_back;
 // The cellar: rough courses of stone with old lime over them, flags on the floor, and the light of the windows on both.
 // COLOR.r: 0 wall, 1 floor, 0.5 single dressed stones, 0.25 stones of a wall that lies in shade. COLOR.g a shade.
 #include "windows.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform sampler2D rock_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 stone : source_color = vec3(0.37, 0.395, 0.42);
 uniform vec3 stone_warm : source_color = vec3(0.40, 0.375, 0.36);
@@ -36,7 +37,7 @@ void fragment() {
 	bool on_floor = COLOR.r > 0.75;
 	bool wall = COLOR.r < 0.4;
 	vec2 p = a.y > 0.6 ? world.xz : a.x > a.z ? world.zy : world.xy;
-	float r = dot(texture(rock_color, p * 0.17).rgb, vec3(0.333)) * 0.6 + dot(texture(rock_color, p * 0.45).rgb, vec3(0.333)) * 0.4;
+	float r = 0.24 + 0.16 * wash(p * 1.1) + 0.06 * wash(p * 3.7);
 	float shade = COLOR.g, mortar = 0.0, bevel = 0.0;
 	float broad = soft_noise(p * 0.16 + 3.7) * 0.65 + soft_noise(p * 0.5) * 0.35;
 	if (wall || on_floor) {
@@ -106,6 +107,7 @@ void fragment() {
 	}
 	vec3 beam = MOONBEAM * moon_through(world) * 0.95 + LAMPBEAM * lamp_through(world) * 2.6;
 	float toward = on_floor ? 1.0 : clamp(world_normal.y + 0.35, 0.0, 1.0);
+	c = ink_colour(c) * (1.0 - 0.55 * smoothstep(0.35, 0.9, mortar));
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
@@ -115,6 +117,7 @@ void fragment() {
 
 void light() {
 	float d = clamp((dot(NORMAL, LIGHT) + 0.12) / 1.12, 0.0, 1.0);
+	d = lit_step(d);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	DIFFUSE_LIGHT += pow(clamp(dot(NORMAL, h), 0.0, 1.0), 40.0) * ATTENUATION * LIGHT_COLOR * wet * 1.2;

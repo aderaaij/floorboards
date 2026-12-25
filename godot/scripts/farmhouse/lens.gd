@@ -95,7 +95,6 @@ var _clear := Rect2(0, 0, 1, 1)
 var _visit: Object
 var _edges: ColorRect
 var _mat := ShaderMaterial.new()
-var _sharp := CameraAttributesPractical.new()
 var _glint := OmniLight3D.new() ## A little more light on what he looks at.
 var _fall := SpotLight3D.new() ## What falls through the boards when the table is moved.
 var _env: Environment
@@ -122,6 +121,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_ink()
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -131,6 +131,28 @@ func _ready() -> void:
 	_edges.material = _mat
 	layer.add_child(_edges)
 	_edges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The lines round everything. OpenGL has no picture of which way things face, so there it goes without.
+func _ink() -> void:
+	if Graphics.old_renderer() or DisplayServer.get_name() == "headless":
+		return
+	var sheet := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	sheet.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/forward/farm_ink.gdshader")
+	mat.render_priority = -120 # before the rain and the light in the cracks
+	sheet.material_override = mat
+	sheet.position.z = -1.0
+	sheet.extra_cull_margin = 16384.0
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	camera.add_child(sheet)
+	var fit_taps := func() -> void: mat.set_shader_parameter("taps", [6, 8, 12][Graphics.level])
+	fit_taps.call()
+	Graphics.bus.changed.connect(fit_taps)
+	tree_exiting.connect(func() -> void: Graphics.bus.changed.disconnect(fit_taps))
 
 
 ## A new visit: the whole house, at once.
@@ -720,15 +742,6 @@ func _drift(i: int, to: float, slow: float, dt: float) -> void:
 func _put(v: PackedFloat64Array) -> void:
 	camera.transform = _where(v)
 	camera.fov = v[ANGLE]
-	var unsharp := Graphics.level >= Graphics.HIGH and v[BLUR] > 0.02
-	camera.attributes = _sharp if unsharp else null
-	if unsharp:
-		# Only what is behind gets unsharp, never what is in front: the three are the nearest thing there is.
-		var far := camera.position.distance_to(Vector3(v[X], v[Y], 0.0))
-		_sharp.dof_blur_far_enabled = true
-		_sharp.dof_blur_far_distance = far + maxf(-v[DEPTH], 3.7) # and no face: only the wall and what stands against it
-		_sharp.dof_blur_far_transition = 1.6
-		_sharp.dof_blur_amount = 0.05 * v[BLUR]
 
 
 # ---- time, light and edges ----

@@ -36,7 +36,7 @@ func _ready() -> void:
 	moon = DirectionalLight3D.new()
 	moon.shadow_enabled = true
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	moon.shadow_blur = 1.8
+	moon.shadow_blur = 0.6
 	moon.shadow_bias = 0.05
 	moon.shadow_normal_bias = 2.0
 	add_child(moon)

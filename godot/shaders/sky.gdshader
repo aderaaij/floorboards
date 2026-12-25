@@ -25,7 +25,7 @@ float noise(vec2 p) {
 	return mix(mix(hash(vec3(i, 1.0)), hash(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(hash(vec3(i + vec2(0.0, 1.0), 1.0)), hash(vec3(i + vec2(1.0), 1.0)), f.x), f.y);
 }
 float cloud(vec2 p) {
-	return noise(p) * 0.5 + noise(p * vec2(2.1, 2.4) + 3.1) * 0.27 + noise(p * vec2(4.3, 5.1) + 9.7) * 0.15 + noise(p * vec2(9.1, 10.3)) * 0.08;
+	return noise(p) * 0.5 + noise(p * vec2(2.1, 2.4) + 3.1) * 0.27 + noise(p * vec2(4.3, 5.1) + 9.7) * 0.11 + 0.06;
 }
 
 void sky() {
@@ -41,7 +41,7 @@ void sky() {
 		vec2 p = vec2(atan(EYEDIR.x, -EYEDIR.z) * 7.0 - TIME * 0.018 * drift, h * 46.0 + EYEDIR.x * 3.0);
 		float thick = cloud(p);
 		float edge = 0.70 - clouds * 0.42;
-		float cover = smoothstep(edge, edge + 0.26, thick) * smoothstep(-0.02, 0.03, h);
+		float cover = (0.45 * smoothstep(edge, edge + 0.035, thick) + 0.55 * smoothstep(edge + 0.10, edge + 0.135, thick)) * smoothstep(-0.02, 0.03, h);
 		// stars
 		vec3 g = EYEDIR * 330.0, cell = floor(g);
 		float r = hash(cell);

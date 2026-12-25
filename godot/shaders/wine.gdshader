@@ -75,6 +75,7 @@ void fragment() {
 		vec2 slant = vec2(world.x - (6.0 - world.y) * 0.42, world.y * 0.10);
 		float shafts = smoothstep(0.50, 0.72, texture(ripple, slant * vec2(0.055, 0.05) + vec2(TIME * 0.003, 0.0)).r);
 		float light = net(world.xy * vec2(0.8, 1.5), TIME) * exp(-d * 0.62) * smoothstep(0.05, 0.35, d);
+		light = smoothstep(0.10, 0.16, light) * 0.42; // drawn, with an edge
 		c += glow * (light * 0.24 + shafts * exp(-d * 0.33) * 0.13 * smoothstep(0.0, 0.8, d));
 		if (fizz > 0.003) {
 			float near = exp(-pow((world.x - fizz_x) / 1.5, 2.0));

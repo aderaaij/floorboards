@@ -47,6 +47,7 @@ var _pot: Node3D
 var _ember: OmniLight3D
 var _cord: MeshInstance3D
 var _material_: ShaderMaterial
+var _head_mat: ShaderMaterial
 
 var _spot := Vector3.ZERO
 var _turn := PI / 2
@@ -85,6 +86,8 @@ func _ready() -> void:
 	_material_.set_shader_parameter("mask_mode", 0)
 	_material_.set_shader_parameter("rim", Color(0.45, 0.62, 0.78, 0.34))
 	materials.append(_material_)
+	_head_mat = _material_.duplicate()
+	materials.append(_head_mat)
 	_make_lantern()
 	_make_pot()
 	var kit := MeshKit.new()
@@ -153,7 +156,7 @@ func _dress() -> void:
 func _mesh(parent: Node, kit: MeshKit) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = kit.mesh()
-	m.material_override = _material_
+	m.material_override = _head_mat if _rig and (parent == _rig.head or _rig.head.is_ancestor_of(parent)) else _material_
 	parent.add_child(m)
 	return m
 
@@ -201,7 +204,7 @@ func _make_lantern() -> void:
 	light.shadow_enabled = true
 	light.shadow_bias = 0.04
 	light.shadow_normal_bias = 1.2
-	light.shadow_blur = 1.0
+	light.shadow_blur = 0.6
 	lantern.add_child(light)
 
 
@@ -364,6 +367,8 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 	_rig.set_limbs(p)
 	_skirt.hang(_rig, Vector3(0, 0, -0.045 * minf(hurry, 2.5) * _gait) + Vector3(sin(_stride * TAU) * 0.02 * _gait, 0, 0)
 		- Vector3(angle_difference(turn_was, _turn) / maxf(dt, 0.004) * 0.012, 0, 0).limit_length(0.05), minf(dt, 0.05))
+	var middle := _rig.head.global_transform * Vector3(0, 0.145, 0.012)
+	_head_mat.set_shader_parameter("head", Vector4(middle.x, middle.y, middle.z, 1.0))
 	_make_face(d)
 	_show_things()
 	_roll_pebble(dt)

@@ -109,7 +109,7 @@ static func night_air() -> Environment:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.15
 	e.tonemap_white = 4.0
-	e.ssao_enabled = true
+	e.ssao_enabled = false
 	e.ssao_radius = 0.7
 	e.ssao_intensity = 2.6
 	e.ssao_power = 1.4
@@ -147,7 +147,7 @@ func _light() -> void:
 	_moon.shadow_enabled = true
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_moon.directional_shadow_max_distance = 95.0
-	_moon.shadow_blur = 1.8
+	_moon.shadow_blur = 0.6
 	_moon.shadow_bias = 0.05
 	_moon.shadow_normal_bias = 2.6
 	add_child(_moon)

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 // Hills: flat facets of meadow and heather, with the shadows of clouds sliding over them. The haze comes from the fog.
 #include "night.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform vec3 near_c : source_color = vec3(0.165, 0.245, 0.225);
 uniform vec3 far_c : source_color = vec3(0.175, 0.235, 0.285);
 uniform vec3 heather : source_color = vec3(0.255, 0.215, 0.285);
@@ -17,6 +18,7 @@ void fragment() {
 	c = mix(c, heather, smoothstep(0.55, 0.75, patch_a) * 0.6);
 	c = mix(c, straw, smoothstep(0.6, 0.8, patch_b) * 0.5);
 	ALBEDO = c * (0.8 + COLOR.g * 0.4) * mix(0.9, 1.15, d);
+	ALBEDO *= 0.85 + 0.30 * wash(world.xz * vec2(0.18, 0.4));
 	ROUGHNESS = 1.0;
 	open_sky = moon_through(world, TIME);
 	// the cliff the block was pulled out of

@@ -32,6 +32,7 @@ static var bus := Bus.new()
 static var level: int = HIGH
 static var squeeze := 1.0 ## Below 1 when even low is too slow: fewer lines still.
 
+static var _one_lamp := false
 static var _tree: SceneTree
 static var _old := false
 static var _watched: Array[WeakRef] = []
@@ -167,6 +168,19 @@ static func fullscreen() -> bool:
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 
+## For a place with one lamp, whose shadows have an edge like a cut: it gets a larger shadow map, and a whole quarter of it.
+static func sharp_lamp(on: bool) -> void:
+	_one_lamp = on
+	if _tree:
+		_shadow_map()
+
+
+static func _shadow_map() -> void:
+	var view := _tree.root
+	view.positional_shadow_atlas_size = LEVELS[level].atlas * (2 if _one_lamp else 1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1 if _one_lamp else Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
+
+
 static func _apply() -> void:
 	if _tree == null:
 		return
@@ -176,7 +190,7 @@ static func _apply() -> void:
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.msaa == Viewport.MSAA_DISABLED else Viewport.SCREEN_SPACE_AA_DISABLED
 	if not old_renderer():
 		view.msaa_2d = q.msaa_2d
-	view.positional_shadow_atlas_size = q.atlas
+	_shadow_map()
 	RenderingServer.directional_shadow_atlas_set_size(q.moon, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(q.soft)
 	RenderingServer.positional_soft_shadow_filter_set_quality(q.spot)

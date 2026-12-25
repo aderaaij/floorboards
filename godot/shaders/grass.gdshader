@@ -26,8 +26,8 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
-	ALBEDO = mix(base, tip, up) * (0.7 + shade * 0.6) * (0.88 + 0.5 * bend * up);
-	ROUGHNESS = 1.0;
+	ALBEDO = mix(base, tip, 0.25 * up + 0.75 * smoothstep(0.34, 0.44, up)) * (shade > 0.5 ? 1.12 : 0.86) * (0.88 + 0.5 * bend * up);
+	ROUGHNESS = 0.05;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }
 void light() {

@@ -90,6 +90,7 @@ func _ready() -> void:
 	_at = _peek_spot(spot)
 	hider.place_at(_at, true)
 	camera = Camera3D.new()
+	Ink.on(camera)
 	camera.near = 0.3
 	camera.far = 400.0
 	add_child(camera)
@@ -144,7 +145,7 @@ func _sky() -> void:
 	_moon.shadow_enabled = true
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_moon.directional_shadow_max_distance = 70.0
-	_moon.shadow_blur = 1.6
+	_moon.shadow_blur = 0.6
 	_moon.shadow_normal_bias = 1.6
 	add_child(_moon)
 	_moon.look_at_from_position(Vector3(-13, 12, 9), Vector3.ZERO)

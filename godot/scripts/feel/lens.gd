@@ -1,6 +1,6 @@
 class_name Lens
 extends CanvasLayer
-## How a search looks through the camera: darkness at the edges, a grade, a far background out of focus, and the heart as a soft
+## How a search looks through the camera: darkness at the edges, a grade, and the heart as a soft
 ## pulse. It works on whatever Environment the place has, and leaves it as it was.
 
 var tense := 0.0 ## 0 to 1. How close it is.
@@ -21,7 +21,6 @@ var _rect: ColorRect
 var _mat := ShaderMaterial.new()
 var _env: Environment
 var _was := Vector3.ONE ## Brightness, contrast and saturation as the place set them.
-var _blur := CameraAttributesPractical.new()
 
 
 func _init() -> void:
@@ -84,15 +83,6 @@ func _grade() -> void:
 		_env = env
 		if env:
 			_was = Vector3(env.adjustment_brightness, env.adjustment_contrast, env.adjustment_saturation) if env.adjustment_enabled else Vector3.ONE
-	var rig := get_viewport().get_camera_3d() as CameraRig
-	if rig:
-		var sharp := Graphics.level >= Graphics.HIGH and _film > 0.02
-		rig.attributes = _blur if sharp else null
-		if sharp:
-			_blur.dof_blur_far_enabled = true
-			_blur.dof_blur_far_distance = rig.distance + 7.0
-			_blur.dof_blur_far_transition = 26.0
-			_blur.dof_blur_amount = 0.075 * _film
 	if _env == null or Graphics.level == Graphics.LOW:
 		return
 	# set once and left on: switching it would stop the picture to build another shader

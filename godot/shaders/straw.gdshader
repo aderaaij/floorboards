@@ -25,8 +25,8 @@ void vertex() {
 	float open_out = step(0.5, n.a);
 	float open_in = (1.0 - step(0.5, n.a)) * (1.0 - step(0.5, n.r));
 	float show = 0.0;
-	if (set == 0) show = 1.0 - t.g;
-	else if (set == 1) show = t.g;
+	if (set == 0) show = (1.0 - t.g) * step(0.86, fract(r * 5.3));
+	else if (set == 1) show = t.g * step(0.45, fract(r * 5.3));
 	else if (set == 2) show = open_out * (1.0 - smoothstep(r * 0.5, r * 0.5 + 0.2, upset));
 	else if (set == 3) show = open_out * smoothstep(r * 0.8, r * 0.8 + 0.15, upset);
 	else if (set == 5) show = 1.0;
@@ -39,7 +39,7 @@ void vertex() {
 	world = p;
 	vec3 c = set == 1 || set == 3 ? loose_c : set == 2 || set == 5 ? crust_c : mix(packed_c, loose_c, (set == 4 ? 0.65 : 0.35) + 0.35 * t.g);
 	if (set == 2) c = mix(c, mix(packed_c, loose_c, 0.45), smoothstep(-0.5, 0.0, root.z) * 0.75); // the ends that were cut are still bright
-	tone = c * (0.55 + 0.75 * fract(r * 7.31)) * mix(0.55, 1.15, UV.y);
+	tone = c * (fract(r * 7.31) > 0.5 ? 1.12 : 0.74);
 	if (set == 5) tone *= mix(0.62, 1.12, smoothstep(0.0, 6.0, root.y - middle.y));
 	// here and there a stalk catches the moon, and lets it go again
 	float bright = set == 1 || set == 3 ? 0.80 : set == 2 || set == 5 ? 0.86 : 0.93;
@@ -51,8 +51,8 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = tone;
-	ROUGHNESS = 1.0;
-	EMISSION = tone * room_light * 0.17 + vec3(0.72, 0.86, 1.0) * room_light * glint * 0.30;
+	ROUGHNESS = 0.05;
+	EMISSION = tone * room_light * 0.17 + vec3(0.72, 0.86, 1.0) * room_light * glint * 0.12;
 }
 
 void light() {

@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_disabled;
 // picture plane before the stack was rounded off.
 #include "lit.gdshaderinc"
 #include "stack.gdshaderinc"
+#include "paint.gdshaderinc"
 
 uniform sampler2D packed_tex : filter_linear_mipmap_anisotropic, repeat_enable; // rg normal, b height, a how light
 uniform sampler2D loose_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -60,11 +61,17 @@ void fragment() {
 	} else {
 		t = tile_of(at - n.xy * 0.3 + stray * 0.5);
 	}
+	// from here on it is painted: washes instead of straw by the thousand
+	p = vec4(0.5, 0.5, wash(uv * 0.9), 0.42 + 0.12 * step(0.5, wash(uv * vec2(0.9, 2.6) + 5.0)));
+	l = vec4(0.5, 0.5, wash(uv * 1.7 + 3.0), 0.60 + 0.22 * step(0.5, wash(uv * vec2(1.6, 2.4) + 8.0)));
 	float loose = kind == 1 ? max(t.g, 0.4) : t.g; // the lining
 	float upset = min(t.b * 1.8, 1.0); // combed hay is loose inside, and shows nothing outside
 	float w = kind == 2 ? clamp((upset * 1.5 - (1.0 - l.b) * 0.6) * 2.4, 0.0, 1.0) : loose;
 	vec4 h = mix(p, l, w);
 	float light = mix(0.30 + p.a * 0.95, 0.10 + l.a * 1.25, w);
+	// packed hay has a few long strokes along its layers; loose hay has short ones every way, so that it is seen at once
+	float pen = strokes(vec2(uv.y * 0.36 + (wash(uv * 0.6) - 0.5) * 0.35, uv.x * 0.8)) * 0.6 * (1.0 - w);
+	pen = max(pen, max(strokes(vec2(uv.x + uv.y, uv.y - uv.x) * 0.75), strokes(vec2(uv.x - uv.y * 0.8, uv.x * 0.8 + uv.y) * 0.8 + 4.0)) * w);
 	vec3 c = mix(packed_c, loose_c, w);
 	float swell = 0.0; // of a layer: 1 on top, -1 underneath
 	if (kind != 2) {
@@ -109,9 +116,11 @@ void fragment() {
 	c *= light * (1.0 + (kind == 2 ? 0.16 : 0.09) * broad);
 	if (kind == 2) c *= mix(0.62, 1.08, smoothstep(0.0, 6.0, world.y - middle.y + (p.b - 0.5) * 1.5)); // rain washes the top pale
 	if (kind == 3) c *= 0.30 + 0.55 * bowl;
+	c = ink_colour(c) * 1.1;
+	c = mix(c, c * vec3(0.42, 0.32, 0.26), pen * 0.70);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	vec2 bump = (h.rg * 2.0 - 1.0) * mix(0.75, 1.25, w);
+	vec2 bump = (h.rg * 2.0 - 1.0) * 0.12;
 	if (kind == 0) n = normalize(n + vec3(outward * 2.6 * smoothstep(0.04, 0.45, air), 0.0) + vec3(0.0, swell * 0.55, 0.0)); // it rounds over
 	vec3 wn = normalize(n + u_dir * bump.x + v_dir * bump.y);
 	if (!FRONT_FACING && flat_on) wn = -wn;
@@ -134,5 +143,6 @@ void light() {
 	float mask = 1.0;
 	if (!LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b) mask = lit_here;
 	float d = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
+	d = lit_step(d);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * mask;
 }

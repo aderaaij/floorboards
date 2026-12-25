@@ -179,9 +179,9 @@ func _light() -> void:
 	_env.background_color = Color("0a1220")
 	_env.ambient_light_energy = 0.10
 	_env.fog_enabled = false
-	_env.glow_intensity = 0.65
+	_env.glow_intensity = 0.4
 	_env.glow_hdr_threshold = 1.0
-	_env.ssao_intensity = 2.2
+	_env.ssao_enabled = false # soft dirt in the corners does not go with ink
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -191,8 +191,10 @@ func _light() -> void:
 	lamp.omni_range = 15.0
 	lamp.omni_attenuation = 0.75
 	lamp.shadow_enabled = true
-	lamp.shadow_bias = 0.04
-	lamp.shadow_blur = 1.6
+	lamp.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+	lamp.shadow_bias = 0.09
+	lamp.shadow_normal_bias = 2.0
+	lamp.shadow_blur = 0.7
 	add_child(lamp)
 	_window = _outside(Vector3(12.6, 2.9, BACK + 0.7))
 	_doorway = _outside(Vector3(1.03, 2.2, BACK - 0.75))

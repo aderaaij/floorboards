@@ -37,6 +37,13 @@ static func make(parent: Node3D, part: Callable, eye_part: Callable, at: Vector3
 	parent.add_child(f)
 	f.position = at
 	f._apart = how.apart
+	if MeshKit.drawn: # flat colours leave a face with what is drawn on it, so that is drawn with a thicker pen
+		if how.size < 0.02:
+			how.size *= 1.3
+			how.brow_thick *= 1.25
+		how.brow = (how.brow as Color).darkened(0.45)
+		how.lips = (how.lips as Color).darkened(0.4)
+		how.iris = (how.iris as Color).darkened(0.45)
 	f._size = how.size
 	f._bend = how.bend
 	f._mouth_at = how.mouth

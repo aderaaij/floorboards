@@ -27,6 +27,10 @@ static func make(parent: Node3D, part: Callable, at: Vector3, apart: float, size
 	var f := Face.new()
 	parent.add_child(f)
 	f.position = at
+	if MeshKit.drawn: # flat colours leave a face with what is drawn on it
+		size *= 1.38 if size < 0.02 else 1.12
+		hair = hair.darkened(0.4)
+		lips = lips.darkened(0.3)
 	f._apart = apart
 	f._size = size
 	f._bend = bend

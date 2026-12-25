@@ -27,6 +27,7 @@ var _face: Face
 var _light: OmniLight3D
 var _xray: ShaderMaterial
 var _mat: ShaderMaterial
+var _head_mat: ShaderMaterial ## The head is lit as one round thing, or every lock throws a stain over a cheek.
 var _tail: Array[Node3D] = [] ## Of the scarf.
 var _tail_at := Vector3.ZERO
 var _rig_swing := Vector3.ZERO
@@ -70,6 +71,8 @@ func _ready() -> void:
 	_mat.shader = preload("res://shaders/matte.gdshader")
 	_mat.set_shader_parameter("mask_mode", 2)
 	materials.append(_mat)
+	_head_mat = _mat.duplicate()
+	materials.append(_head_mat)
 	_rig = BodyRig.new()
 	_rig.hip = 0.07
 	_rig.thigh = 0.245
@@ -96,7 +99,7 @@ func _part(parent: Node3D, make: Callable) -> Node3D:
 	make.call(kit)
 	var m := MeshInstance3D.new()
 	m.mesh = kit.mesh()
-	m.material_override = _mat
+	m.material_override = _head_mat if parent == _rig.head or _rig.head.is_ancestor_of(parent) else _mat
 	parent.add_child(m)
 	return m
 
@@ -351,8 +354,11 @@ func act(dt: float, fear: float, breath: float, look: float, state: String, expo
 	_make_face(dt)
 	_hang_scarf(dt)
 	_show_things()
-	_mat.set_shader_parameter("exposed", exposed)
-	_mat.set_shader_parameter("rim", Color(0.55, 0.8, 1.0, rim * 0.7))
+	for m in materials:
+		m.set_shader_parameter("exposed", exposed)
+		m.set_shader_parameter("rim", Color(0.55, 0.8, 1.0, maxf(rim * 0.7, 0.01)))
+	var middle := _rig.head.global_transform * Vector3(0, 0.142, 0.012)
+	_head_mat.set_shader_parameter("head", Vector4(middle.x, middle.y, middle.z, 1.0))
 	_light.light_energy = 0.16 + rim * 0.5
 
 

@@ -79,7 +79,7 @@ ordered dictionaries. To compare, start the game on the other computer with `-- 
 Windows and Linux, best on a laptop without a graphics card of its own:
 
 1. Unpack the zip and start it as README.txt says. Is the warning as described? Does a virus scanner object?
-2. Icon in the folder, the taskbar and the title bar. Properties, Details: Floorboards, 0.7.0. With an older version played before: is the progress there?
+2. Icon in the folder, the taskbar and the title bar. Properties, Details: Floorboards, 0.8.0. With an older version played before: is the progress there?
 3. Start with `-- --check` and wait a minute or two. It should say the answers are the same.
 4. Every place, one search each, and the duel: black or missing things, stutter the second time a place is opened.
 5. Settings: low, medium, high while playing. Then auto for five minutes: does it settle?

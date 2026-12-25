@@ -35,6 +35,14 @@ var _ear := -1 ## The board from which he is shown to listen, or -1.
 var _lesson := FarmLessons.new()
 
 
+func _enter_tree() -> void:
+	Graphics.sharp_lamp(true)
+
+
+func _exit_tree() -> void:
+	Graphics.sharp_lamp(false)
+
+
 func _ready() -> void:
 	Progress.start()
 	get_tree().auto_accept_quit = false

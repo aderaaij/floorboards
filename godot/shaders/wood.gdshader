@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // UV.x runs across a plank from 0 to 1, UV.y along it in tiles.
 #include "lit.gdshaderinc"
 #include "windows.gdshaderinc"
+#include "paint.gdshaderinc"
 
 uniform sampler2D grain_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 outside : source_color = vec3(0.40, 0.325, 0.275);
@@ -32,16 +33,18 @@ void fragment() {
 	float shade = COLOR.g;
 	vec3 c = kind == 0 ? outside : kind == 1 ? inside : kind == 2 ? sawn : kind == 3 ? built : pitch;
 	float across = UV.x * 0.24 + shade * 7.0;
-	float g = texture(grain_tex, vec2(across, UV.y * 0.018 + shade * 3.0)).g * 0.65 + texture(grain_tex, vec2(across * 3.1, UV.y * 0.05)).g * 0.35;
+	float g = 0.30;
+	vec2 pen = vec2(UV.x + floor(shade * 97.0) * 3.0, UV.y);
 	if (kind < 4) {
-		c *= (0.72 + shade * 0.4) * (0.52 + g * 1.75);
+		c = ink_colour(c) * (0.74 + shade * 0.45) * (0.92 + 0.30 * wash(pen * vec2(2.5, 0.5)));
+		c = mix(c, c * vec3(0.36, 0.28, 0.27), strokes(pen * vec2(0.8, 1.0)) * 0.7);
 		float seam = min(UV.x, 1.0 - UV.x);
 		c *= mix(0.3, 1.0, smoothstep(0.0, kind == 2 ? 0.03 : 0.07, seam));
 	}
 	gloss = polish * (kind == 0 ? 0.35 + g * 1.2 : 0.0);
 	if (kind == 1 && soaked > -50.0) {
 		// years of wine have eaten into it, in runs, up to a line that never quite fades
-		float run = texture(grain_tex, vec2(across * 0.7, 0.3)).g;
+		float run = 0.2 + 0.3 * wash(vec2(across * 9.0, 0.3));
 		float line = soaked - 0.05 + (run - 0.35) * 0.35;
 		float under = smoothstep(line + 0.10, line - 0.05, world.y);
 		c = mix(c, c * vec3(0.62, 0.30, 0.36), under * 0.9);
@@ -75,7 +78,9 @@ void light() {
 	float mask = 1.0;
 	if (!LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b) mask = lit_here;
 	float d = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
+	d = lit_step(d);
 	vec3 h = normalize(LIGHT + VIEW);
-	float s = pow(clamp(dot(NORMAL, h), 0.0, 1.0), 22.0) * gloss;
+	float s = pow(clamp(dot(NORMAL, h), 0.0, 1.0), 22.0);
+	s = smoothstep(0.45, 0.5, s) * gloss * 0.6;
 	DIFFUSE_LIGHT += (d + s) * ATTENUATION * LIGHT_COLOR / PI * mask;
 }

@@ -26,37 +26,37 @@ static func draw(on: CanvasItem, at: Vector2, s: float, who: int, pose: String, 
 	var breath := sin(t * 1.9 + who) * 0.025
 	var coat := COATS[who]
 	var dark := DARKS[who]
-	# the coat, in facets
-	var mid := Vector2(0, -0.75)
+	var line: Color = lit.call(LINE)
 	var hull: PackedVector2Array = [Vector2(-1.15, 0), Vector2(-1.24, -0.62), Vector2(-0.98, -1.25 - breath), Vector2(-0.4, -1.58 - breath), Vector2(0.4, -1.58 - breath),
 		Vector2(0.98, -1.25 - breath), Vector2(1.24, -0.62), Vector2(1.15, 0)]
-	for i in hull.size():
-		_poly(on, [mid, hull[i], hull[(i + 1) % hull.size()]], lit.call(coat, 0.76 + 0.24 * MeshKit.rnd(i, who, 2)))
+	_shaded(on, _round(hull), lit.call(coat), lit.call(coat, 0.72), line)
 	var head := Vector2(0, -2.2 - breath * 1.6)
 	if pose == "laugh":
 		head += Vector2(0, absf(sin(t * 9.0)) * -0.07)
 	# the knees, drawn up
 	for x: float in [-1.0, 1.0]:
-		_poly(on, [Vector2(x * 0.98, 0), Vector2(x * 0.82, -0.8), Vector2(x * 0.45, -1.0), Vector2(x * 0.45, 0)], lit.call(dark, 0.86))
-		_poly(on, [Vector2(x * 0.45, 0), Vector2(x * 0.45, -1.0), Vector2(x * 0.1, -0.78), Vector2(x * 0.06, 0)], lit.call(dark, 1.05))
-		_poly(on, [Vector2(x * 1.02, 0.14), Vector2(x * 0.92, -0.14), Vector2(x * 0.12, -0.14), Vector2(x * 0.04, 0.14)], lit.call(HAIRS[0], 0.8))
+		_shaded(on, _round([Vector2(x * 0.98, 0.05), Vector2(x * 0.88, -0.75), Vector2(x * 0.5, -1.02), Vector2(x * 0.12, -0.75), Vector2(x * 0.06, 0.05)]), lit.call(dark, 1.05), lit.call(dark, 0.78), line)
+		_shaded(on, _round([Vector2(x * 1.04, 0.14), Vector2(x * 0.96, -0.12), Vector2(x * 0.55, -0.2), Vector2(x * 0.12, -0.12), Vector2(x * 0.04, 0.14)]), lit.call(HAIRS[0], 0.8), lit.call(HAIRS[0], 0.6), line)
 	# the head
 	var face := PackedVector2Array()
-	for i in 11:
-		face.append(head + Vector2.from_angle(TAU * i / 11.0 + 0.2) * Vector2(0.8, 0.84))
-	for i in 11:
-		_poly(on, [head + Vector2(-0.1, -0.1), face[i], face[(i + 1) % 11]], lit.call(SKIN, 0.86 + 0.14 * MeshKit.rnd(i, 4, who)))
+	for i in 40:
+		face.append(head + Vector2.from_angle(TAU * i / 40.0) * Vector2(0.8, 0.84))
+	_shaded(on, face, lit.call(SKIN), lit.call(SKIN, 0.80), line)
+	for x: float in [-0.5, 0.5]:
+		_disc(on, head + Vector2(x, 0.3), 0.12, Color(lit.call(Color("e6b8b2")), 0.75)) # cold cheeks
 	if who == 0:
 		var hair: PackedVector2Array = [Vector2(-0.88, 0.12), Vector2(-0.98, -0.42), Vector2(-0.7, -0.62), Vector2(-0.72, -0.98), Vector2(-0.25, -0.86), Vector2(0.05, -1.16),
 			Vector2(0.3, -0.88), Vector2(0.72, -0.94), Vector2(0.72, -0.58), Vector2(0.98, -0.36), Vector2(0.86, 0.12), Vector2(0.6, -0.3), Vector2(0.18, -0.36), Vector2(-0.2, -0.24), Vector2(-0.62, -0.32)]
-		_poly(on, _moved(hair, head), lit.call(HAIRS[0], 1.0))
-		_poly(on, _moved([Vector2(-0.7, -0.62), Vector2(-0.72, -0.98), Vector2(-0.25, -0.86), Vector2(-0.2, -0.5)], head), lit.call(HAIRS[0], 1.25))
+		_shaded(on, _moved(hair, head), lit.call(HAIRS[0], 1.12), lit.call(HAIRS[0], 0.78), line)
 	else:
 		var hat := HAIRS[1]
-		_poly(on, _moved([Vector2(-0.9, -0.3), Vector2(-0.78, -0.86), Vector2(-0.35, -1.18), Vector2(0.35, -1.18), Vector2(0.78, -0.86), Vector2(0.9, -0.3)], head), lit.call(hat, 1.0))
-		_poly(on, _moved([Vector2(-0.35, -1.18), Vector2(0.35, -1.18), Vector2(0.16, -0.35), Vector2(-0.16, -0.35)], head), lit.call(hat, 1.18))
-		_poly(on, _moved([Vector2(-0.97, -0.18), Vector2(-0.95, -0.5), Vector2(0.95, -0.5), Vector2(0.97, -0.18)], head), lit.call(hat, 1.38))
-		_disc(on, head + Vector2(0, -1.3), 0.21, lit.call(hat, 1.5))
+		_disc(on, head + Vector2(0, -1.3), 0.21 + PEN, line)
+		_disc(on, head + Vector2(0, -1.3), 0.21, lit.call(hat, 1.4))
+		_shaded(on, _round(_moved([Vector2(-0.9, -0.25), Vector2(-0.8, -0.86), Vector2(-0.35, -1.2), Vector2(0.35, -1.2), Vector2(0.8, -0.86), Vector2(0.9, -0.25)], head)), lit.call(hat, 1.1), lit.call(hat, 0.78), line)
+		_shaded(on, _round(_moved([Vector2(-0.98, -0.2), Vector2(-0.96, -0.48), Vector2(0.0, -0.56), Vector2(0.96, -0.48), Vector2(0.98, -0.2), Vector2(0.0, -0.26)], head)), lit.call(hat, 1.4), lit.call(hat, 1.05), line)
+		for i in 7: # knitted
+			var x := -0.72 + i * 0.24
+			_bar(on, head + Vector2(x, -0.27), head + Vector2(x, -0.45), line, 0.03)
 	# the eyes
 	var ink: Color = lit.call(Color("131b24"))
 	var blink := fmod(t + who * 1.7, 4.1) < 0.13
@@ -86,15 +86,43 @@ static func draw(on: CanvasItem, at: Vector2, s: float, who: int, pose: String, 
 					_bar(on, from, hand + Vector2(-x * 0.2, -0.2 + f * 0.135), lit.call(SKIN, 0.98 - f * 0.05), 0.15)
 		"lantern":
 			_arm(on, [Vector2(-0.9, -1.2), Vector2(-1.1, -0.6), Vector2(-0.28, -0.72)], lit.call(coat, 0.95), lit.call(coat, 0.7))
+			_disc(on, Vector2(-0.2, -0.72), 0.215, line)
 			_disc(on, Vector2(-0.2, -0.72), 0.17, lit.call(SKIN))
 			var hold := Vector2(1.62, -1.95 + sin(t * 1.3) * 0.03)
 			_arm(on, [Vector2(0.9, -1.2), Vector2(1.38, -1.12), hold], lit.call(coat, 1.0), lit.call(coat, 0.7))
+			_disc(on, hold, 0.215, line)
 			_disc(on, hold, 0.17, lit.call(SKIN))
 			lantern(on, hold + Vector2(sin(t * 1.7) * 0.06, 0.12), t)
 		_:
 			for x: float in [-1.0, 1.0]:
 				_arm(on, [Vector2(x * 0.92, -1.2), Vector2(x * 1.16, -0.62), Vector2(x * 0.16, -0.62)], lit.call(coat, 0.95), lit.call(coat, 0.7))
 				_disc(on, Vector2(x * 0.14, -0.62), 0.17, lit.call(SKIN, 0.96))
+
+
+const LINE := Color("1d1719") ## Of the ink.
+const PEN := 0.03 ## How thick it is drawn, to each side.
+
+
+## A shape through these points without a corner in it.
+static func _round(p: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := p.size()
+	for i in n:
+		for k in 6:
+			out.append(p[i].cubic_interpolate(p[(i + 1) % n], p[(i + n - 1) % n], p[(i + 2) % n], k / 6.0))
+	return out
+
+
+## Light from the upper right with an edge to it, and ink round the whole.
+static func _shaded(on: CanvasItem, points: PackedVector2Array, light: Color, shade: Color, line: Color) -> void:
+	_poly(on, points, shade)
+	for part in Geometry2D.intersect_polygons(points, _moved(points, Vector2(0.24, -0.08))):
+		if part.size() > 2 and not Geometry2D.triangulate_polygon(part).is_empty():
+			_poly(on, part, light)
+	var ring := points.duplicate()
+	ring.append(points[0])
+	ring.append(points[1])
+	_bars(on, ring, line, PEN * 2.0)
 
 
 static func _moved(points: PackedVector2Array, by: Vector2) -> PackedVector2Array:
@@ -105,8 +133,9 @@ static func _moved(points: PackedVector2Array, by: Vector2) -> PackedVector2Arra
 
 
 static func _arm(on: CanvasItem, line: PackedVector2Array, colour: Color, edge: Color) -> void:
-	_bars(on, line, edge, 0.44)
-	_disc(on, line[1], 0.22, edge)
+	edge = edge.lerp(LINE, 0.75)
+	_bars(on, line, edge, 0.45)
+	_disc(on, line[1], 0.225, edge)
 	_bars(on, line, colour, 0.36)
 	_disc(on, line[1], 0.18, colour)
 
@@ -170,6 +199,7 @@ static func _shape(on: CanvasItem, t: float) -> void:
 static func head(on: CanvasItem, at: Vector2, r: float, who: int) -> void:
 	_o = at
 	_s = r
+	_disc(on, Vector2.ZERO, 0.91, LINE)
 	_disc(on, Vector2.ZERO, 0.84, SKIN)
 	if who == 0:
 		_poly(on, [Vector2(-0.88, 0.12), Vector2(-0.98, -0.42), Vector2(-0.7, -0.62), Vector2(-0.72, -0.98), Vector2(-0.25, -0.86), Vector2(0.05, -1.16), Vector2(0.3, -0.88),

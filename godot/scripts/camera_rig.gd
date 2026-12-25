@@ -41,6 +41,7 @@ func _ready() -> void:
 	near = 0.5
 	far = 900.0
 	current = true
+	Ink.on(self)
 
 
 ## The standard view of a place: where it looks, half of what must fit, how far it is turned, how far it may wander, and

@@ -24,6 +24,7 @@ var still := 0.0 ## 1: he does not even breathe where you can see it.
 
 var _mat: ShaderMaterial
 var _eyes: ShaderMaterial
+var _face_mat: ShaderMaterial ## The head is lit as one round thing, or every nose throws a stain over a cheek.
 var _hip := 0.6
 var _cycle := 1.1 ## How far two steps go.
 var _p := PackedVector3Array()
@@ -48,6 +49,7 @@ var _legs := Vector2.ZERO ## Feet apart, and forward, when standing.
 func _ready() -> void:
 	_mat = _material(0.3)
 	_eyes = _material(0.0)
+	_face_mat = _material(0.3)
 	rig = BodyRig.new()
 	_measure()
 	add_child(rig)
@@ -75,7 +77,7 @@ func _material(rim: float) -> ShaderMaterial:
 
 
 func part(parent: Node3D, make: Callable) -> Node3D:
-	return _mesh(parent, make, _mat)
+	return _mesh(parent, make, _face_mat if parent == rig.head or rig.head.is_ancestor_of(parent) else _mat)
 
 
 func eye_part(parent: Node3D, make: Callable) -> Node3D:
@@ -184,6 +186,8 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	rig.set_limbs(q)
 	arms.turn(dt)
 	face.act(dt)
+	var middle := rig.head.global_transform * Vector3(0, 0.145, 0.0)
+	_face_mat.set_shader_parameter("head", Vector4(middle.x, middle.y, middle.z, 1.0))
 	if skirt:
 		skirt.hang(rig, Vector3(0, 0, -0.05 * _gait), minf(dt, 0.05))
 	_after(dt)

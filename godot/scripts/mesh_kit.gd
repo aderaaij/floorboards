@@ -2,10 +2,13 @@ class_name MeshKit
 extends RefCounted
 ## Collects flat-shaded triangles with a colour each, and turns them into one mesh.
 
+static var drawn := true ## Everything is drawn like a film, with ink and flat colours: rounder, and no facets. false: as it was up to 0.7.
+
 var verts := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
 var uvs := PackedVector2Array()
+var _round := false ## Something in here is meant to be round.
 
 
 ## A repeatable random number from 0 to 1.
@@ -56,6 +59,9 @@ func box(t: Transform3D, size: Vector3, color: Color, rough: float = 0.0, seed_:
 
 ## A round bar from a to b. The ends are closed.
 func bar(a: Vector3, b: Vector3, r0: float, r1: float, sides: int, color: Color) -> void:
+	if drawn and sides > 4:
+		sides *= 2
+		_round = true
 	var dir := (b - a).normalized()
 	var u := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
 	var v := dir.cross(u)
@@ -71,6 +77,10 @@ func bar(a: Vector3, b: Vector3, r0: float, r1: float, sides: int, color: Color)
 
 ## A shape turned around the y axis. The profile is a list of (radius, height).
 func lathe(t: Transform3D, profile: PackedVector2Array, sides: int, color: Color, squash: float = 1.0, vary: float = 0.0) -> void:
+	if drawn:
+		sides *= 2
+		vary = 0.0
+		_round = true
 	for k in profile.size() - 1:
 		var lo := profile[k]
 		var hi := profile[k + 1]
@@ -90,6 +100,14 @@ func lathe(t: Transform3D, profile: PackedVector2Array, sides: int, color: Color
 
 ## A faceted ball, lumpy when rough is above 0.
 func ball(t: Transform3D, radius: Vector3, rings: int, sides: int, color: Color, rough: float = 0.0, seed_: int = 0) -> void:
+	var speckle := rough
+	if drawn:
+		speckle = 0.0
+		_round = true
+		if sides < 20:
+			sides *= 2
+			rings *= 2
+			rough *= 0.5
 	var p: Array[Vector3] = []
 	for k in rings + 1:
 		var a := PI * k / rings
@@ -104,7 +122,7 @@ func ball(t: Transform3D, radius: Vector3, rings: int, sides: int, color: Color,
 			var b := p[k * sides + (i + 1) % sides]
 			var c := p[(k + 1) * sides + (i + 1) % sides]
 			var d := p[(k + 1) * sides + i]
-			var tone := color * (1.0 - rough * 0.35 * rnd(seed_ + 9, i, k))
+			var tone := color * (1.0 - speckle * 0.35 * rnd(seed_ + 9, i, k))
 			if k > 0:
 				tri(a, b, c, (a + b + c) / 3.0 - mid, tone)
 			if k < rings - 1:
@@ -122,8 +140,29 @@ func mesh() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_NORMAL] = soften(verts, normals) if _round else normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return m
+
+
+## Corners that meet at less than 50 degrees share their normal, so that light goes round them without a step.
+static func soften(v: PackedVector3Array, n: PackedVector3Array) -> PackedVector3Array:
+	var at: Dictionary[Vector3i, PackedInt32Array] = {}
+	for i in v.size():
+		var key := Vector3i((v[i] * 5000.0).round())
+		var all: PackedInt32Array = at.get(key, PackedInt32Array())
+		all.append(i)
+		at[key] = all
+	var out := PackedVector3Array()
+	out.resize(n.size())
+	for key in at:
+		var all := at[key]
+		for i in all:
+			var sum := Vector3.ZERO
+			for j in all:
+				if n[i].dot(n[j]) > 0.64:
+					sum += n[j]
+			out[i] = sum.normalized() if sum.length_squared() > 0.000001 else n[i]
+	return out

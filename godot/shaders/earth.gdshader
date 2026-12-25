@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, specular_disabled;
 // The cut face, the carved walls, the stone and the lawn. COLOR.r is what it is, COLOR.g a random shade per facet.
 #include "lit.gdshaderinc"
+#include "paint.gdshaderinc"
 
 uniform sampler2D soil_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -56,12 +57,15 @@ void fragment() {
 	vec3 w = pow(abs(world_normal), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	float shade = COLOR.g;
-	float soil = dot(triplanar(soil_color, world * 0.21, w).rgb, vec3(0.4, 0.4, 0.2));
-	vec3 bump = triplanar(soil_normal, world * 0.21, w).rgb * 2.0 - 1.0;
+	vec2 on = w.z > 0.5 ? world.xy : w.y > 0.5 ? world.xz : world.zy;
+	float soil = 0.24 + 0.16 * wash(on * vec2(0.55, 1.1)) + 0.08 * wash(on * vec2(2.2, 3.4) + 9.0);
+	float dash_ = strokes(vec2(on.y * 0.32 + 3.0, on.x * 0.8)); // short strokes along the layers
+	vec3 bump = vec3(0.0);
 	vec3 c;
 	if (kind == 2) {
-		float r = dot(triplanar(rock_color, world * 0.3, w).rgb, vec3(0.333));
-		c = mix(stone_dark, stone, 0.25 + shade * 0.75) * (0.72 + r * 1.5);
+		float r = 0.16 + 0.14 * wash(on * 2.4);
+		c = mix(stone_dark, stone, world.z > front - 0.3 ? 0.30 + 0.65 * smoothstep(0.35, 0.65, wash(on * 0.7 + 4.0)) : 0.25 + shade * 0.75) * (0.72 + r * 1.5);
+		if (world.z > front - 0.3) c *= 1.0 - 0.45 * strokes(vec2(on.x + on.y * 0.6, on.y - on.x * 0.4) * 0.7);
 		bump *= 0.35;
 	} else if (kind == 3) {
 		c = grass * (0.62 + soil * 1.5) * (0.85 + shade * 0.3);
@@ -97,8 +101,10 @@ void fragment() {
 			c = mix(cave_dirt, layers(band), 0.35) * (0.70 + shade * 0.42) * (0.55 + soil * 1.35) * (0.86 + 0.22 * smoothstep(0.1, 0.9, stroke));
 		}
 	}
+	c = ink_colour(c);
+	if (kind == 0 && world.y < -0.3) c *= 1.0 - 0.24 * dash_;
 	ALBEDO = c;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = kind == 2 && world.z > front - 0.3 ? 0.86 : 1.0; // the ink finds the edge of a stone by it
 	// moonlight hardly finds its way into a room
 	bool within = kind == 1 || (kind == 2 && world.z < front - 0.3);
 	float back = clamp((front - world.z) * 0.8, 0.0, 1.0);
@@ -113,6 +119,7 @@ void fragment() {
 		ALBEDO = c * left;
 		EMISSION = vec3(0.0070, 0.0080, 0.0130) * (1.0 - left);	}
 	vec3 n = normalize(world_normal + (vec3(bump.x, bump.y, 0.0) * w.z + vec3(bump.x, 0.0, bump.y) * w.y + vec3(0.0, bump.y, bump.x) * w.x) * 0.45);
+	if (kind == 2 && world.z > front - 0.3 && n.z > 0.35 && world.y < 0.0) n = vec3(0.0, 0.0, 1.0); // one stone, not a heap of triangles
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	lit_here = max(lit_at(world + world_normal * 0.42), smoothstep(-0.35, 0.0, world.y));
 }
@@ -121,5 +128,6 @@ void light() {
 	float mask = 1.0;
 	if (!LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b) mask = lit_here;
 	float d = clamp((dot(NORMAL, LIGHT) + 0.18) / 1.18, 0.0, 1.0);
+	d = lit_step(d);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * mask;
 }
