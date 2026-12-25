@@ -199,6 +199,18 @@ func _hollow() -> void:
 				p.append(a + Vector3(c.x * 0.5, GROUND + 0.10 * MeshKit.rnd(i + c.x, k + c.y, 8) - 0.05, c.y * 0.65))
 			ground.quad(p[0], p[1], p[2], p[3], Vector3.UP, _shade(Color("6a5f62"), i, k, 0.22))
 	room.add(ground, "earth", self)
+	# earth behind all of it, or the morning would shine through the joints
+	var behind := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(WIDE + 2.0 * WALL, 6.0)
+	behind.mesh = q
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color("0b0f19")
+	behind.material_override = dark
+	behind.position = Vector3(WIDE * 0.5, -3.12, BACK - WALL - 0.02)
+	behind.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(behind)
 	var wood := MeshKit.new()
 	for z: float in [-3.7]: # the joist, on short posts
 		block(wood, Vector3(HOLLOW.x, UNDER - 0.24, z - 0.12), Vector3(HOLLOW.y, UNDER - 0.02, z + 0.12), Color("6b5a4c"), 0.03, 2)
