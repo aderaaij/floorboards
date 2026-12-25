@@ -46,6 +46,8 @@ func show_beat(room: FarmRoom, beat: Dictionary) -> void:
 		_eye(cold, eye)
 	_floor(room, cold, warm, eye, beat.sees)
 	_clues(room, cold, warm, eye, beat.clues)
+	if beat.id == &"window":
+		_key(room, cold, warm)
 	if int(beat.listens) >= 0:
 		_ear(room, cold, warm, at, int(beat.listens))
 	_mesh(_under, _dark)
@@ -146,6 +148,46 @@ func _clues(room: FarmRoom, cold: MeshKit, warm: MeshKit, eye: Vector3, clues: A
 		if lies:
 			caught.append(id)
 			_line(kit, eye, p + (eye - p).normalized() * half.y, 0.022, Color(1, 1, 1, 0.8))
+
+
+## The key of his watch: how it rolls, where it falls, and what is seen through the crack by whoever looks after it.
+func _key(room: FarmRoom, cold: MeshKit, warm: MeshKit) -> void:
+	var covered := room.crack_covered()
+	var was := FarmRoom.key_at(0.18, covered)
+	for i in range(1, 15):
+		var now := FarmRoom.key_at(lerpf(0.18, 0.6, i / 14.0), covered)
+		if i % 2:
+			_strip(cold if covered else warm, Vector3(was.x, 0.09, was.z), Vector3(now.x, 0.09, now.z), 0.055, Color.WHITE)
+		was = now
+	if covered:
+		_corners(cold, was + Vector3(0, 0.10, 0), Vector2(0.2, 0.16), Color.WHITE)
+		return
+	if not caught.has(&"key"):
+		caught.append(&"key")
+	var crack := Vector3(FarmRoom.KEY_CRACK, 0.0, FarmRoom.WALK)
+	_strip(warm, crack + Vector3(0, 0.03, -0.45), crack + Vector3(0, 0.03, 0.45), 0.075, Color.WHITE)
+	var lies := FarmRoom.KEY_LIES
+	_dashes(cold, crack, lies, 0.026, Color.WHITE)
+	for i in 4: # a small star where it glints
+		var d := Vector3(cos(i * PI / 4.0), sin(i * PI / 4.0), 0) * (0.22 if i % 2 == 0 else 0.12)
+		_line(warm, lies - d, lies + d, 0.024, Color.WHITE)
+	var seen := room.seen_below()
+	if seen.is_empty():
+		return
+	var x0 := float(seen[0])
+	var x1 := float(seen[seen.size() - 1] + 1)
+	var y := FarmRoom.GROUND + 0.05
+	var top := Vector3(FarmRoom.KEY_CRACK, FarmShell.UNDER, 0.02)
+	cold.tri(top, Vector3(x0, y, 0.02), Vector3(x1, y, 0.02), Vector3.BACK, Color(1, 1, 1, 0.03))
+	_line(cold, top, Vector3(x0, y, 0.03), 0.03, Color.WHITE)
+	_line(cold, top, Vector3(x1, y, 0.03), 0.03, Color.WHITE)
+	_line(cold, Vector3(x0, y, 0.03), Vector3(x1, y, 0.03), 0.03, Color.WHITE)
+	for i in room.folk_count():
+		var p := room.spot(StringName("folk_%d" % i))
+		if p.x + 1.0 > x0 and p.x - 1.0 < x1:
+			if not caught.has(&"seen"):
+				caught.append(&"seen")
+			_corners(warm, Vector3(p.x, p.y + 0.44, 0.04), Vector2(0.96, 0.42), Color.WHITE)
 
 
 ## How far under the floor he hears somebody breathe. The line is broken: only for as long as he listens.
