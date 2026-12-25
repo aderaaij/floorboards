@@ -247,6 +247,7 @@ func begin_visit() -> void:
 	hud.dim(0.0)
 	room.point({})
 	visit = Visit.new(state, tries)
+	lens.open = Rect2(0, 0.07, 1, 0.68) # above are his words, and below the answers
 	visit.calm = _calm()
 	visit.known = known.duplicate()
 	visit.times = FarmTalk.time_of

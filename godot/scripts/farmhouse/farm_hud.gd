@@ -232,6 +232,7 @@ func _make_talk() -> void:
 	notebook.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	notebook.custom_minimum_size = Vector2(300, 170)
 	notebook.offset_left = -330
+	notebook.offset_right = -24
 	notebook.offset_top = 60
 	_notes = VBoxContainer.new()
 	notebook.add_child(_notes)
@@ -281,7 +282,7 @@ func refresh_talk(v: Visit, at: int) -> void:
 			if cards[i].says != FarmTalk.line(id) or cards[i].key != i + 1:
 				var lie: StringName = v.foresee(i).against
 				var word := FarmTalk.of("clues", lie)
-				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "He has heard something" if word == "" else word + " says otherwise")
+				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
 	marks.ring = v.answer_left if n > 0 else 0.0
 	marks.ring_at = Vector2(size.x / 2, size.y - 236)
 
