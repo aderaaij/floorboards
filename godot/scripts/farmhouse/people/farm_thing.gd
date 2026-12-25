@@ -79,12 +79,33 @@ static func cup(part: Callable) -> FarmThing:
 			last = p)
 
 
-static func pipe(part: Callable) -> FarmThing:
-	return make(part, func(k: MeshKit) -> void: # held by the bowl. The stem goes to -z
-		var wood := Color("4a2f26")
-		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.024), Vector2(0.014, -0.02), Vector2(0.018, 0.0), Vector2(0.0165, 0.022), Vector2(0.011, 0.022), Vector2(0.01, 0.008), Vector2(0.0, 0.006)]), 9, wood, 1.0, 0.1)
-		k.bar(Vector3(0, -0.014, -0.008), Vector3(0, -0.002, -0.055), 0.0075, 0.0055, 7, wood * 1.1)
-		k.bar(Vector3(0, -0.002, -0.055), Vector3(0, 0.01, -0.112), 0.0055, 0.0035, 7, Color("16171a")))
+## Open in a hand: the face is up (y), the crown and the chain at -z.
+static func watch(part: Callable) -> FarmThing:
+	return make(part, func(k: MeshKit) -> void:
+		var silver := Color("b9bcbb")
+		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.0, -0.008), Vector2(0.026, -0.007), Vector2(0.032, 0.0), Vector2(0.031, 0.006), Vector2(0.027, 0.006)]), 18, silver)
+		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.027, 0.005), Vector2(0.0, 0.0055)]), 18, Color("ece7d8"))
+		for i in 12:
+			var d := Vector3(sin(TAU * i / 12.0), 0, -cos(TAU * i / 12.0))
+			k.bar(Vector3(0, 0.0062, 0) + d * 0.0205, Vector3(0, 0.0062, 0) + d * 0.0245, 0.0007, 0.0007, 4, Color("2c2f35"))
+		k.bar(Vector3(0, 0.0068, 0), Vector3(-0.011, 0.0068, -0.009), 0.001, 0.0007, 4, Color("22252b"))
+		k.bar(Vector3(0, 0.0068, 0), Vector3(0.012, 0.0068, 0.016), 0.0008, 0.0006, 4, Color("22252b"))
+		k.bar(Vector3(0, 0, -0.03), Vector3(0, 0, -0.041), 0.004, 0.0045, 7, silver * 0.9)
+		k.lathe(Transform3D(Basis(Vector3.RIGHT, -1.2), Vector3(0, 0.012, 0.045)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.029, 0.001), Vector2(0.032, 0.005)]), 18, silver * 1.05)) # the lid
+
+
+## Its bit is at +y, the ring at -y. No longer than a finger is wide.
+static func key(part: Callable) -> FarmThing:
+	return make(part, func(k: MeshKit) -> void:
+		var c := Color("d8d6c4")
+		k.bar(Vector3(0, -0.006, 0), Vector3(0, 0.026, 0), 0.0024, 0.002, 6, c)
+		k.box(Transform3D(Basis.IDENTITY, Vector3(0.0035, 0.022, 0)), Vector3(0.006, 0.005, 0.002), c)
+		var last := Vector3(0, -0.006, 0)
+		for i in 9:
+			var a := TAU * (i + 1) / 9.0
+			var p := Vector3(sin(a) * 0.0095, -0.0155 + cos(a) * 0.0095, 0)
+			k.bar(last, p, 0.0022, 0.0022, 5, c)
+			last = p)
 
 
 static func book(part: Callable) -> FarmThing:
@@ -101,37 +122,6 @@ static func pen(part: Callable) -> FarmThing:
 	return make(part, func(k: MeshKit) -> void: # the point is at 0
 		k.bar(Vector3.ZERO, Vector3(0, 0.018, 0), 0.0012, 0.0042, 6, Color("b7b1a3"))
 		k.bar(Vector3(0, 0.018, 0), Vector3(0, 0.135, 0), 0.0048, 0.0042, 7, Color("202a33")))
-
-
-static func match_(part: Callable) -> FarmThing:
-	var t := make(part, func(k: MeshKit) -> void: # held at 0, the head is up
-		k.bar(Vector3(0, -0.008, 0), Vector3(0, 0.05, 0), 0.0021, 0.0021, 4, Color("c9b892"))
-		k.ball(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), Vector3.ONE * 0.0042, 4, 5, Color("3b2a28")))
-	var flame := MeshInstance3D.new()
-	flame.name = "Flame"
-	var kit := MeshKit.new()
-	kit.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), PackedVector2Array([Vector2(0.001, -0.004), Vector2(0.0072, 0.007), Vector2(0.005, 0.02), Vector2(0.0005, 0.034)]), 7, Color.WHITE)
-	flame.mesh = kit.mesh()
-	var hot := StandardMaterial3D.new()
-	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(2.6, 1.8, 0.8)
-	flame.material_override = hot
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.add_child(flame)
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffb060")
-	light.omni_range = 1.3
-	light.light_energy = 0.8
-	light.position.y = 0.075
-	flame.add_child(light)
-	flame.visible = false
-	return t
-
-
-static func pouch(part: Callable) -> FarmThing:
-	return make(part, func(k: MeshKit) -> void:
-		k.ball(Transform3D.IDENTITY, Vector3(0.036, 0.024, 0.026), 5, 8, Color("5e4a3b"), 0.14, 4)
-		k.bar(Vector3(0, 0.012, 0), Vector3(0, 0.032, 0), 0.02, 0.028, 8, Color("6c5645")))
 
 
 ## A flat cap with a peak and nothing on it. The peak is at +z.

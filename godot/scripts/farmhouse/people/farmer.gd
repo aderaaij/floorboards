@@ -3,7 +3,7 @@ extends FarmFigure
 ## You. Broad, tired, up since four, with big hands that do not know where to go: they show how things stand before the face does.
 
 const LONG := {&"wipes": 2.6, &"wrings": 3.0, &"pumps": 5.0, &"brings": 1.6, &"pushes": 1.8, &"takes": 1.6, &"scrapes": 3.0, &"pokes": 3.0, &"speaks": 2.4, &"quiet": 2.4,
-	&"glances": 1.8, &"kneels": 2.6, &"lifts": 2.4, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6}
+	&"glances": 1.8, &"kneels": 2.6, &"lifts": 2.4, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6, &"fishes": 5.0, &"frets": 4.0}
 const SHIRT := Color("a9aca0")
 const VEST := Color("5a5752")
 const TROUSERS := Color("4a4f58")
@@ -18,6 +18,7 @@ var own_glass: FarmThing ## And his own, when he took two.
 var has: StringName = &"" ## glass, two, cup or nothing.
 var cup: FarmThing
 var poker: FarmThing
+var wire: FarmThing ## With a hook in it.
 var board: FarmThing ## In his hands the morning after.
 
 var _stream: Node3D
@@ -47,12 +48,14 @@ func _shoulder() -> float:
 
 func _dress() -> void:
 	part(rig.chest, func(k: MeshKit) -> void:
-		k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), PackedVector2Array([Vector2(0.166, -0.07), Vector2(0.186, 0.02), Vector2(0.19, 0.13), Vector2(0.186, 0.23), Vector2(0.15, 0.305), Vector2(0.075, 0.345), Vector2(0.01, 0.35)]), 16, VEST, 0.76, 0.08)
-		for side: float in [-1.0, 1.0]: # the shirt where the waistcoat stands open
-			k.tri(Vector3(0, 0.1, 0.162), Vector3(side * 0.075, 0.315, 0.098), Vector3(0, 0.345, 0.075), Vector3(0, 0, 1), SHIRT)
-			k.tri(Vector3(0, 0.1, 0.162), Vector3(side * 0.055, 0.22, 0.146), Vector3(side * 0.075, 0.315, 0.098), Vector3(0, 0, 1), SHIRT * 0.97)
+		var body := PackedVector2Array([Vector2(0.166, -0.07), Vector2(0.186, 0.02), Vector2(0.19, 0.13), Vector2(0.186, 0.23), Vector2(0.15, 0.305), Vector2(0.075, 0.345), Vector2(0.01, 0.35)])
+		k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), body, 16, VEST, 0.76, 0.05)
+		patch(k, body, 0.76, 0.012, [[0.34, -0.06, 0.06], [0.28, -0.075, 0.075], [0.2, -0.045, 0.045], [0.11, -0.002, 0.002]], SHIRT, 0.007) # where the waistcoat stands open
+		patch(k, body, 0.76, 0.012, [[0.11, 0.0, 0.004], [-0.06, 0.004, 0.009]], VEST * 0.55, 0.004)
+		patch(k, body, 0.76, 0.012, [[0.3, -0.004, 0.004], [0.12, -0.003, 0.003]], SHIRT * 0.75, 0.009)
+		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis(Vector3.BACK, side * -0.5) * Basis(Vector3.RIGHT, -0.5), Vector3(side * 0.045, 0.335, 0.078)), Vector3(0.07, 0.035, 0.012), SHIRT * 1.06)
-			k.box(Transform3D(Basis(Vector3.UP, side * 0.4), Vector3(side * 0.105, 0.045, 0.134)), Vector3(0.062, 0.008, 0.01), VEST * 0.7)
+			k.box(Transform3D(Basis(Vector3.UP, side * 0.5), Vector3(side * 0.105, 0.045, 0.134)), Vector3(0.062, 0.008, 0.01), VEST * 0.7)
 		for i in 3: # the fourth is somewhere in the yard
 			if i != 1:
 				k.ball(Transform3D(Basis.IDENTITY, Vector3(0.012, -0.03 + 0.058 * i, 0.148 + 0.006 * i)), Vector3(0.011, 0.011, 0.006), 4, 7, Color("c2b8a4")))
@@ -85,8 +88,8 @@ func _dress() -> void:
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.4), mid + Vector3(side * 0.123, -0.014, 0.0)), Vector3(0.015, 0.033, 0.022), 5, 8, SKIN * 0.94)
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.6), mid + Vector3(side * 0.07, -0.036, 0.088)), Vector3(0.026, 0.018, 0.014), 5, 8, SKIN.lerp(Color("bb7a68"), 0.35)) # wind and weather
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.45), mid + Vector3(side * 0.045, -0.02, 0.11)), Vector3(0.021, 0.008, 0.008), 4, 7, SKIN * 0.84) # he has not slept
-			for n in 4: # hair over the ears
-				Folk.lock(k, mid + Vector3(side * 0.115, 0.055 - 0.025 * n, -0.03 - 0.02 * n), mid + Vector3(side * 0.14, 0.02 - 0.035 * n, -0.03 - 0.02 * n), 0.02, HAIR * (0.9 + 0.08 * n))
+			for n in 3: # hair over the ears
+				k.ball(Transform3D(Basis(Vector3.BACK, side * 0.3), mid + Vector3(side * (0.11 + 0.004 * n), 0.045 - 0.032 * n, -0.03 - 0.018 * n)), Vector3(0.026, 0.03, 0.036), 5, 7, HAIR * (0.92 + 0.07 * n), 0.12, n)
 		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, -0.024, 0.125)), Vector3(0.022, 0.024, 0.023), 6, 9, SKIN * 1.02)
 		k.bar(mid + Vector3(0, 0.02, 0.112), mid + Vector3(0, -0.02, 0.128), 0.012, 0.016, 7, SKIN * 1.02)
 		for side: float in [-1.0, 1.0]: # a moustache nobody trims any more
@@ -101,6 +104,11 @@ func _dress() -> void:
 		for x: float in [-0.29, 0.29]:
 			k.bar(Vector3(x, 0.0, 0.0), Vector3(x, 0.03, 0.02), 0.004, 0.004, 5, Color("3c3f44")))
 	own(board)
+	wire = own(FarmThing.make(part, func(k: MeshKit) -> void: # held at 0, bent with two fingers, so not straight
+		var last := Vector3(0, -0.05, 0)
+		for p: Vector3 in [Vector3(0.004, 0.2, 0.0), Vector3(-0.004, 0.46, 0.0), Vector3(0, 0.7, 0), Vector3(0.012, 0.715, 0), Vector3(0.016, 0.7, 0)]:
+			k.bar(last, p, 0.003, 0.003, 5, Color("7d8187"))
+			last = p))
 	poker = own(FarmThing.make(part, func(k: MeshKit) -> void: # held at 0, the hook is far away
 		k.bar(Vector3(0, -0.09, 0), Vector3(0, 0.36, 0), 0.007, 0.006, 6, Color("3c4047"))
 		k.bar(Vector3(0, 0.35, 0), Vector3(0.03, 0.375, 0), 0.006, 0.004, 5, Color("3c4047"))
@@ -187,14 +195,27 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			_nod.x += 0.14 * maxf(0.0, sin(t * 7.0)) * (1.0 - span(t, 1.0, 1.4))
 		&"kettle":
 			var there := local(&"kettle")
+			_lean.x += 0.2
+			_elbows = Vector3(0, -2.5, 0)
 			arms.reach(near, there + Vector3(0, 0.03, 0), _v(-0.2, -0.2, 1.0), Vector3.DOWN, &"grip")
 		&"kneels", &"lifts": _kneeling(pose, t)
+		&"fishes": _fishes(t)
 		&"table": _table(t)
 		&"sits": _at_table()
+		&"frets": # one of the two has to move
+			_at_table()
+			arms.shake = 0.5 + 0.6 * nerves
+			arms.reach(0, Vector3(-0.02, 0.745, 0.33 + 0.012 * sin(t * 5.0)), Vector3(0.75, 0.0, 0.7), Vector3(0.2, -1.0, 0), &"cup")
+			arms.reach(1, Vector3(0.035 + 0.03 * sin(t * 3.7), 0.775, 0.345), Vector3(-0.8, -0.1, 0.5), Vector3(-0.1, -1.0, 0), &"grip")
+			_nod += Vector3(0.05 * sin(t * 1.9), 0.09 * sin(t * 1.3), 0.0)
+			_lean.x += 0.05 * sin(t * 1.1)
+			_swallow += dt * 0.5
 		_: _idles(t)
 	_stream.visible = _flows
 	if pose != &"pokes":
 		poker.visible = false
+	if pose != &"fishes":
+		wire.visible = false
 
 
 func _idles(_t: float) -> void:
@@ -240,6 +261,7 @@ func _pumps(t: float, dt: float) -> void:
 	var spout := local(&"spout")
 	var under := spout + Vector3(0, -0.088, 0)
 	_lean.x += 0.12
+	_elbows = Vector3(0, -2.5, 0)
 	_share = 0.85
 	face.press = 0.9
 	face.worry = 0.6
@@ -293,6 +315,10 @@ func _at_table() -> void:
 		var rub := 0.012 * sin(_time * 4.0 + i)
 		arms.reach(i, Vector3(side * (0.035 + rub), 0.735, 0.33 + 0.02 * i), Vector3(-side * 0.75, 0.0, 0.7), Vector3(-side * 0.4, -1.0, 0), &"cup")
 	_lean.x += 0.12
+	if absf(_yaw) < 0.8: # sideways on the chair: on his knees then
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			arms.reach(i, Vector3(side * 0.12, seat + 0.125, 0.2 + 0.01 * sin(_time * 4.0 + i)), Vector3(-side * 0.2, -0.2, 1.0), Vector3.DOWN, &"cup")
 
 
 func _kneeling(pose: StringName, t: float) -> void:
@@ -309,6 +335,26 @@ func _kneeling(pose: StringName, t: float) -> void:
 	board.rest = Transform3D((rig.global_basis * Basis(Vector3.RIGHT, tip_)).orthonormalized(), rig.to_global(at))
 	board.carry(board.rest)
 	_share = 0.8
+
+
+## On his knees over the crack, with a pair of boots beside him that are not his.
+func _fishes(t: float) -> void:
+	_down = true
+	face.worry = 0.7
+	face.press = 0.8
+	_share = 0.85
+	var hook: Vector3 = lay.get(&"hook", rig.to_global(Vector3(0, -0.5, 0.4)))
+	var seeks := 1.0 - span(t, 1.8, 2.5) # round the key first, and then through the ring
+	hook += Vector3(0.09 * sin(t * 4.1), 0.05 + 0.05 * sin(t * 6.3), 0.05 * sin(t * 2.9)) * seeks
+	var hand := rig.to_local(hook + Vector3(0, 0.69 * big(), 0))
+	hand = Vector3(hand.x, minf(hand.y, 0.46), lerpf(hand.z, 0.34, 0.5)) # it slides through his fingers
+	arms.reach(near, hand, _v(-0.35, -0.75, 0.5), _v(-0.8, 0.0, -0.4), &"pinch")
+	arms.reach(1 - near, _v(-0.2, 0.024, 0.4), _v(0.2, 0, 1.0), Vector3.DOWN, &"flat")
+	wire.visible = t > 0.4
+	var from := hands[near].pinched().origin
+	var way := (hook - from).normalized()
+	var x := way.cross(Vector3.BACK).normalized()
+	wire.carry(Transform3D(Basis(x, way, x.cross(way)), hook - way * 0.7 * big()))
 
 
 ## Both hands under the edge. There is nothing else he can do any more.

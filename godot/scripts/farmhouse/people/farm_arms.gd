@@ -62,7 +62,7 @@ func settle(p: PackedVector3Array, dt: float) -> void:
 		var to: Vector3 = _to[i] if _want[i] else p[BodyRig.HAND_L + i]
 		if not _at[i].is_finite():
 			_at[i] = to
-		_at[i] = _at[i].lerp(to, k)
+		_at[i] += ((to - _at[i]) * k).limit_length(3.6 * dt) # as fast as an arm can be, however far it is
 		p[BodyRig.HAND_L + i] = _at[i] + Vector3(sin(_t * 31.0 + i), sin(_t * 37.0 + i * 2.0), sin(_t * 29.0)) * 0.0035 * shake
 
 

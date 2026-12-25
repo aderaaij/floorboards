@@ -19,14 +19,16 @@ const REACH := 3 ## When he listens, he hears a breath this many boards away. In
 const RING := 9.0
 const RING_CALM := 15.0
 const BREATH := 7.0 ## Seconds that it can be held.
-const RECOVER := 0.1 ## Of a whole breath, per second. Under cover they can gulp.
+const RECOVER := 0.17 ## Of a whole breath, per second. Under cover they can gulp.
 const GULP := 0.36
 const SHORT := 0.12 ## Let go with less than this, and it is heard.
 const COVERS := 0.6 ## As loud as this, and they clear their throats by themselves.
 const COMING := 0.6 ## From here on a cough is on its way, and it takes at least three seconds.
 const FASTEST := 0.13
 const WARNING := 3.0 ## Before he listens he goes still.
-const OPEN := 0.5 ## Seconds of breathing before he hears it: time to press the key.
+const OPEN := 0.8 ## Seconds of breathing before he hears it: time to press the key.
+const UNDER_WOOL := 0.32 ## How loud a cough is into a blanket: from three boards away he does not hear it.
+const PATIENT := 0.1 ## So much slower a cough comes while there is something new to read.
 const PACE := 1.0 ## Boards per second.
 const SMALL := 2 ## Which of the three is the child.
 const NEAR: Array[float] = [1.0, 0.72, 0.38, 0.14, 0.0]
@@ -64,6 +66,8 @@ var kettle := false ## It sings.
 var glass := false ## He has something to put down.
 var key: StringName = &"his" ## The small key of his watch: his, rolls, below, rug, up (on the floor again), or back, with him.
 var clock_runs := true ## The farmer's clock. It stops at the turn, and earlier when its own key was given away.
+var reads := Callable() ## The ids of the answers to the seconds it takes to read them all. Until then the ring stays open.
+var reading := 0.0 ## Seconds that are left of it. He is patient then, and so are they: coughs come slower.
 var times := Callable() ## A line's id to the seconds it takes to read. The words are not known here; without it every line is as long.
 var calm := false ## Set before the first step: longer rings.
 var known: Dictionary = {} ## Lines that were heard in an earlier try: he says them faster. id -> true
@@ -182,7 +186,7 @@ func foresee(index: int) -> Dictionary:
 		&"mice", &"gone":
 			f.against = _heard_them()
 		&"wire":
-			f.path = _boards(me, FarmState.DRESSER) + _boards(FarmState.DRESSER, FarmPlace.KEY) + _boards(FarmPlace.KEY, state.my_chair())
+			f.path = _boards(me, FarmState.DRESSER) + _boards(FarmState.DRESSER, state.my_chair())
 			f.cover = 0.65
 			f.secs = 5.0
 		&"look_there":
@@ -210,7 +214,12 @@ func foresee(index: int) -> Dictionary:
 		&"take_off":
 			f.path = _boards(me, FarmState.STOVE + 1) + _boards(FarmState.STOVE + 1, state.my_chair())
 			f.him = _boards(FarmState.WINDOW, state.his_chair())
-	for b: int in f.path + f.him:
+	var trodden: Array = f.path + f.him
+	if answers[index].id == &"leave_it":
+		trodden = [] # the kettle is louder
+	elif answers[index].id == &"take_off":
+		trodden = _boards(FarmState.STOVE + 1, state.my_chair())
+	for b: int in trodden:
 		if state.creaks(b) and not state.has(b, FarmState.Flag.RUG) and not f.creaks.has(b):
 			f.creaks.append(b)
 	return f
@@ -250,6 +259,7 @@ func answer(index: int) -> void:
 	question = &""
 	answer_left = 0.0
 	log_.append([t, "answer", id])
+	var heard_them := _heard_them() != &"" # what he had heard when it was said, not a moment later
 	var seat := state.his_chair()
 	var mine := state.my_chair()
 	var next: Array[Dictionary] = []
@@ -267,16 +277,16 @@ func answer(index: int) -> void:
 			next.append(_call(_doubt))
 		&"mice":
 			next.append(_call(func() -> void:
-				if _heard_them() != &"":
+				if heard_them:
 					_note(&"lie", &"mice", roundi(officer.board))))
 		&"wire":
 			_feel(-0.04)
-			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.4, &"dresser"), _walk(FarmPlace.KEY), _noise(&"wire", 0.65, 5.0, FarmPlace.KEY), _pose(&"wire", 5.0, &"floor"), _call(_key_back)]
+			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.4, &"dresser"), _noise(&"wire", 0.65, 5.0, FarmPlace.KEY), _pose(&"wire", 5.0, &"floor"), _call(_key_back)]
 			_chores.append_array([_walk(mine), _noise(&"chair", 0.65, 0.9, mine), _pose(&"sit", 0.2, &"officer")])
 			next.append_array([_say(&"to_wire"), {"do": &"until_key"}, _say(&"key_back")])
 		&"gone":
 			next.append(_call(func() -> void:
-				if _heard_them() != &"":
+				if heard_them:
 					_note(&"lie", &"gone", FarmPlace.KEY)))
 			_feel(0.14)
 		&"own_key":
@@ -420,7 +430,7 @@ func _note(id: StringName, cause: StringName, board: int) -> void:
 
 ## Something he says by the way, while he goes on with what he does.
 func _aside(id: StringName) -> void:
-	if said.who == &"officer" and t < _talks_till:
+	if t < _talks_till or _act.get("do", &"") == &"ask": # a question stays until it is answered
 		return
 	said = {"id": StringName("%s_%d" % [id, _rng.randi_range(1, WAYS[id])]), "who": &"officer"}
 	_talks_till = t + _seconds(said.id, 3.6)
@@ -563,6 +573,9 @@ func _run_noises(_dt: float) -> void:
 func _run_ring(dt: float) -> void:
 	if answers.is_empty():
 		return
+	if reading > 0.0:
+		reading -= dt
+		return
 	answer_left -= dt / _ring
 	if answer_left <= 0.0:
 		answer_left = 0.0
@@ -636,6 +649,7 @@ func _begin(a: Dictionary, who: Dictionary) -> void:
 		&"ask":
 			var id := StringName("ask_%s_%d" % [a.id, _rng.randi_range(1, WAYS.get(StringName("ask_" + a.id), 1))])
 			said = {"id": id, "who": &"officer"}
+			a["known"] = known.keys().any(func(k: StringName) -> bool: return String(k).begins_with("ask_" + a.id)) # these answers were read in another try
 			officer.looks_at = &"farmer"
 			a["secs"] = _seconds(id, 3.0)
 			_talks_till = t + a.secs
@@ -698,6 +712,9 @@ func _goes_on(a: Dictionary, who: Dictionary, dt: float) -> bool:
 				answers = _choices(a.id)
 				_ring = RING_CALM if calm else RING
 				answer_left = 1.0
+				reading = 0.0
+				if reads.is_valid():
+					reading = reads.call(answers.map(func(x: Dictionary) -> StringName: return x.id)) * (0.35 if a.get("known", false) else 1.0)
 			return not a.has("open") or not answers.is_empty()
 		&"listen":
 			return _listens(a, dt)
@@ -776,19 +793,19 @@ func _run_below(dt: float, hold_: bool) -> void:
 		var who := FarmPlace.FOLK[i]
 		var far := state.far(i, officer.board) if officer.pose != &"outside" else 9.0
 		var near := lerpf(NEAR[mini(int(far), 4)], NEAR[mini(int(far) + 1, 4)], far - floorf(far))
-		f.cough += dt * minf(FASTEST, (who.dust + who.fear * near) * (1.0 + 0.5 * float(officer.mood)))
+		f.cough += dt * minf(FASTEST, (who.dust + who.fear * near) * (1.0 + 0.5 * float(officer.mood))) * (PATIENT if reading > 0.0 and not answers.is_empty() else 1.0)
 		if cover >= COVERS and not holding and f.cough >= 0.35:
 			heard.emit(&"cough", state.folk[i], 0.2)
 			log_.append([t, "cleared", f.id])
 			f.cough = 0.0
 		elif f.cough >= 1.0:
 			if holding: # swallowed. It comes back
-				f.cough = 0.5
+				f.cough = 0.35
 				hold = maxf(0.01, hold - 0.06)
 				log_.append([t, "swallowed", f.id])
 			else:
 				f.cough = 0.0
-				_from_below(&"cough", 0.4 if state.blankets[i] else 0.85, i)
+				_from_below(&"cough", UNDER_WOOL if state.blankets[i] else 0.85, i)
 				for j in folk.size():
 					if j != i and folk[j].cough < COMING:
 						folk[j].cough = minf(COMING, folk[j].cough + 0.08)

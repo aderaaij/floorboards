@@ -75,13 +75,13 @@ func _farmhouse() -> void:
 		farm.job(FarmSounds.JOBS.keys()[frames / 40 % FarmSounds.JOBS.size()])
 	if frames % 25 == 0:
 		farm.cue(FarmSounds.KINDS.keys()[frames / 25 % FarmSounds.KINDS.size()])
-	if absf(visit.now - 50.4) < 0.02: # in the turn, with the breath held
-		if farm._loops.clock.playing or farm._db["Rain"] > -79.0 or farm._db["Low Note"] > -79.0:
+	if absf(visit.now - 52.0) < 0.02: # in the turn, with the breath held
+		if farm._loops.clock.playing or farm._ticking or farm._db["Rain"] > -79.0 or farm._db["Low Note"] > -79.0:
 			wrong["the turn is not silent"] = true
 		if farm._dulled < 1.0 or farm._db["Heart"] < -1.0:
 			wrong["a held breath does not take the world away"] = true
-	if absf(visit.now - 59.5) < 0.02 and not farm._loops.clock.playing:
-		wrong["the clock does not go on when he has left"] = true
+	if absf(visit.now - 60.0) < 0.02 and farm._db["Rain"] < -20.0:
+		wrong["the rain does not come back when he goes"] = true
 
 
 func _look() -> void:
