@@ -1,4 +1,4 @@
-# Hiding Game: prototype design
+# Floorboards: prototype design
 
 The question this prototype answers: **is hide -> get searched -> see what gave you away -> improve it fun?**
 Nothing goes in that does not help answer that.

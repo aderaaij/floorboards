@@ -50,8 +50,9 @@ func _check_rules() -> void:
 	_headless = true # nothing else to look after
 	var text := DuelCheck.report()
 	print(text)
+	print("Progress is kept in ", OS.get_user_data_dir())
 	if DisplayServer.get_name() != "headless":
-		OS.alert(text, "Hiding")
+		OS.alert(text, ProjectSettings.get_setting("application/config/name"))
 	get_tree().quit(0 if text.contains("the same as") else 1)
 
 

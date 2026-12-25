@@ -1,0 +1,747 @@
+class_name FarmOfficer
+extends FarmFigure
+## A polite man with all the time in the world. Slender, brushed, no badge, no weapon: what there is to be afraid of is how closely
+## he looks at things. He is delighted with everything. Then, once, he stops moving.
+
+## How long each piece of acting takes from its first moment to where it could go on for ever, in seconds.
+const LONG := {&"boots": 3.2, &"cap": 2.6, &"gloves": 8.6, &"opens": 3.6, &"writes": 5.0, &"drinks": 5.2, &"lip": 2.0, &"fills": 6.5, &"lights": 4.0,
+	&"drops": 2.6, &"cup": 6.0, &"listens": 2.2, &"down": 3.4, &"still": 1.2, &"laughs": 2.4, &"asks": 2.0, &"thanks": 2.4, &"table": 3.0, &"dresses": 5.0,
+	&"glass": 2.4}
+const COAT := Color("4a5260")
+const DARK := Color("2c3038")
+const SHIRT := Color("cfcbbd")
+const SKIN := Color("dcb8a4")
+const HAIR := Color("6b5a48")
+const LEATHER := Color("7a6552")
+const BOOT := Color("1f1e21")
+
+signal puffed ## A cloud from the pipe.
+signal dropped(what: StringName, at: Vector3) ## It has reached the floor.
+signal swallowed
+signal tugged(finger: int) ## At his glove.
+
+var mood := 0.0 ## 0: kind, 1: cold.
+var near := 1 ## Which hand is on the side of the camera: that one does the work.
+
+var cap: FarmThing
+var gloves: Array[FarmThing] = []
+var book: FarmThing
+var pen: FarmThing
+var glass: FarmThing
+var pipe: FarmThing
+var pouch: FarmThing
+var stick: FarmThing
+var cup: FarmThing
+
+var cap_on := true
+var gloves_on := true
+var book_out := false
+var smoking := false
+var filled := false
+
+var _flame: Node3D
+var _milk: Node3D
+var _on_lip := 0.0
+var _with_cap := Transform3D.IDENTITY
+var _had := false
+var _smoke: CPUParticles3D
+var _fell := -1.0
+var _fell_from := Vector3.ZERO
+var _last := 0.0
+
+
+func _measure() -> void:
+	rig.hip = 0.062
+	rig.thigh = 0.29
+	rig.shin = 0.29
+	rig.waist = 0.08
+	rig.neck = 0.375
+	rig.shoulder = Vector3(0.142, 0.3, 0.0)
+	rig.upper_arm = 0.215
+	rig.fore_arm = 0.21
+	_hip = 0.632
+	_cycle = 1.18
+	_neck = 3.2
+
+
+func _dress() -> void:
+	part(rig.chest, func(k: MeshKit) -> void:
+		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.118, -0.07), Vector2(0.114, 0.0), Vector2(0.137, 0.15), Vector2(0.143, 0.24), Vector2(0.125, 0.318), Vector2(0.06, 0.368), Vector2(0.01, 0.37)]), 16, COAT, 0.72, 0.05)
+		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.122, -0.05), Vector2(0.12, -0.016)]), 16, DARK, 0.74)
+		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.033, 0.09)), Vector3(0.034, 0.03, 0.008), Color("8d8a82"))
+		for i in 4: # two rows, all of them done up
+			for side: float in [-1.0, 1.0]:
+				var y := 0.03 + 0.062 * i
+				k.ball(Transform3D(Basis.IDENTITY, Vector3(side * (0.03 + 0.006 * i), y, 0.082 + 0.05 * minf(y, 0.15))), Vector3(0.0085, 0.0085, 0.005), 4, 7, Color("8d8a82"))
+		k.bar(Vector3(0.0, -0.02, 0.087), Vector3(0.012, 0.29, 0.092), 0.0025, 0.0025, 4, COAT * 0.6)
+		for side: float in [-1.0, 1.0]: # lapels
+			k.tri(Vector3(side * 0.008, 0.2, 0.108), Vector3(side * 0.075, 0.285, 0.084), Vector3(side * 0.03, 0.345, 0.062), Vector3(0, 0, 1), COAT * 1.2)
+			k.tri(Vector3(side * 0.008, 0.2, 0.108), Vector3(side * 0.03, 0.345, 0.062), Vector3(side * 0.006, 0.32, 0.075), Vector3(0, 0, 1), SHIRT)
+			k.box(Transform3D(Basis(Vector3.BACK, side * 0.28), Vector3(side * 0.095, 0.33, 0)), Vector3(0.09, 0.013, 0.05), COAT * 0.86)
+			k.box(Transform3D(Basis(Vector3.BACK, side * -0.05), Vector3(side * 0.077, -0.0, 0.086)), Vector3(0.06, 0.01, 0.012), COAT * 0.8))
+	part(rig.head, func(k: MeshKit) -> void: # the neck and a stiff collar
+		k.bar(Vector3(0, -0.05, -0.004), Vector3(0, 0.05, 0.004), 0.043, 0.045, 10, SKIN * 0.9)
+		k.lathe(Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, -0.032, 0.002)), PackedVector2Array([Vector2(0.056, -0.012), Vector2(0.053, 0.034), Vector2(0.047, 0.034)]), 12, SHIRT))
+	part(rig.pelvis, func(k: MeshKit) -> void:
+		k.ball(Transform3D.IDENTITY, Vector3(0.112, 0.09, 0.09), 6, 10, COAT * 0.85))
+	for i in 2:
+		part(rig.upper[i], func(k: MeshKit) -> void:
+			k.ball(Transform3D.IDENTITY, Vector3(0.054, 0.05, 0.052), 6, 9, COAT * 0.98)
+			k.bar(Vector3.ZERO, Vector3(0, -rig.upper_arm, 0), 0.05, 0.042, 10, COAT * 0.97))
+		part(rig.fore[i], func(k: MeshKit) -> void:
+			k.ball(Transform3D.IDENTITY, Vector3.ONE * 0.0425, 5, 8, COAT * 0.95)
+			k.bar(Vector3.ZERO, Vector3(0, -rig.fore_arm + 0.03, 0), 0.0415, 0.04, 10, COAT)
+			k.bar(Vector3(0, -rig.fore_arm + 0.075, 0), Vector3(0, -rig.fore_arm + 0.02, 0), 0.0455, 0.047, 10, DARK)
+			k.bar(Vector3(0, -rig.fore_arm + 0.03, 0), Vector3(0, -rig.fore_arm + 0.008, 0), 0.034, 0.033, 9, SHIRT))
+		part(rig.thighs[i], func(k: MeshKit) -> void:
+			k.bar(Vector3.ZERO, Vector3(0, -rig.thigh, 0), 0.066, 0.05, 10, DARK * 1.25))
+		part(rig.shins[i], func(k: MeshKit) -> void: # boots up to the knee
+			k.ball(Transform3D.IDENTITY, Vector3.ONE * 0.05, 5, 9, DARK * 1.25)
+			k.lathe(Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO), PackedVector2Array([Vector2(0.05, 0.03), Vector2(0.058, 0.035), Vector2(0.056, 0.12), Vector2(0.043, 0.22), Vector2(0.041, rig.shin)]), 12, BOOT, 1.05, 0.12)
+			k.lathe(Transform3D(Basis(Vector3.RIGHT, PI), Vector3.ZERO), PackedVector2Array([Vector2(0.0595, 0.036), Vector2(0.0595, 0.05)]), 12, BOOT * 1.8, 1.05))
+		part(rig.feet[i], func(k: MeshKit) -> void: _boot(k, BOOT, 0.88, 0.024))
+	_give_hands(SKIN, LEATHER, {"palm": 0.064, "wide": 0.056, "thick": 0.023, "finger": 0.068, "bone": 0.0078})
+	part(rig.head, func(k: MeshKit) -> void:
+		var mid := Vector3(0, 0.152, 0.008)
+		var size := Vector3(0.098, 0.138, 0.112)
+		Folk.head(k, mid, size, 0.72, 0.1, SKIN, HAIR, 0.5, 1.75, 0.035)
+		for side: float in [-1.0, 1.0]:
+			k.ball(Transform3D(Basis(Vector3.UP, side * 0.35), mid + Vector3(side * 0.098, -0.012, 0.0)), Vector3(0.011, 0.028, 0.018), 5, 8, SKIN * 0.95)
+			k.ball(Transform3D(Basis(Vector3.UP, side * 0.7), mid + Vector3(side * 0.057, -0.03, 0.077)), Vector3(0.022, 0.014, 0.014), 5, 8, SKIN * 1.03) # cheekbones
+		k.bar(mid + Vector3(0, 0.012, 0.108), mid + Vector3(0, -0.034, 0.133), 0.0075, 0.0115, 7, SKIN * 1.02) # a thin nose
+		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, -0.037, 0.126)), Vector3(0.0135, 0.009, 0.012), 5, 8, SKIN * 0.98)
+		for i in 6: # combed to one side, with water
+			var x := -0.052 + 0.024 * i
+			k.bar(mid + Vector3(-0.05, 0.118, 0.052), mid + Vector3(x * 1.35, 0.132 - 0.9 * x * x * 4.0, -0.02 - 0.01 * i), 0.013, 0.016, 6, HAIR * (0.92 + 0.05 * (i % 3)))
+		k.bar(mid + Vector3(-0.052, 0.108, 0.05), mid + Vector3(0.05, 0.108, 0.056), 0.01, 0.017, 6, HAIR * 1.1)
+		k.bar(mid + Vector3(0.05, 0.108, 0.056), mid + Vector3(0.09, 0.05, 0.04), 0.017, 0.01, 6, HAIR * 1.04))
+	face = FarmFace.make(rig.head, part, eye_part, Vector3(0, 0.161, 0.12), {"skin": SKIN, "iris": Color("6f8ea0"), "brow": HAIR * 0.72, "lips": Color("94605a"),
+		"apart": 0.038, "size": 0.0165, "bend": 4.2, "mouth": -0.063, "wide": 0.056, "brow_thick": 0.75})
+	_milk = part(face, func(k: MeshKit) -> void:
+		for i in 5:
+			var x := (i - 2) * 0.0085
+			k.ball(Transform3D(Basis.IDENTITY, Vector3(x, -0.0565 - 0.3 * absf(x) * 0.5, 0.001 - 4.2 * x * x)), Vector3(0.0062, 0.0036, 0.0026), 4, 6, Color("f6f4ea")))
+	_milk.visible = false
+	skirt = Skirt.new()
+	skirt.colour = COAT
+	skirt.long = 0.43
+	skirt.wide = 0.205
+	skirt.top = 0.119
+	skirt.deep = 0.78
+	skirt.leg = 0.066
+	skirt.material_override = _mat
+	rig.add_child(skirt)
+	_pack()
+
+
+## A boot or a shoe with a sole, a heel and a seam: the camera will lie on the floor beside it.
+static func _boot(k: MeshKit, c: Color, wide: float, heel: float) -> void:
+	k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.041, 0.03), Vector2(0.043, -0.02)]), 12, c, 1.05)
+	k.ball(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.017, 0.05)), Vector3(0.042 * wide, 0.034, 0.078), 7, 12, c * 1.1)
+	k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -0.025, 0.1)), Vector3(0.043 * wide, 0.026, 0.045), 6, 12, c * 1.35)
+	k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -0.02, -0.012)), Vector3(0.04 * wide, 0.034, 0.04), 6, 10, c)
+	for i in 7: # the sole, and the welt round it
+		var z := -0.04 + 0.03 * i
+		var w := (0.036 + 0.012 * sin((i + 0.6) / 7.0 * PI)) * wide
+		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.046, z)), Vector3(w * 2.0, 0.009, 0.0302), c * 0.55)
+		for side: float in [-1.0, 1.0]:
+			k.box(Transform3D(Basis.IDENTITY, Vector3(side * w, -0.0405, z)), Vector3(0.003, 0.003, 0.016), Color("6d5f50"))
+	k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.06 + heel * 0.35, -0.022)), Vector3(0.068 * wide, heel * 0.7, 0.054), c * 0.45)
+	k.bar(Vector3(-0.034 * wide, 0.0, 0.055), Vector3(0.034 * wide, 0.0, 0.055), 0.004, 0.004, 5, c * 0.7)
+
+
+## Everything he has with him.
+func _pack() -> void:
+	cap = FarmThing.cap(part, DARK * 1.45)
+	gloves = [FarmThing.glove(part, LEATHER, 1.0), FarmThing.glove(part, LEATHER * 0.96, -1.0)]
+	book = FarmThing.book(part)
+	pen = FarmThing.pen(part)
+	glass = FarmThing.glass(part)
+	pipe = FarmThing.pipe(part)
+	pouch = FarmThing.pouch(part)
+	stick = FarmThing.match_(part)
+	cup = FarmThing.cup(part)
+	_flame = stick.get_node("Flame")
+	for t: FarmThing in [cap, gloves[0], gloves[1], book, pen, glass, pipe, pouch, stick, cup]:
+		own(t)
+	cap.visible = true
+	_smoke = CPUParticles3D.new()
+	var puff := SphereMesh.new()
+	puff.radius = 0.016 * big()
+	puff.height = 0.032 * big()
+	puff.radial_segments = 8
+	puff.rings = 5
+	var haze := StandardMaterial3D.new()
+	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	haze.albedo_color = Color(0.72, 0.78, 0.84, 0.13)
+	haze.vertex_color_use_as_albedo = true
+	puff.material = haze
+	_smoke.mesh = puff
+	_smoke.amount = 14
+	_smoke.lifetime = 2.6
+	_smoke.emitting = false
+	_smoke.local_coords = false
+	_smoke.direction = Vector3.UP
+	_smoke.spread = 14.0
+	_smoke.gravity = Vector3(0.02, 0.02, 0)
+	_smoke.initial_velocity_min = 0.05 * big()
+	_smoke.initial_velocity_max = 0.11 * big()
+	_smoke.scale_amount_min = 0.5
+	var grow := Curve.new()
+	grow.max_value = 4.0
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 3.4))
+	_smoke.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	_smoke.color_ramp = fade
+	add_child(_smoke)
+
+
+## As he comes in, or as he is when the scene starts later.
+func start(cap_: bool, gloves_: bool, book_: bool) -> void:
+	cap_on = cap_
+	gloves_on = gloves_
+	book_out = book_
+	smoking = false
+	filled = false
+	_on_lip = 0.0
+	for h in hands:
+		h.gloved = gloves_
+
+
+## x counts from his middle to the side of the camera.
+func _v(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x if near == 1 else -x, y, z)
+
+
+func _far() -> int:
+	return 1 - near
+
+
+func _seated() -> bool:
+	return _sit > 0.5
+
+
+func _play(pose: StringName, t: float, dt: float) -> void:
+	var kind := 1.0 - mood
+	face.smile = 0.8 * kind - 0.06
+	face.brow = 0.25 * kind
+	face.open = 0.95 - 0.12 * mood
+	face.worry = -0.25 * mood
+	face.press = 0.35 * mood
+	face.gape = 0.0
+	face.squeeze = 0.0
+	face.lift = 0.0
+	face.blinks = mood < 0.75
+	_neck = 3.2
+	_share = 0.75
+	_legs = Vector2(0.0, 0.03)
+	still = move_toward(still, 1.0 if pose == &"still" else 0.0, dt * (2.5 if pose == &"still" else 1.0))
+	var before := t - dt
+	_idle(pose, t)
+	match pose:
+		&"boots": _wipes_boots(t)
+		&"cap": _cap_off(t)
+		&"gloves": _gloves_off(t, before)
+		&"opens": _opens(t)
+		&"writes": _writes(t)
+		&"glass": _takes_glass(t)
+		&"drinks": _drinks(t, before)
+		&"lip": _wipes_lip(t)
+		&"fills": _fills(t)
+		&"lights": _lights(t, before)
+		&"drops": _drops(t)
+		&"cup": _looks_at_cup(t)
+		&"listens":
+			var w := span(t, 0.0, 1.1)
+			_nod = Vector3(0.02, 0.0, 0.3 * w) if near == 1 else Vector3(0.02, 0.0, -0.3 * w)
+			_share = 0.3
+			_neck = 2.0
+			face.lift = 0.6 * w
+			face.smile *= 1.0 - 0.6 * w
+			face.blinks = false
+		&"down", &"leans": # the eyes go first, and the head follows as if it had nothing to do with it
+			_neck = lerpf(0.05, 1.6, span(t, 0.7, 1.8))
+			_share = 0.8
+			_lean = Vector3((0.34 if pose == &"leans" else 0.1) * span(t, 1.0, 3.0), 0, 0)
+			face.smile *= 1.0 - 0.7 * span(t, 1.6, 3.0)
+			face.blinks = false
+		&"still": # nothing. That is all he does
+			face.smile = lerpf(face.smile, -0.08, span(t, 0.0, 0.9))
+			face.brow = 0.0
+			face.worry = -0.12
+			face.press = 0.5
+			face.open = 0.88
+			face.blinks = false
+			_neck = 1.4
+			_share = 0.9
+		&"laughs":
+			var w := BodyRig.swell(t, 2.4, 0.25, 0.7)
+			face.smile = 1.3
+			face.squeeze = 0.35 * w
+			face.gape = 0.45 * w * (0.7 + 0.3 * sin(t * 22.0))
+			_nod = Vector3(-0.16 * w + 0.025 * sin(t * 22.0) * w, 0, 0)
+			_lean = Vector3(-0.08 * w + 0.018 * sin(t * 22.0) * w, 0, 0)
+			if _seated():
+				arms.reach(near, local(&"rest") + Vector3(0, 0.022 + 0.03 * maxf(0.0, sin(t * 9.0)) * w, 0), _v(-0.25, 0.0, 1.0), Vector3.DOWN, &"flat")
+		&"asks", &"speaks": # a hand held open, as if the answer were a present
+			var w := span(t, 0.0, 0.6)
+			_lean = Vector3(0.13 * w, 0, 0)
+			_nod = Vector3(0.05 * sin(t * 2.1), 0, 0.07 * w)
+			face.gape = 0.32 * maxf(0.0, sin(t * 12.0) * sin(t * 4.3 + 1.0)) * (1.0 - span(t, 2.0, 2.4))
+			face.lift = 0.5 * w * kind
+			var at := local(&"rest") + Vector3(0, 0.05 + 0.012 * sin(t * 2.6), -0.02) if _seated() else _v(0.2, rig.chest_at.origin.y + 0.05, 0.27)
+			arms.reach(near, at, _v(0.3, 0.12, 1.0), Vector3.UP, &"open")
+		&"thanks":
+			var w := BodyRig.swell(t, 2.4, 0.5, 0.8)
+			_lean = Vector3(0.24 * w, 0, 0)
+			_nod = Vector3(0.12 * w, 0, 0)
+			face.smile = 0.7
+			arms.reach(near, Vector3(0.02, 0.19, 0.125) * Vector3(1.0 if near == 1 else -1.0, 1, 1), _v(-1.0, 0.25, 0.0), Vector3(0, 0, -1), &"flat", &"chest")
+		&"table": # would you be so kind
+			var w := span(t, 0.2, 1.1)
+			face.smile = 0.45
+			face.blinks = false
+			_lean = Vector3(0.09 * w, 0, 0)
+			_nod = Vector3(0, 0, 0.12 * w * (1.0 if near == 1 else -1.0))
+			arms.reach(near, _v(0.17, rig.chest_at.origin.y - 0.02, 0.3), _v(0.12, -0.18, 1.0), Vector3.UP + _v(-0.4, 0, 0), &"open")
+		&"dresses": _dresses(t)
+		&"warms": # at somebody else's stove
+			for i in 2:
+				var side := -1.0 if i == 0 else 1.0
+				var rub := 0.02 * sin(t * 4.0) * span(t, 1.2, 1.6)
+				arms.reach(i, rig.chest_at * Vector3(side * (0.09 - 0.045 * span(t, 1.2, 1.6)), 0.0 + side * rub, 0.27), Vector3(-side * 0.2, 0.25, 1.0), Vector3(0, -0.9, 0.3), &"open")
+			_nod = Vector3(0.05, 0, 0)
+		&"looks_up": # with the pen still on the paper
+			_neck = 9.0
+			face.lift = 0.5
+			face.blinks = false
+			face.smile *= 0.4
+			if book_out and _seated():
+				arms.reach(near, local(&"book") + _v(0.05, 0.05, -0.05), _v(-0.28, -0.42, 0.86), _v(-0.75, -0.66, 0), &"pen")
+	_keep(pose, t)
+	if smoking and pose not in [&"lights", &"fills", &"drinks", &"glass"] and int(_time / 4.6) != int((_time - dt) / 4.6):
+		puffed.emit()
+	_last = t
+
+
+func _idle(pose: StringName, t: float) -> void:
+	if _seated():
+		var tap := 0.0 if pose in [&"still", &"down", &"listens"] or mood > 0.5 else maxf(0.0, sin(_time * 5.2)) * float(fmod(_time, 6.0) < 1.8)
+		arms.reach(_far(), local(&"rest_far") + Vector3(0, 0.021, 0), _v(0.45, 0.0, 1.0), Vector3.DOWN, &"flat")
+		arms.reach(near, local(&"rest") + Vector3(0, 0.021, 0), _v(-0.35, 0.0, 1.0), Vector3.DOWN, &"flat")
+		hands[near].tap[0] = -0.12 * tap
+		hands[near].tap[1] = -0.05 * tap
+	elif _gait < 0.75: # behind his back, one in the other
+		arms.reach(0, Vector3(-0.02, _hip + 0.04, -0.135), Vector3(0.7, -0.7, 0), Vector3(0, 0, -1), &"cup")
+		arms.reach(1, Vector3(0.025, _hip + 0.03, -0.165), Vector3(-0.7, -0.7, 0), Vector3(0, 0, -1), &"cup")
+		_lean = Vector3(-0.03, 0, 0)
+	if _gait > 0.4 or t < 0.0:
+		_lean.x += 0.02
+
+
+func _wipes_boots(t: float) -> void:
+	# done in _stands: here only the hands and a look round
+	_nod = Vector3(0.0, 0.16 * sin(t * 1.3), 0)
+
+
+func _stands() -> PackedVector3Array:
+	var p := super()
+	if pose_now == &"boots": # first one, then the other, on the mat, with care
+		var t := pose_for
+		var one := t < 1.6
+		var w := BodyRig.swell(fmod(t, 1.6), 1.6, 0.25, 0.3) * (1.0 - span(t, 3.1, 3.3))
+		var i := BodyRig.FOOT_R if one else BodyRig.FOOT_L
+		p[i] += Vector3(0, 0.012 * w, 0.075 * sin(t * 12.0) * w)
+		p[BodyRig.TOES][1 if one else 0] = -0.12 * w
+		p[BodyRig.PELVIS].x += (-0.03 if one else 0.03) * w
+	return p
+
+
+func _sits() -> PackedVector3Array:
+	var p := super()
+	p[BodyRig.FOOT_R] = Vector3(0.075, ANKLE, 0.3)
+	p[BodyRig.FOOT_L] = Vector3(-0.08, ANKLE, 0.17)
+	if mood < 0.5 and pose_now not in [&"still", &"down", &"listens"]:
+		p[BodyRig.TOES].y = -0.16 * maxf(0.0, sin(_time * 3.1)) # a boot that beats time, over somebody's head
+	return p
+
+
+func _cap_off(t: float) -> void:
+	var up := span(t, 0.0, 0.6)
+	var off := span(t, 0.75, 1.35)
+	var down := span(t, 1.35, 2.1)
+	if t < 2.35:
+		var on_head := rig.head_at * _v(0.118, 0.225, 0.085)
+		var front := _v(0.16, rig.chest_at.origin.y + 0.2, 0.33)
+		var there := local(&"cap") + _v(0.13, 0.02, 0.0)
+		var at := on_head.lerp(front, off).lerp(there, down)
+		arms.reach(near, at, (_v(-0.35, 0.75, 0.3) if t < 0.9 else _v(-0.8, -0.1, 0.75)), _v(-1.0, -0.1, -0.1) if t < 0.9 else Vector3(0, -1, 0), &"claw" if up > 0.6 else &"open")
+	_nod = Vector3(0.12 * BodyRig.swell(t, 1.4), 0, 0)
+	if t > 0.72 and cap_on:
+		_with_cap = hands[near].global_transform.affine_inverse() * cap.global_transform
+		cap_on = false
+		_had = true
+	if _had and t < 2.15:
+		cap.carry(hands[near].global_transform * _with_cap)
+	elif _had:
+		_had = false
+	if t > 1.5 and t < 2.6: # the hair, with the other hand
+		var w := BodyRig.swell(t - 1.5, 1.1)
+		if w > 0.2:
+			arms.reach(_far(), _v(-0.075, 0.27 - 0.03 * sin(t * 5.0), 0.05), _v(0.55, 0.5, -0.5), _v(0.6, -0.7, 0), &"flat", &"head")
+
+
+## Little finger, ring finger, middle finger, index, thumb. Nobody has ever been in less of a hurry.
+func _gloves_off(t: float, before: float) -> void:
+	face.smile = 0.5 * (1.0 - mood)
+	if not gloves_on and not hands[0].gloved and not hands[1].gloved and t < 0.1:
+		return
+	var second := t > 5.3
+	var worn := _far() if not second else near
+	var free := 1 - worn
+	var s := t if not second else t - 5.3
+	var order: Array = [3, 2, 1, 0, 4] if not second else [1, 4]
+	var each := 0.72 if not second else 0.5
+	var start_ := 0.7 if not second else 0.5
+	var all_done := start_ + each * order.size()
+	var side := -1.0 if not second else 1.0
+	var gone := s > all_done + 0.42
+	if s < all_done + 0.7:
+		arms.reach(worn, _v(side * 0.05, 0.175, 0.27), _v(-side * 0.42, 0.85, 0.2), Vector3(0, -0.1, -1.0), &"open", &"chest")
+	var step_ := clampi(int((s - start_) / each), 0, order.size() - 1)
+	var finger: int = order[step_]
+	var part_ := clampf((s - start_) / each - step_, 0.0, 1.0)
+	var pull := BodyRig.swell(part_, 1.0, 0.45, 0.4) if s > start_ else 0.0
+	for n in order.size():
+		if s > start_ + each * (n + 0.4):
+			hands[worn].slip[order[n]] = move_toward(hands[worn].slip[order[n]], 1.0, 0.08)
+		if before - (5.3 if second else 0.0) < start_ + each * (n + 0.4) and s >= start_ + each * (n + 0.4):
+			tugged.emit(order[n])
+	var thing := gloves[1 if second else 0]
+	var way := hands[worn].global_basis.y * -1.0
+	if s < all_done:
+		var at := rig.to_local(hands[worn].tip(finger)) + rig.global_basis.inverse() * way * (0.018 + 0.03 * pull)
+		arms.reach(free, at + _v(side * -0.012, 0.045, 0.02), _v(side * 0.25, -0.9, -0.25), _v(side * 0.5, 0.0, -0.8), &"pinch")
+	elif s < all_done + 0.45:
+		var w := span(s, all_done, all_done + 0.45)
+		arms.reach(free, rig.to_local(hands[worn].tip(1)) + Vector3(0, 0.06 + 0.15 * w, 0.05 * w), _v(side * 0.25, -0.9, -0.25), _v(side * 0.5, 0.0, -0.8), &"pinch")
+	elif s < all_done + 1.25:
+		var there := local(&"gloves") + Vector3(0, 0.055, 0)
+		arms.reach(free, there, _v(0, -0.5, 0.85), Vector3(0, -0.85, -0.5), &"pinch")
+	if gone:
+		hands[worn].gloved = false
+		thing.visible = true
+		if s < all_done + 1.1:
+			var b := hands[free].global_basis.orthonormalized()
+			thing.carry(Transform3D(Basis(b.y, -b.x, b.z) , hands[free].pinched().origin - b.y * 0.09 * big()))
+		if s > all_done + 0.42 and s < all_done + 1.4:
+			hands[worn].tap[1] = 0.25 * sin(s * 9.0) # it is good to have fingers
+	if second and gone:
+		gloves_on = false
+
+
+## From the inside of his coat. The page has to lie flat before he can use it.
+func _opens(t: float) -> void:
+	var take := span(t, 0.0, 0.6)
+	if t < 1.0:
+		arms.reach(near, _v(-0.035 * take, 0.17, 0.11), _v(-0.9, 0.1, -0.2), Vector3(0, 0, -1), &"flat", &"chest")
+	elif t < 1.9:
+		arms.reach(near, local(&"book") + _v(0.02, 0.03, -0.05), _v(-0.2, -0.2, 1.0), Vector3.DOWN, &"cup")
+	else:
+		_smooth_page(t - 1.9)
+	if t > 0.8:
+		book.visible = true
+		book_out = true
+	if t > 0.8 and t < 1.7:
+		var b := hands[near].global_transform
+		book.carry(Transform3D(book.rest.basis, b.origin - b.basis.y * 0.05 - rig.global_basis.y * 0.018))
+	book.scale = Vector3.ONE
+
+
+func _smooth_page(t: float) -> void:
+	var over := span(fmod(t, 1.7), 0.1, 1.1)
+	arms.reach(near, local(&"book") + _v(0.08 - 0.13 * over, 0.024, -0.03 + 0.02 * sin(over * PI)), _v(-0.35, 0.0, 1.0), Vector3.DOWN, &"flat")
+	arms.reach(_far(), local(&"book") + _v(-0.13, 0.022, -0.045), _v(0.5, 0.0, 1.0), Vector3.DOWN, &"flat")
+	_lean = Vector3(0.1, 0, 0)
+	_nod = Vector3(0.08, 0, 0.05 * sin(over * PI))
+
+
+func _writes(t: float) -> void:
+	if t < 1.2: # first the page is smoothed, every time
+		_smooth_page(t)
+		return
+	var s := t - 1.2
+	_lean = Vector3(0.15, 0, 0)
+	arms.reach(_far(), local(&"book") + _v(-0.13, 0.022, -0.03), _v(0.5, 0.0, 1.0), Vector3.DOWN, &"flat")
+	var line := int(s / 2.6)
+	var along := fmod(s, 2.6)
+	var up := span(along, 2.15, 2.5)
+	var x := lerpf(-0.045, 0.045, clampf(along / 2.1, 0.0, 1.0))
+	var tip := local(&"book") + _v(0.055, 0.009, -0.02) + _v(x, 0.0, 0.03 - 0.018 * (line % 4))
+	if up < 0.1:
+		tip += Vector3(0.0018 * sin(s * 21.0), 0.0012 * maxf(0.0, sin(s * 8.0)), 0.0045 * sin(s * 27.0) + 0.002 * sin(s * 11.0))
+	else:
+		tip.y += 0.02 * up
+	pen.visible = true
+	arms.reach(near, tip + _v(0.022, 0.05, -0.062), _v(-0.28, -0.42, 0.86), _v(-0.75, -0.66, 0), &"pen")
+	var world := rig.to_global(tip)
+	var y := (hands[near].pinched().origin + rig.global_basis.y * 0.012 - world).normalized()
+	var z := (rig.global_basis.z - y * rig.global_basis.z.dot(y)).normalized()
+	pen.carry(Transform3D(Basis(y.cross(z), y, z), world))
+	face.smile *= 0.7
+	face.open = 0.85
+
+
+func _hold_glass(at: Vector3, tilt: float, space: StringName = &"rig") -> void:
+	arms.grasp(near, at, _v(-0.35, sin(tilt), cos(tilt)), _v(-1.0, 0, -0.35 * cos(tilt)), 0.034, space)
+	glass.carry(hands[near].held(0.034, 0.0))
+
+
+func _takes_glass(t: float) -> void:
+	glass.visible = true
+	var there := local(&"glass")
+	if t < 0.55:
+		arms.grasp(near, there + _v(0.02, 0, -0.02), _v(-0.35, 0, 1.0), _v(-1.0, 0, -0.35), 0.045, &"rig", &"open")
+	else: # held up to the light. Very good milk
+		_hold_glass(there.lerp(Vector3(there.x * 0.7, rig.head_at.origin.y + 0.03, 0.34), span(t, 0.7, 1.5)), 0.0)
+		face.lift = 0.6 * span(t, 1.2, 1.6)
+
+
+func _drinks(t: float, before: float) -> void:
+	glass.visible = true
+	var there := local(&"glass")
+	var lift := span(t, 0.55, 1.35)
+	var back := span(t, 3.7, 4.5)
+	var tilt := 1.12 * span(t, 1.25, 2.0) * (1.0 - span(t, 3.3, 3.9))
+	if t < 0.5:
+		arms.grasp(near, there + _v(0.02, 0, -0.02), _v(-0.35, 0, 1.0), _v(-1.0, 0, -0.35), 0.045, &"rig", &"open")
+	elif t < 4.75:
+		var lips := rig.head_at * (Vector3(0, 0.1, 0.128) + Vector3(0, -0.056 * cos(tilt), 0.012 + 0.03 * cos(tilt) + 0.056 * sin(tilt)))
+		_hold_glass(there.lerp(lips, lift * (1.0 - back)), tilt)
+	_nod = Vector3(-0.3 * span(t, 1.3, 2.1) * (1.0 - span(t, 3.3, 3.8)), 0, 0)
+	_share = 0.4
+	if t > 1.4 and t < 3.4:
+		face.squeeze = 0.65 # he enjoys it
+		face.smile = 0.2
+		face.press = 0.6
+		glass.level = maxf(0.12, glass.level - (t - before) * 0.17)
+		_on_lip = 1.0
+		_nod.x += 0.03 * sin(t * 7.0)
+		if int(t / 0.62) != int(before / 0.62):
+			swallowed.emit()
+	elif t >= 3.6:
+		face.smile = 1.0
+		face.brow = 0.5
+		_nod.x = 0.07 * BodyRig.swell(t - 3.9, 1.2)
+
+
+func _wipes_lip(t: float) -> void:
+	var w := BodyRig.swell(t, 2.0, 0.45, 0.45)
+	var over := span(t, 0.5, 1.4)
+	if w > 0.1:
+		arms.reach(near, _v(0.085 - 0.05 * over, 0.072, 0.158), _v(-0.93, 0.32, -0.15), Vector3(0, -0.45, -0.9), &"point", &"head")
+	_on_lip = minf(_on_lip, 1.0 - span(t, 0.7, 1.3))
+	face.press = 0.5 * w
+	face.smile = 0.3
+	_nod = _v(0.0, 0.0, 0.0) + Vector3(0.05 * w, 0, 0)
+
+
+func _pipe_at(at: Vector3, stem: Vector3) -> Transform3D:
+	var z := -(rig.global_basis * stem).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	return Transform3D(Basis(x, z.cross(x), z), rig.to_global(at))
+
+
+## Pouch in one hand, pipe in the other. A pinch, a pinch, and the thumb on top.
+func _fills(t: float) -> void:
+	smoking = false
+	pipe.visible = true
+	pouch.visible = t < 5.6
+	var bowl := rig.chest_at * _v(-0.045, 0.13, 0.255)
+	arms.reach(_far(), bowl + _v(-0.026, -0.02, 0.005), _v(0.5, 0.05, 0.75), _v(0.72, 0.62, -0.3), &"cup")
+	pipe.carry(_pipe_at(rig.to_local(hands[_far()].global_position) + _off(_far(), 0.03), _v(0.25, 0.15, -1.0)))
+	var bag := rig.chest_at * _v(0.075, 0.02, 0.2)
+	pouch.carry(Transform3D(rig.global_basis.orthonormalized(), rig.to_global(bag)))
+	var over := bowl + _v(0.022, 0.065, 0.0)
+	var at := fmod(t, 1.5)
+	if t < 4.4:
+		var up := span(at, 0.45, 0.8) * (1.0 - span(at, 1.25, 1.5))
+		arms.reach(near, (bag + _v(0.012, 0.06, 0.0)).lerp(over, up) + Vector3(0, 0.02 * sin(up * PI), 0), _v(-0.3, -0.88, 0.2), _v(-0.75, 0.0, -0.4), &"pinch")
+	else:
+		var tamp := maxf(0.0, sin((t - 4.4) * 8.0)) * (1.0 - span(t, 6.0, 6.3))
+		arms.reach(near, over + _v(0.018, 0.012 - 0.012 * tamp, 0.0), _v(-0.75, -0.25, 0.45), _v(-0.35, -0.9, 0.0), &"fist")
+		hands[near].tap[4] = -0.75
+	_nod = Vector3(0.1, 0, 0)
+	_share = 0.85
+	filled = true
+
+
+func _off(i: int, up: float) -> Vector3:
+	return rig.global_basis.inverse() * (hands[i].global_basis * Vector3(-hands[i].side * 0.026, -0.052, 0.0)) + Vector3(0, up, 0)
+
+
+func _in_mouth() -> Transform3D:
+	var bowl := rig.head_at * _v(0.028, 0.068, 0.236)
+	return _pipe_at(bowl, rig.head_at * Vector3(0, 0.0985, 0.126) - bowl)
+
+
+func _lights(t: float, before: float) -> void:
+	pipe.visible = true
+	pipe.carry(_in_mouth())
+	if t > 0.3:
+		smoking = true
+	var bowl := rig.head_at * _v(0.028, 0.068, 0.236)
+	arms.reach(_far(), bowl + _v(-0.04, -0.012, 0.012), _v(0.25, 0.7, -0.35), _v(1.0, 0.0, -0.15), &"cup")
+	stick.visible = true
+	var struck := t > 1.05
+	var strike := rig.chest_at * _v(0.12, 0.05, 0.22)
+	var at := strike + _v(0.06 - 0.12 * span(t, 0.75, 1.0), 0.05 * span(t, 0.75, 1.0), 0)
+	if t > 1.15:
+		at = at.lerp(bowl + _v(0.052, 0.02, 0.028), span(t, 1.15, 1.8))
+	if t > 3.4:
+		at = at.lerp(rig.chest_at * _v(0.13, 0.17, 0.29), span(t, 3.4, 4.0))
+	arms.reach(near, at, _v(-0.55, 0.15, 0.5), _v(-0.5, -0.75, -0.2), &"pinch")
+	_burns(0.0 if t < 1.15 else 0.55)
+	_flame.visible = struck
+	_flame.scale = Vector3.ONE * (1.0 + 0.7 * BodyRig.swell(t - 1.05, 0.4, 0.05, 0.3) + 0.12 * sin(t * 33.0))
+	var draw := maxf(0.0, sin((t - 1.8) * 4.6)) * span(t, 1.7, 1.9) * (1.0 - span(t, 3.2, 3.5))
+	face.press = 0.7
+	face.open = 0.8 - 0.2 * draw
+	face.smile = 0.1
+	if draw > 0.1:
+		_flame.position.y = -0.012 * draw
+	if t > 2.0 and t < 3.8 and int(t / 0.68) != int(before / 0.68):
+		puffed.emit()
+
+
+## tilt: how far the match leans over from upright.
+func _burns(tilt: float) -> void:
+	var b := rig.global_basis.orthonormalized() * Basis(Vector3.BACK, tilt * (1.0 if near == 1 else -1.0))
+	stick.carry(Transform3D(b, hands[near].pinched().origin))
+
+
+## He lets go of it, and looks where it went.
+func _drops(t: float) -> void:
+	pipe.visible = true
+	smoking = true
+	pipe.carry(_in_mouth())
+	arms.reach(near, rig.chest_at * _v(0.13, 0.13 - 0.05 * span(t, 0.6, 1.2), 0.31), _v(-0.25, -0.2, 0.9), _v(-0.65, -0.6, -0.2), &"pinch" if t < 0.75 else &"open")
+	stick.visible = true
+	if t < 0.75:
+		_burns(0.35)
+		_flame.visible = true
+		_fell = -1.0
+	else:
+		if _fell < 0.0:
+			_fell = 0.0
+			_fell_from = stick.global_position
+		var fast := 4.4 * big()
+		var ground := global_position.y + 0.004 * big()
+		var fall := t - 0.75
+		var y := _fell_from.y - fast * fall * fall
+		if y <= ground and _last - 0.75 >= 0.0 and _fell_from.y - fast * (_last - 0.75) * (_last - 0.75) > ground:
+			dropped.emit(&"match", Vector3(_fell_from.x, ground, _fell_from.z))
+		y = maxf(y, ground)
+		var flat := Basis(Vector3.UP, 0.6) * Basis(Vector3.BACK, minf(PI / 2 - 0.04, fall * 5.5))
+		stick.rest = Transform3D(flat, Vector3(_fell_from.x, y, _fell_from.z))
+		stick.carry(stick.rest)
+		_flame.visible = fall < 1.5
+		_flame.scale = Vector3.ONE * maxf(0.1, 1.0 - 0.6 * span(fall, 0.6, 1.5))
+	_neck = 2.2
+	_share = 0.8
+	face.smile *= 1.0 - 0.6 * span(t, 1.2, 2.2)
+
+
+## One cup too many, or a cup that is still warm. He turns it round in his fingers for longer than a cup is worth.
+func _looks_at_cup(t: float) -> void:
+	cup.visible = true
+	var there := local(&"cup")
+	var up := rig.chest_at * _v(0.05, 0.22, 0.29)
+	var hold := span(t, 0.7, 1.7)
+	if t < 0.6:
+		arms.grasp(near, there, _v(-0.35, 0, 1.0), _v(-1.0, 0, -0.35), 0.05, &"rig", &"open")
+	else:
+		var turn_ := span(t, 2.2, 4.4)
+		arms.grasp(near, there.lerp(up, hold), _v(-0.45, 0.15 + 0.3 * turn_, 0.9), _v(-0.95, 0.35 * turn_, -0.4), 0.036)
+		var b := hands[near].held(0.038)
+		cup.carry(b * Transform3D(Basis(Vector3.UP, 2.4 * turn_ * (1.0 if near == 1 else -1.0)), Vector3.ZERO))
+		if t > 1.6:
+			arms.reach(_far(), there.lerp(up, hold) + _v(-0.058, -0.015, 0.012), _v(0.45, 0.35, 0.8), _v(1.0, 0.1, -0.2), &"pinch")
+	_share = 0.9
+	_nod = Vector3(0, 0, -0.16 * span(t, 2.4, 4.0) * (1.0 if near == 1 else -1.0))
+	face.smile *= 1.0 - 0.75 * span(t, 2.6, 4.2)
+	face.lift = 0.7 * span(t, 3.2, 4.2)
+	face.blinks = t < 2.0
+
+
+## Gloves and cap, in the other order.
+func _dresses(t: float) -> void:
+	if t < 1.5:
+		arms.reach(near, local(&"gloves") + Vector3(0, 0.03, 0), _v(-0.1, -0.3, 1.0), Vector3.DOWN, &"claw")
+		if t > 0.8:
+			for i in 2:
+				gloves[i].visible = false
+				hands[i].gloved = true
+				hands[i].slip.fill(0.0)
+			gloves_on = true
+	elif t < 3.8:
+		var up := span(t, 2.2, 3.0)
+		var there := local(&"cap") + _v(0.13, 0.02, 0.0)
+		var on_head := rig.head_at * _v(0.118, 0.225, 0.085)
+		arms.reach(near, there.lerp(on_head, up), _v(-0.8, -0.1, 0.75).lerp(_v(-0.35, 0.75, 0.3), up), Vector3.DOWN.lerp(_v(-1, -0.1, -0.1), up), &"claw")
+		if t > 2.15 and not cap_on:
+			cap.carry(_cap_worn().interpolate_with(cap.rest, 1.0 - up))
+		if t > 3.1:
+			cap_on = true
+	else: # two fingers along the peak
+		arms.reach(near, _v(0.05 - 0.04 * span(t, 3.9, 4.5), 0.235, 0.175), _v(-0.9, 0.2, -0.3), Vector3(0, -0.3, -0.9), &"point", &"head")
+	if t > 1.6:
+		book.visible = false
+		book_out = false
+		pen.visible = false
+
+
+func _cap_worn() -> Transform3D:
+	return rig.head.global_transform * Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(0, 0.245, 0.004))
+
+
+## What stays with him, whatever he does.
+func _keep(pose: StringName, _t: float) -> void:
+	if cap_on:
+		cap.carry(_cap_worn())
+		cap.taken = 1.0
+	if smoking and pose not in [&"lights", &"drops", &"fills"]:
+		if pose in [&"drinks", &"glass"] or _seated() and pose == &"thanks":
+			smoking = false
+		else:
+			pipe.carry(_in_mouth())
+	if pose not in [&"drops", &"lights"]:
+		_flame.visible = false
+		if stick.visible and stick.global_position.y > global_position.y + 0.05:
+			stick.visible = false
+	if pose != &"fills":
+		pouch.visible = false
+	_milk.visible = _on_lip > 0.03
+	_milk.scale = Vector3(maxf(_on_lip, 0.05), 1, 1)
+
+
+## Where everything lies when nobody holds it.
+func lay_out() -> void:
+	var up := Vector3.UP * big()
+	var ahead := PI / 2 # he sits at the left end, so all of it is turned to him
+	cap.put(lay.cap + up * 0.03, ahead + 0.35)
+	gloves[0].put(lay.gloves + up * 0.012, ahead + 1.9)
+	gloves[1].put(lay.gloves + up * 0.03 + Vector3(0.02, 0, 0.02), ahead + 1.65)
+	book.put(lay.book + up * 0.008, ahead)
+	pen.rest = Transform3D(Basis(Vector3.UP, ahead + 0.9) * Basis(Vector3.RIGHT, PI / 2 - 0.02), lay.pen + up * 0.014)
+	pipe.put(lay.pipe + up * 0.02, ahead + 0.8)
+
+
+func _after(_dt: float) -> void:
+	if _smoke.emitting != smoking:
+		_smoke.emitting = smoking
+	_smoke.global_position = pipe.global_transform * Vector3(0, 0.03, 0)
