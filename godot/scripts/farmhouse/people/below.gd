@@ -319,7 +319,7 @@ func _stretched(curl: float) -> PackedVector3Array:
 ## Hands: over the mouth when it matters, otherwise with whoever lies next to them.
 func _hands(_p: PackedVector3Array) -> void:
 	var own := maxf(_tight, maxf(cough * 1.4, 1.0 if state == &"coughing" else 0.0)) > 0.35
-	var mouth := Vector3(0, 0.066, 0.187) if who != Who.CHILD else Vector3(0, 0.066, 0.2)
+	var mouth := eyes_.position + Vector3(0, -0.066, 0.022)
 	var here := _rig.global_transform.affine_inverse()
 	var held := [false, false]
 	for i in 2:
@@ -364,9 +364,9 @@ func _looks(q: PackedVector3Array, look: Vector3, dt: float) -> void:
 	var share := 0.5 * (1.0 - 0.8 * _tight) # who holds their breath moves only the eyes
 	_look_is = _look_is.lerp(Vector2(clampf(to.x * share, -0.8, 0.8), clampf(to.y * share, -0.5, 0.6)), 1.0 - exp(-dt * 3.0))
 	# the face stays a little turned to us
-	var ours := -0.3 * signf(_flip) * 0.0
+	var ours := 0.42 * _flip
 	q[BodyRig.HEAD_TURN] += Vector3(-_look_is.y, _look_is.x + ours, 0)
-	eyes_.look = Vector2(clampf((to.x - _look_is.x) / 0.62, -1, 1), clampf((to.y - _look_is.y) / 0.5, -1, 1))
+	eyes_.look = Vector2(clampf((to.x - _look_is.x - ours) / 0.62, -1, 1), clampf((to.y - _look_is.y) / 0.5, -1, 1))
 
 
 func _feels(dt: float) -> void:

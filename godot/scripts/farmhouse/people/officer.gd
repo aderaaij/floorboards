@@ -66,17 +66,21 @@ func _measure() -> void:
 
 func _dress() -> void:
 	part(rig.chest, func(k: MeshKit) -> void:
-		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.118, -0.07), Vector2(0.114, 0.0), Vector2(0.137, 0.15), Vector2(0.143, 0.24), Vector2(0.125, 0.318), Vector2(0.06, 0.368), Vector2(0.01, 0.37)]), 16, COAT, 0.72, 0.05)
+		var body := PackedVector2Array([Vector2(0.118, -0.07), Vector2(0.114, 0.0), Vector2(0.137, 0.15), Vector2(0.143, 0.24), Vector2(0.125, 0.318), Vector2(0.06, 0.368), Vector2(0.01, 0.37)])
+		k.lathe(Transform3D.IDENTITY, body, 16, COAT, 0.72, 0.05)
 		k.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0.122, -0.05), Vector2(0.12, -0.016)]), 16, DARK, 0.74)
 		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.033, 0.09)), Vector3(0.034, 0.03, 0.008), Color("8d8a82"))
-		for i in 4: # two rows, all of them done up
-			for side: float in [-1.0, 1.0]:
-				var y := 0.03 + 0.062 * i
-				k.ball(Transform3D(Basis.IDENTITY, Vector3(side * (0.03 + 0.006 * i), y, 0.082 + 0.05 * minf(y, 0.15))), Vector3(0.0085, 0.0085, 0.005), 4, 7, Color("8d8a82"))
-		k.bar(Vector3(0.0, -0.02, 0.087), Vector3(0.012, 0.29, 0.092), 0.0025, 0.0025, 4, COAT * 0.6)
-		for side: float in [-1.0, 1.0]: # lapels
-			k.tri(Vector3(side * 0.008, 0.2, 0.108), Vector3(side * 0.075, 0.285, 0.084), Vector3(side * 0.03, 0.345, 0.062), Vector3(0, 0, 1), COAT * 1.2)
-			k.tri(Vector3(side * 0.008, 0.2, 0.108), Vector3(side * 0.03, 0.345, 0.062), Vector3(side * 0.006, 0.32, 0.075), Vector3(0, 0, 1), SHIRT)
+		patch(k, body, 0.72, 0.0, [[0.338, -0.035, 0.035], [0.3, -0.032, 0.032], [0.24, -0.018, 0.018], [0.2, -0.002, 0.002]], SHIRT, 0.004)
+		patch(k, body, 0.72, 0.0, [[0.345, -0.012, 0.012], [0.3, -0.008, 0.008], [0.215, -0.004, 0.004]], DARK * 0.8, 0.008) # a narrow tie
+		for side: float in [-1.0, 1.0]:
+			patch(k, body, 0.72, 0.0, [[0.35, side * 0.03, side * 0.052], [0.3, side * 0.026, side * 0.082], [0.272, side * 0.022, side * 0.07], [0.19, side * 0.0, side * 0.03]], COAT * 1.3, 0.009)
+			for i in 4: # two rows, all of them done up
+				var y := 0.02 + 0.052 * i
+				var x := side * (0.03 + 0.006 * i)
+				var r := lerpf(0.114, 0.137, minf(y / 0.15, 1.0))
+				k.ball(Transform3D(Basis.IDENTITY, Vector3(x, y, sqrt(r * r - x * x) * 0.72 + 0.003)), Vector3(0.0085, 0.0085, 0.005), 4, 7, Color("a5a096"))
+		patch(k, body, 0.72, 0.0, [[0.19, 0.0, 0.003], [0.1, 0.004, 0.007], [-0.012, 0.006, 0.009]], COAT * 0.55, 0.003)
+		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis(Vector3.BACK, side * 0.28), Vector3(side * 0.095, 0.33, 0)), Vector3(0.09, 0.013, 0.05), COAT * 0.86)
 			k.box(Transform3D(Basis(Vector3.BACK, side * -0.05), Vector3(side * 0.077, -0.0, 0.086)), Vector3(0.06, 0.01, 0.012), COAT * 0.8))
 	part(rig.head, func(k: MeshKit) -> void: # the neck and a stiff collar
@@ -107,14 +111,10 @@ func _dress() -> void:
 		Folk.head(k, mid, size, 0.72, 0.1, SKIN, HAIR, 0.5, 1.75, 0.035)
 		for side: float in [-1.0, 1.0]:
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.35), mid + Vector3(side * 0.098, -0.012, 0.0)), Vector3(0.011, 0.028, 0.018), 5, 8, SKIN * 0.95)
-			k.ball(Transform3D(Basis(Vector3.UP, side * 0.7), mid + Vector3(side * 0.057, -0.03, 0.077)), Vector3(0.022, 0.014, 0.014), 5, 8, SKIN * 1.03) # cheekbones
 		k.bar(mid + Vector3(0, 0.012, 0.108), mid + Vector3(0, -0.034, 0.133), 0.0075, 0.0115, 7, SKIN * 1.02) # a thin nose
 		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, -0.037, 0.126)), Vector3(0.0135, 0.009, 0.012), 5, 8, SKIN * 0.98)
-		for i in 6: # combed to one side, with water
-			var x := -0.052 + 0.024 * i
-			k.bar(mid + Vector3(-0.05, 0.118, 0.052), mid + Vector3(x * 1.35, 0.132 - 0.9 * x * x * 4.0, -0.02 - 0.01 * i), 0.013, 0.016, 6, HAIR * (0.92 + 0.05 * (i % 3)))
-		k.bar(mid + Vector3(-0.052, 0.108, 0.05), mid + Vector3(0.05, 0.108, 0.056), 0.01, 0.017, 6, HAIR * 1.1)
-		k.bar(mid + Vector3(0.05, 0.108, 0.056), mid + Vector3(0.09, 0.05, 0.04), 0.017, 0.01, 6, HAIR * 1.04))
+		# combed to one side, with water
+		k.ball(Transform3D(Basis(Vector3.BACK, -0.16), mid + Vector3(0.014, 0.062, -0.008)), Vector3(0.095, 0.083, 0.112), 7, 14, HAIR))
 	face = FarmFace.make(rig.head, part, eye_part, Vector3(0, 0.161, 0.12), {"skin": SKIN, "iris": Color("6f8ea0"), "brow": HAIR * 0.72, "lips": Color("94605a"),
 		"apart": 0.038, "size": 0.0165, "bend": 4.2, "mouth": -0.063, "wide": 0.056, "brow_thick": 0.75})
 	_milk = part(face, func(k: MeshKit) -> void:
@@ -142,7 +142,7 @@ static func _boot(k: MeshKit, c: Color, wide: float, heel: float) -> void:
 	k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -0.02, -0.012)), Vector3(0.04 * wide, 0.034, 0.04), 6, 10, c)
 	for i in 7: # the sole, and the welt round it
 		var z := -0.04 + 0.03 * i
-		var w := (0.036 + 0.012 * sin((i + 0.6) / 7.0 * PI)) * wide
+		var w := (0.031 + 0.0105 * sin((i + 0.6) / 7.0 * PI)) * wide
 		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.046, z)), Vector3(w * 2.0, 0.009, 0.0302), c * 0.55)
 		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis.IDENTITY, Vector3(side * w, -0.0405, z)), Vector3(0.003, 0.003, 0.016), Color("6d5f50"))
@@ -229,7 +229,7 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 	var kind := 1.0 - mood
 	face.smile = 0.8 * kind - 0.06
 	face.brow = 0.25 * kind
-	face.open = 0.95 - 0.12 * mood
+	face.open = 0.92 - 0.16 * mood
 	face.worry = -0.25 * mood
 	face.press = 0.35 * mood
 	face.gape = 0.0
@@ -561,10 +561,11 @@ func _fills(t: float) -> void:
 	smoking = false
 	pipe.visible = true
 	pouch.visible = t < 5.6
-	var bowl := rig.chest_at * _v(-0.045, 0.13, 0.255)
-	arms.reach(_far(), bowl + _v(-0.026, -0.02, 0.005), _v(0.5, 0.05, 0.75), _v(0.72, 0.62, -0.3), &"cup")
-	pipe.carry(_pipe_at(rig.to_local(hands[_far()].global_position) + _off(_far(), 0.03), _v(0.25, 0.15, -1.0)))
-	var bag := rig.chest_at * _v(0.075, 0.02, 0.2)
+	var bowl := rig.chest_at * _v(-0.045, 0.15, 0.255)
+	arms.reach(_far(), bowl + _v(-0.022, -0.075, 0.0), _v(0.62, 0.05, 0.7), _v(0.2, 0.95, -0.2), &"cup")
+	var palm_ := rig.global_transform.affine_inverse() * hands[_far()].global_transform
+	pipe.carry(_pipe_at(palm_ * Vector3(0, -0.062, 0) + Vector3(0, 0.07, 0), _v(0.25, 0.15, -1.0)))
+	var bag := palm_ * Vector3(0, -0.028, 0) + Vector3(0, 0.03, 0) # the pouch lies open in the same hand
 	pouch.carry(Transform3D(rig.global_basis.orthonormalized(), rig.to_global(bag)))
 	var over := bowl + _v(0.022, 0.065, 0.0)
 	var at := fmod(t, 1.5)
@@ -578,10 +579,6 @@ func _fills(t: float) -> void:
 	_nod = Vector3(0.1, 0, 0)
 	_share = 0.85
 	filled = true
-
-
-func _off(i: int, up: float) -> Vector3:
-	return rig.global_basis.inverse() * (hands[i].global_basis * Vector3(-hands[i].side * 0.026, -0.052, 0.0)) + Vector3(0, up, 0)
 
 
 func _in_mouth() -> Transform3D:

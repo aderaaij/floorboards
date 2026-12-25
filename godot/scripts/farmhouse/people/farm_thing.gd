@@ -121,7 +121,7 @@ static func match_(part: Callable) -> FarmThing:
 	var light := OmniLight3D.new()
 	light.light_color = Color("ffb060")
 	light.omni_range = 1.3
-	light.light_energy = 0.8
+	light.light_energy = 0.22
 	light.position.y = 0.075
 	flame.add_child(light)
 	flame.visible = false

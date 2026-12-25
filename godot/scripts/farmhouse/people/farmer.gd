@@ -47,12 +47,14 @@ func _shoulder() -> float:
 
 func _dress() -> void:
 	part(rig.chest, func(k: MeshKit) -> void:
-		k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), PackedVector2Array([Vector2(0.166, -0.07), Vector2(0.186, 0.02), Vector2(0.19, 0.13), Vector2(0.186, 0.23), Vector2(0.15, 0.305), Vector2(0.075, 0.345), Vector2(0.01, 0.35)]), 16, VEST, 0.76, 0.08)
-		for side: float in [-1.0, 1.0]: # the shirt where the waistcoat stands open
-			k.tri(Vector3(0, 0.1, 0.162), Vector3(side * 0.075, 0.315, 0.098), Vector3(0, 0.345, 0.075), Vector3(0, 0, 1), SHIRT)
-			k.tri(Vector3(0, 0.1, 0.162), Vector3(side * 0.055, 0.22, 0.146), Vector3(side * 0.075, 0.315, 0.098), Vector3(0, 0, 1), SHIRT * 0.97)
+		var body := PackedVector2Array([Vector2(0.166, -0.07), Vector2(0.186, 0.02), Vector2(0.19, 0.13), Vector2(0.186, 0.23), Vector2(0.15, 0.305), Vector2(0.075, 0.345), Vector2(0.01, 0.35)])
+		k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012)), body, 16, VEST, 0.76, 0.05)
+		patch(k, body, 0.76, 0.012, [[0.34, -0.06, 0.06], [0.28, -0.075, 0.075], [0.2, -0.045, 0.045], [0.11, -0.002, 0.002]], SHIRT, 0.007) # where the waistcoat stands open
+		patch(k, body, 0.76, 0.012, [[0.11, 0.0, 0.004], [-0.06, 0.004, 0.009]], VEST * 0.55, 0.004)
+		patch(k, body, 0.76, 0.012, [[0.3, -0.004, 0.004], [0.12, -0.003, 0.003]], SHIRT * 0.75, 0.009)
+		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis(Vector3.BACK, side * -0.5) * Basis(Vector3.RIGHT, -0.5), Vector3(side * 0.045, 0.335, 0.078)), Vector3(0.07, 0.035, 0.012), SHIRT * 1.06)
-			k.box(Transform3D(Basis(Vector3.UP, side * 0.4), Vector3(side * 0.105, 0.045, 0.134)), Vector3(0.062, 0.008, 0.01), VEST * 0.7)
+			k.box(Transform3D(Basis(Vector3.UP, side * 0.5), Vector3(side * 0.105, 0.045, 0.134)), Vector3(0.062, 0.008, 0.01), VEST * 0.7)
 		for i in 3: # the fourth is somewhere in the yard
 			if i != 1:
 				k.ball(Transform3D(Basis.IDENTITY, Vector3(0.012, -0.03 + 0.058 * i, 0.148 + 0.006 * i)), Vector3(0.011, 0.011, 0.006), 4, 7, Color("c2b8a4")))
@@ -85,8 +87,8 @@ func _dress() -> void:
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.4), mid + Vector3(side * 0.123, -0.014, 0.0)), Vector3(0.015, 0.033, 0.022), 5, 8, SKIN * 0.94)
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.6), mid + Vector3(side * 0.07, -0.036, 0.088)), Vector3(0.026, 0.018, 0.014), 5, 8, SKIN.lerp(Color("bb7a68"), 0.35)) # wind and weather
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.45), mid + Vector3(side * 0.045, -0.02, 0.11)), Vector3(0.021, 0.008, 0.008), 4, 7, SKIN * 0.84) # he has not slept
-			for n in 4: # hair over the ears
-				Folk.lock(k, mid + Vector3(side * 0.115, 0.055 - 0.025 * n, -0.03 - 0.02 * n), mid + Vector3(side * 0.14, 0.02 - 0.035 * n, -0.03 - 0.02 * n), 0.02, HAIR * (0.9 + 0.08 * n))
+			for n in 3: # hair over the ears
+				k.ball(Transform3D(Basis(Vector3.BACK, side * 0.3), mid + Vector3(side * (0.11 + 0.004 * n), 0.045 - 0.032 * n, -0.03 - 0.018 * n)), Vector3(0.026, 0.03, 0.036), 5, 7, HAIR * (0.92 + 0.07 * n), 0.12, n)
 		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, -0.024, 0.125)), Vector3(0.022, 0.024, 0.023), 6, 9, SKIN * 1.02)
 		k.bar(mid + Vector3(0, 0.02, 0.112), mid + Vector3(0, -0.02, 0.128), 0.012, 0.016, 7, SKIN * 1.02)
 		for side: float in [-1.0, 1.0]: # a moustache nobody trims any more

@@ -165,7 +165,14 @@ func _furnish(state: Object) -> void:
 	o[&"gloves"] = Vector3(_table + 0.92, top, TABLE_Z + 0.62)
 	o[&"glass"] = Vector3(_table + 1.16, top + 0.058 * MAN, TABLE_Z + 0.44)
 	o[&"pipe"] = Vector3(_table + 1.3, top, TABLE_Z + 0.2)
-	o[&"cup"] = Vector3(10.0, 2.66 + 0.09, -4.75)
+	o[&"cup"] = Vector3(10.0, 2.75, -4.75)
+	var one := _spare_cup()
+	if one:
+		if _fetched != &"cup" and officer.cup.taken < 0.02:
+			officer.cup.visible = false
+		one.visible = not officer.cup.visible and (state.clues as Array).has(&"cup")
+		if (state.clues as Array).has(&"cup"):
+			o[&"cup"] = one.global_position + Vector3(0, 0.07, 0)
 	officer.lay_out()
 	var f := farmer.lay
 	f[&"rest"] = Vector3(_table + 1.95, top, TABLE_Z + 0.3)
@@ -183,6 +190,14 @@ func _furnish(state: Object) -> void:
 	var from := Vector3(_table + 1.9, o[&"glass"].y, TABLE_Z + 0.34)
 	officer.glass.put(from.lerp(o[&"glass"], smoothstep(0.5, 1.2, _pushed)))
 	farmer.own_glass.put(Vector3(_table + 2.0, o[&"glass"].y, TABLE_Z - 0.12))
+
+
+## The one that is too many, when it still stands on the dresser.
+func _spare_cup() -> Node3D:
+	var things: Variant = room.get("things") if room else null
+	if things is Node and things.get("clues") is Dictionary:
+		return things.clues.get(&"cup")
+	return null
 
 
 func _at_lamp() -> Vector3:
@@ -260,7 +275,7 @@ func _play_officer(v: Object, dt: float) -> void:
 		&"fills", &"lights": look = spot(&"pipe")
 		&"drops": look = officer.stick.global_position if _posed_for > 0.7 else spot(&"pipe")
 		&"asks", &"laughs", &"thanks", &"looks_up", &"lip", &"table": look = spot(&"farmer")
-	if does in [&"cup", &"table"] and _posed_for > 3.6:
+	if does == &"cup" and _said_for > 4.4 or does == &"table" and _posed_for > 3.0:
 		look = spot(&"farmer") if does == &"cup" else spot(&"floor")
 	var yaw := 0.0
 	var walks := absf(x - at.x) > 0.03 or absf(z - _his_z) > 0.12
@@ -368,7 +383,7 @@ func _play_farmer(v: Object, dt: float) -> void:
 	var does := &"idle"
 	var look := spot(&"officer")
 	var z := PATH
-	var limit := 1.25
+	var limit := 0.95
 	match pose:
 		&"walk":
 			does = &"brings" if farmer.has != &"" else &"walks"

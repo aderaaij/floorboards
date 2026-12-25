@@ -205,6 +205,21 @@ func _shoulder() -> float:
 	return 0.3
 
 
+## A piece of cloth that lies on a body made by a lathe: rows of [y, x from, x to], from the top down.
+static func patch(k: MeshKit, body: PackedVector2Array, deep: float, ahead: float, rows: Array, c: Color, out := 0.005) -> void:
+	var on := func(x: float, y: float) -> Vector3:
+		var r := body[0].x
+		for i in body.size() - 1:
+			if y >= body[i].y:
+				r = lerpf(body[i].x, body[i + 1].x, clampf(inverse_lerp(body[i].y, body[i + 1].y, y), 0.0, 1.0))
+		return Vector3(x, y, sqrt(maxf(0.0, r * r - x * x)) * deep + ahead + out)
+	for n in rows.size() - 1:
+		for i in 4:
+			var a: Array = rows[n]
+			var b: Array = rows[n + 1]
+			k.quad(on.call(lerpf(a[1], a[2], i / 4.0), a[0]), on.call(lerpf(a[1], a[2], (i + 1) / 4.0), a[0]), on.call(lerpf(b[1], b[2], (i + 1) / 4.0), b[0]), on.call(lerpf(b[1], b[2], i / 4.0), b[0]), Vector3.BACK, c)
+
+
 ## Eyes first, then the head, and the back not at all.
 func _aim(look: Vector3, dt: float) -> void:
 	var to := Vector2.ZERO

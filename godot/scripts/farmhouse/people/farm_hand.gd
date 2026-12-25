@@ -81,7 +81,7 @@ func build(part: Callable, skin: Color, glove := Color.TRANSPARENT, mitten := fa
 	if glove.a > 0.0 and not mitten:
 		_glove.append(part.call(self, func(k: MeshKit) -> void:
 			k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -palm * 0.5, 0)), Vector3(thick * 0.76, palm * 0.68, wide * 0.61), 6, 9, glove, 0.03, 4)
-			k.bar(Vector3(0, 0.05, 0), Vector3(0, -palm * 0.2, 0), wide * 0.52, wide * 0.42, 9, glove * 0.92)
+			k.bar(Vector3(0, 0.03, 0), Vector3(0, -palm * 0.2, 0), wide * 0.47, wide * 0.41, 9, glove * 0.92)
 			for z: float in [-0.5, 0.0, 0.5]: # three seams on the back
 				k.bar(Vector3(side * thick * 0.72, -palm * 0.2, z * wide * 0.5), Vector3(side * thick * 0.66, -palm * 0.85, z * wide * 0.66), 0.0018, 0.0018, 4, glove * 0.7)))
 	settle(1.0)
