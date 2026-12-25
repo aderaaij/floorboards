@@ -180,6 +180,9 @@ func start(cap_: bool, gloves_: bool, book_: bool) -> void:
 	book_out = book_
 	gloves_along = false
 	has_key = true
+	pen_straight = false
+	winding = false
+	_wound = 0.0
 	_on_lip = 0.0
 	for h in hands:
 		h.gloved = gloves_
@@ -573,6 +576,7 @@ func _winds(t: float, before: float) -> void:
 		if _wound < 0.1:
 			key.taken = 1.0 # from his pocket, in his hand
 		key.carry(_key_held())
+		key.rest = _key_held() # it falls from here
 	if winding and _wound > 0.8 and int(_wound / 0.9) != int((_wound - t + before) / 0.9):
 		wound.emit()
 
@@ -609,6 +613,10 @@ func _slips(t: float) -> void:
 	watch.visible = true
 	_hold_watch(rig.chest_at * _v(-0.03, 0.15, 0.25), 1.0)
 	arms.reach(near, rig.chest_at * _v(0.05, 0.17 + 0.03 * span(t, 0.0, 0.3), 0.28), _v(-0.6, -0.3, 0.5), _v(-0.4, -0.6, -0.4), &"pinch" if t < 0.16 else &"open")
+	if t < 0.16:
+		key.taken = 1.0
+		key.carry(_key_held())
+		key.rest = _key_held()
 	has_key = false
 	face.lift = 0.8 * span(t, 0.1, 0.4) * (1.0 - span(t, 1.0, 1.6))
 	face.smile *= 1.0 - 0.5 * span(t, 0.2, 0.8)
