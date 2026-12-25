@@ -3,10 +3,10 @@ extends "test_case.gd"
 
 const BEATS: Array[String] = ["arrive", "sit", "milk", "dresser", "window", "stove", "again", "turn", "leave", "table"]
 const SEEN: Array[String] = ["cup", "mitten", "sawdust", "blanket", "nails", "board", "light", "cough", "breath", "gasp"]
-const LIES: Array[String] = ["cup", "mitten", "blanket", "mice"]
+const LIES: Array[String] = ["cup", "mitten", "blanket", "mice", "gone"]
 const FOLK: Array[String] = ["hider", "old", "small"]
-const SAYS: Array[String] = ["greet", "sits", "ask_alone", "ask_milk", "thanks_milk", "no_milk", "ask_dresser", "at_dresser", "ask_cups", "brought", "pipe",
-	"match", "ask_kettle", "at_stove", "back", "ask_floor", "turn", "laughs", "not_funny", "silence", "clean", "suspicious", "found", "creak", "cough",
+const SAYS: Array[String] = ["greet", "sits", "ask_alone", "ask_milk", "thanks_milk", "no_milk", "ask_dresser", "at_dresser", "ask_cups", "brought", "clock", "key", "key_rug", "ask_key", "key_back",
+	"ask_kettle", "at_stove", "back", "ask_floor", "turn", "laughs", "not_funny", "silence", "clean", "suspicious", "found", "creak", "cough",
 	"breath", "gasp", "covered", "aside", "praise"]
 const WHERE: Array[String] = ["by the door", "by the stove", "in the middle", "by the dresser", "by the window"]
 ## What nobody says here: whose war it is, who they are, what would happen to them.
@@ -69,7 +69,7 @@ func _rules() -> void:
 	for id: String in visit.WAYS:
 		ok(FarmTalk.ways(id) >= visit.WAYS[id], "%s: %d wordings, and there are %d" % [id, visit.WAYS[id], FarmTalk.ways(id)])
 	var live: RefCounted = visit.new(place.new_game(), 1)
-	for ask: StringName in [&"alone", &"milk", &"dresser", &"cups", &"kettle", &"floor"]:
+	for ask: StringName in [&"alone", &"milk", &"dresser", &"cups", &"key", &"kettle", &"floor"]:
 		ok(FarmTalk.ways("ask_" + ask) > 0, "%s is asked" % ask)
 		for pose: StringName in [&"sit", &"stand"]:
 			live.farmer.pose = pose
