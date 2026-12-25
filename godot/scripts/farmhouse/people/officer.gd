@@ -136,9 +136,9 @@ static func _boot(k: MeshKit, c: Color, wide: float, heel: float) -> void:
 	k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -0.025, 0.1)), Vector3(0.043 * wide, 0.026, 0.045), 6, 12, c * 1.35)
 	k.ball(Transform3D(Basis.IDENTITY, Vector3(0, -0.02, -0.012)), Vector3(0.04 * wide, 0.034, 0.04), 6, 10, c)
 	for i in 7: # the sole, and the welt round it
-		var z := -0.04 + 0.03 * i
-		var w := (0.031 + 0.0105 * sin((i + 0.6) / 7.0 * PI)) * wide
-		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.046, z)), Vector3(w * 2.0, 0.009, 0.0302), c * 0.55)
+		var z := -0.036 + 0.0265 * i
+		var w := (0.021 + 0.018 * sin((i + 0.9) / 7.6 * PI)) * wide
+		k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.046, z)), Vector3(w * 2.0, 0.009, 0.0268), c * 0.55)
 		for side: float in [-1.0, 1.0]:
 			k.box(Transform3D(Basis.IDENTITY, Vector3(side * w, -0.0405, z)), Vector3(0.003, 0.003, 0.016), Color("6d5f50"))
 	k.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.06 + heel * 0.35, -0.022)), Vector3(0.068 * wide, heel * 0.7, 0.054), c * 0.45)
@@ -278,7 +278,7 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			face.blinks = false
 			_lean = Vector3(0.09 * w, 0, 0)
 			_nod = Vector3(0, 0, 0.12 * w * (1.0 if near == 1 else -1.0))
-			arms.reach(near, _v(0.17, rig.chest_at.origin.y - 0.02, 0.3), _v(0.12, -0.18, 1.0), Vector3.UP + _v(-0.4, 0, 0), &"open")
+			arms.reach(near, local(&"rest") + Vector3(0, 0.11 + 0.02 * sin(t * 2.0), 0.03) if _seated() else _v(0.17, rig.chest_at.origin.y - 0.02, 0.3), _v(0.12, -0.18, 1.0), Vector3.UP + _v(-0.4, 0, 0), &"open")
 		&"dresses": _dresses(t)
 		&"warms": # at somebody else's stove
 			for i in 2:
@@ -601,6 +601,10 @@ func _finds(t: float) -> void:
 		arms.reach(near, there + Vector3(0, 0.045, -0.03), _v(-0.1, -0.8, 0.5), _v(-0.5, -0.3, -0.6), &"pinch" if t > 0.8 else &"claw")
 	else:
 		arms.reach(near, rig.chest_at * _v(0.06, 0.2, 0.28), _v(-0.4, 0.55, 0.4), _v(-0.5, 0.2, -0.6), &"pinch")
+	if t < 1.1:
+		arms.reach(_far(), _v(-0.2, 0.024, 0.38), _v(0.25, 0, 1.0), Vector3.DOWN, &"flat")
+	elif t < 2.2: # and up, by the knee
+		arms.reach(_far(), _v(-0.1, 0.42, 0.2), _v(0.1, -0.5, 1.0), Vector3.DOWN, &"cup")
 	if t > 0.9:
 		has_key = true
 	if has_key:

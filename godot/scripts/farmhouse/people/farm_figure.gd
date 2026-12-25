@@ -39,6 +39,7 @@ var _neck := 4.0 ## How fast the head follows the eyes.
 var _nod := Vector3.ZERO ## Of the head, on top of where he looks.
 var _share := 0.75 ## How much of a look the head takes.
 var _lean := Vector3.ZERO ## Of the back.
+var _elbows := Vector3.ZERO ## Where the elbows would rather go than usual.
 var _down := false ## On one knee.
 var _kneel := 0.0
 var _legs := Vector2.ZERO ## Feet apart, and forward, when standing.
@@ -151,6 +152,7 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	_down = false
 	_nod = Vector3.ZERO
 	_lean = Vector3.ZERO
+	_elbows = Vector3.ZERO
 	arms.clear()
 	arms.shake = 0.0
 	_play(pose, pose_for, dt)
@@ -163,6 +165,7 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	p = BodyRig.mix(p, _kneels(), _kneel)
 	p[BodyRig.PELVIS_TURN].x += _lean.x * 0.45
 	p[BodyRig.CHEST_TURN] += Vector3(_lean.x * 0.55, _lean.y, _lean.z)
+	p[BodyRig.ELBOWS] += _elbows
 	var breath := sin(_time * 1.55) * (1.0 - still)
 	p[BodyRig.CHEST_TURN].x -= breath * 0.012
 	if _p.is_empty():

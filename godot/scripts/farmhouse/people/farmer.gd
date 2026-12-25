@@ -189,6 +189,8 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			_nod.x += 0.14 * maxf(0.0, sin(t * 7.0)) * (1.0 - span(t, 1.0, 1.4))
 		&"kettle":
 			var there := local(&"kettle")
+			_lean.x += 0.2
+			_elbows = Vector3(0, -2.5, 0)
 			arms.reach(near, there + Vector3(0, 0.03, 0), _v(-0.2, -0.2, 1.0), Vector3.DOWN, &"grip")
 		&"kneels", &"lifts": _kneeling(pose, t)
 		&"table": _table(t)
@@ -242,6 +244,7 @@ func _pumps(t: float, dt: float) -> void:
 	var spout := local(&"spout")
 	var under := spout + Vector3(0, -0.088, 0)
 	_lean.x += 0.12
+	_elbows = Vector3(0, -2.5, 0)
 	_share = 0.85
 	face.press = 0.9
 	face.worry = 0.6

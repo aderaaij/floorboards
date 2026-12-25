@@ -280,7 +280,8 @@ func _play_officer(v: Object, dt: float) -> void:
 	elif pose != &"walk" and absf(board - 10.0) < 0.6:
 		z = -3.45
 	elif pose != &"walk" and absf(board - 3.0) < 0.6:
-		z = -2.9
+		z = -3.35
+		x = board + 1.25 # beside it, so that it lights his face
 	elif pose != &"walk" and absf(board - 12.0) < 0.6:
 		z = -2.9
 	if _posed_for == 0.0:
@@ -321,7 +322,7 @@ func _play_officer(v: Object, dt: float) -> void:
 	elif pose in [&"enter", &"wipe", &"nod", &"turn_round"]:
 		yaw = 0.35
 	elif absf(board - 10.0) < 0.6 and does != &"cup" or does == &"warms":
-		yaw = _towards(at, look, 1.9)
+		yaw = _towards(at, look, 1.9) if does != &"warms" else -1.75
 	elif does in [&"kneels", &"finds"]:
 		yaw = 0.0
 	elif does == &"slips":
@@ -525,7 +526,7 @@ func _play_farmer(v: Object, dt: float) -> void:
 		&"think": does = &"wrings"
 		&"pump":
 			does = &"pumps"
-			z = -3.72
+			z = -3.44
 			look = spot(&"milk")
 		&"reach":
 			does = &"takes"
@@ -534,7 +535,7 @@ func _play_farmer(v: Object, dt: float) -> void:
 			officer.cup.visible = _mine_for > 0.8
 		&"kettle":
 			does = &"kettle"
-			z = -3.3
+			z = -3.42
 			look = spot(&"stove")
 	if v.over == &"found" or v.beat == &"table":
 		does = &"table"
@@ -557,7 +558,7 @@ func _play_farmer(v: Object, dt: float) -> void:
 	elif officer.mood > 0.6 and does == &"idle" and fmod(_time, 13.0) < 1.6:
 		does = &"glances"
 		look = Vector3(farmer.position.x - 0.8, 0, farmer.position.z + 1.2)
-	_go_farmer(dt, board, z, does, seated, look, limit if does != &"pumps" else 2.75)
+	_go_farmer(dt, board, z, does, seated, look, limit if does != &"pumps" else 3.0)
 
 
 var _two := false
@@ -574,7 +575,9 @@ func _go_farmer(dt: float, board: float, z: float, does: StringName, seated: boo
 	elif does == &"takes":
 		x = 9.75
 	elif does == &"pumps":
-		x = 9.15
+		x = 9.3
+	elif does == &"kettle":
+		x = 4.0
 	_my_z = move_toward(_my_z, z, dt * 2.4)
 	var at := Vector3(move_toward(farmer.position.x, x, dt * 2.2) if farmer._spot.is_finite() else x, 0, _my_z)
 	var yaw := _towards(at, look, limit)
@@ -586,9 +589,11 @@ func _go_farmer(dt: float, board: float, z: float, does: StringName, seated: boo
 		if walks and _visit and absf(x - at.x) <= 0.02:
 			yaw = 1.3 * signf(at.x - farmer._spot.x) if absf(at.x - farmer._spot.x) > 0.0001 else farmer._yaw
 	elif does == &"pumps":
-		yaw = 2.75
-	elif does == &"takes" or does == &"kettle":
+		yaw = 3.0
+	elif does == &"takes":
 		yaw = 2.6
+	elif does == &"kettle":
+		yaw = -2.2
 	elif does == &"kneels" or does == &"lifts":
 		yaw = 0.0
 	elif does == &"pokes":
