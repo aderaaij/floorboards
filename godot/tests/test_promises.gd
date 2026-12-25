@@ -165,7 +165,7 @@ func _second_thoughts() -> void:
 
 ## "1 minutes" is a small thing, and it is seen at once. And no words that only we understand.
 func _plurals() -> void:
-	const NEVER_ONE: Array[String] = ["Survived all %d nights", "%d nights, not begun", ", %d minutes later", "They have %d minutes for", "looked %d tiles away", "%d tiles of good wine", "s, %d minutes. %s", "That takes %d minutes"]
+	const NEVER_ONE: Array[String] = ["Survived all %d nights", "%d nights, not begun", ", %d minutes later", "They have %d minutes for", "looked %d tiles away", "%d tiles of good wine", "s, %d minutes. %s"]
 	const OURS: Array[String] = ["Restart gap", "the gap", "All cut open", "This night from the evening"]
 	var counted := RegEx.create_from_string("%d (minutes|tiles|nights|times|tries|rows|columns|stabs|walls|pages|hours|steps|patrols|games)\\b")
 	var said := RegEx.create_from_string("\"(?:[^\"\\\\]|\\\\.)*\"")
