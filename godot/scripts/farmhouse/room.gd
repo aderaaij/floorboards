@@ -671,6 +671,10 @@ func point(beat: Dictionary) -> void:
 	_marks.show_beat(self, beat)
 
 
+func show_aim(boards: Array, below := false, good := true) -> void:
+	_marks.show_aim(boards, below, good)
+
+
 # --- Where is what -----------------------------------------------------------------------------------------------
 
 ## Where something is, by its name: SPOTS; his_chair and my_chair, at the floor; table, glass and notebook, on its top; a clue;

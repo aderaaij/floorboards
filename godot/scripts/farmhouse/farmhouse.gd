@@ -160,6 +160,23 @@ func aim() -> Variant:
 	return Vector2i(_who, clampi(b, FarmState.HOLLOW.x, FarmState.HOLLOW.y - 1))
 
 
+## The boards that this job would change, or under which somebody lies.
+func _aimed(what: int, at: Variant) -> Array:
+	match what:
+		FarmPlace.Job.RUG:
+			return range(at, at + FarmPlace.RUG_WIDE)
+		FarmPlace.Job.TABLE:
+			return range(at, at + 3)
+		FarmPlace.Job.TIDY:
+			return [state.clue_at(at)] if state.clues.has(at) else []
+		FarmPlace.Job.BLANKET:
+			return [state.folk[at], state.folk[at] + 1]
+		FarmPlace.Job.MOVE:
+			var from: int = at.y if _hover >= 0 and FarmPlace.check(state, what, at).ok else state.folk[_who]
+			return [from, from + 1]
+	return [at]
+
+
 func _nearest(board: int) -> int:
 	var best := 0
 	for i in state.folk.size():
@@ -230,6 +247,7 @@ func refresh() -> void:
 		_:
 			what = "Board %d. " % (at + 1)
 	var tells: String = _says if _says else what + (FarmTalk.all().jobs[String(j.id)][1] if c.ok else c.reason)
+	room.show_aim(_aimed(j.job, at), j.job in [FarmPlace.Job.BLANKET, FarmPlace.Job.MOVE], c.ok or j.job == FarmPlace.Job.MOVE)
 	hud.show_build(state, job, tells, not history.is_empty(), FarmLessons.preparing().get("words", ""))
 
 

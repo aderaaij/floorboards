@@ -21,7 +21,7 @@ const TIDY := [[J.TIDY, &"cup"], [J.TIDY, &"mitten"], [J.TIDY, &"sawdust"]]
 const ALL := [[J.TIDY, &"cup"], [J.TIDY, &"mitten"], [J.TIDY, &"sawdust"], [J.TIDY, &"blanket"]]
 ## name: [the evening, where the three lie, what is said]. Each rests on something else, and each leaves nothing in the notebook.
 const WAYS: Dictionary[String, Array] = {
-	"hammer and rug": [[[J.NAIL, 4], [J.NAIL, 7], [J.RUG, 3], [J.BLANKET, 1]] + ALL, [2, 8, 5],
+	"hammer and rug": [[[J.NAIL, 4], [J.NAIL, 7], [J.RUG, 3], [J.BLANKET, 1]] + ALL, [2, 9, 5],
 		{&"alone": &"alone", &"milk": &"one_glass", &"dresser": &"go_on", &"cups": &"joke", &"key": &"own_key", &"kettle": &"leave_it", &"floor": &"old_house"}],
 	"no hammer, and nobody walks twice": [[[J.RUG, 3], [J.BLANKET, 1], [J.BLANKET, 0]] + TIDY, [2, 6, 4],
 		{&"alone": &"sister", &"milk": &"sour", &"dresser": &"go_on", &"cups": &"joke", &"key": &"own_key", &"kettle": &"leave_it", &"floor": &"poke"}],
