@@ -15,4 +15,16 @@ func run() -> bool:
 	ok(seen.started > 100, "it hears something: %d sounds" % seen.started)
 	ok(seen.wrong.is_empty(), "no player changes while it plays: " + ", ".join(PackedStringArray(seen.wrong)))
 	note("%d sounds in %d frames" % [seen.started, seen.frames])
+	_farmhouse()
 	return true
+
+
+## Every noise that the visit makes has a sound.
+func _farmhouse() -> void:
+	var find := RegEx.create_from_string('(?:_noise|heard[.]emit|_from_below)[(]&"([a-z_]+)"')
+	var kinds := {}
+	for m in find.search_all(FileAccess.get_file_as_string("res://rules/farmhouse/visit.gd")):
+		kinds[m.get_string(1)] = true
+	ok(kinds.size() > 10, "the visit makes %d kinds of noise" % kinds.size())
+	for kind: String in kinds:
+		ok(FarmSounds.knows(kind), "the farmhouse has a sound for " + kind)
