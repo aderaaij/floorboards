@@ -17,7 +17,7 @@ var _closest := INF
 
 func run() -> bool:
 	var was: bool = Settings.get_value("calm")
-	Settings.put("calm", false)
+	Settings._values["calm"] = false # only in memory: put() would write in the progress of whoever runs the tests
 	var places := _places()
 	var n := 0
 	# every place of the three, and every table in every window
@@ -30,9 +30,9 @@ func run() -> bool:
 	for beat: StringName in [&"arrive", &"sit", &"milk", &"dresser", &"window", &"stove", &"again", &"turn", &"leave", &"table"]:
 		check(_beats.has(beat), "no visit came to the beat " + beat)
 	_closer()
-	Settings.put("calm", true)
+	Settings._values["calm"] = true
 	_calm()
-	Settings.put("calm", was)
+	Settings._values["calm"] = was
 	notes.append("the smallest room around a ring: %.0f pixels" % _closest)
 	return true
 
