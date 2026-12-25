@@ -2,7 +2,7 @@ extends "res://tests/hideouts.gd"
 ## The one file everything is in: cut short at any length, stopped between any two steps, or full of nonsense. What was earned
 ## has to be there afterwards, and what cannot be read is never written over. In files of its own.
 
-const FILE := "user://test-safe.cfg"
+static var FILE := own_file("safe")
 
 var _steps := 0
 var _stop_at := 99
@@ -28,11 +28,7 @@ func run() -> bool:
 
 
 func _files() -> Array[String]:
-	var out: Array[String] = []
-	for f in DirAccess.get_files_at("user://"):
-		if f.begins_with("test-safe"):
-			out.append("user://" + f)
-	return out
+	return files_of(FILE)
 
 
 func _clean() -> void:
@@ -122,7 +118,7 @@ func _cut() -> void:
 		_again()
 		Settings.put("music", 0.25)
 		ok(_which() == 1 and Settings.get_value("music") == 0.25, "cut to %d: a change goes on from the backup" % n)
-		ok(FileAccess.get_file_as_bytes("user://test-safe-damaged.cfg") == whole.slice(0, n), "and the damaged file is kept")
+		ok(FileAccess.get_file_as_bytes(FILE.get_basename() + "-damaged.cfg") == whole.slice(0, n), "and the damaged file is kept")
 		_night(3)
 		ok(_which() == 3, "and the game goes on")
 	# one byte is another
@@ -151,7 +147,7 @@ func _cut_without_backup() -> void:
 			_which()
 			_night(4)
 			ok(_which() == 4, "%d percent, sum %s: it can be played" % [part, sealed])
-			ok(FileAccess.get_file_as_bytes("user://test-safe-damaged.cfg") == left, "and what was there is kept")
+			ok(FileAccess.get_file_as_bytes(FILE.get_basename() + "-damaged.cfg") == left, "and what was there is kept")
 
 
 ## Stopped before each step of a write in turn, from every kind of beginning.
@@ -220,7 +216,7 @@ func _older() -> void:
 			Progress.step = Callable()
 			_again()
 			ok(Progress.read().places.has("well") and Progress.same(Progress.read().places.well.now, vent), "version %d, stopped before step %d" % [v, stop + 1])
-		ok(v == 2 or FileAccess.get_file_as_bytes("user://test-safe-v1.cfg") == bytes, "the first version is left beside it")
+		ok(v == 2 or FileAccess.get_file_as_bytes(FILE.get_basename() + "-v1.cfg") == bytes, "the first version is left beside it")
 	_stop_at = 99
 
 

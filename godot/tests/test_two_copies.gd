@@ -32,16 +32,19 @@ func run() -> bool:
 
 func _start(file: String, role: String) -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
-		"--script", "res://tests/two_copies.gd", "--", "--save=user://test-copies-%s.cfg" % file, "--role=" + role])
+		"--script", "res://tests/two_copies.gd", "--", "--save=" + _file(file), "--role=" + role])
 
 
 func _look(file: String) -> ConfigFile:
 	var f := ConfigFile.new()
-	f.load("user://test-copies-%s.cfg" % file)
+	f.load(_file(file))
 	return f
 
 
 func _clean() -> void:
-	for f in DirAccess.get_files_at("user://"):
-		if f.begins_with("test-copies"):
-			DirAccess.remove_absolute("user://" + f)
+	for file: String in ["quits", "late", "crashes"]:
+		throw_away(_file(file))
+
+
+func _file(first: String) -> String:
+	return own_file("copies-" + first)

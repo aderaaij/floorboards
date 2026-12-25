@@ -19,6 +19,27 @@ func run() -> bool:
 	return true
 
 
+## The file for saves of this test in this run. Other runs on the same computer use the same folder at the same time, so the
+## number of the process is in the name.
+static func own_file(what: String) -> String:
+	return "user://test-%s-%d.cfg" % [what, OS.get_process_id()]
+
+
+## Everything beside it as well: the backup, a damaged one, the older version.
+static func files_of(file: String) -> Array[String]:
+	var out: Array[String] = []
+	var name_ := file.get_file().get_basename()
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with(name_ + ".") or f.begins_with(name_ + "-"):
+			out.append("user://" + f)
+	return out
+
+
+static func throw_away(file: String) -> void:
+	for f in files_of(file):
+		DirAccess.remove_absolute(f)
+
+
 func ok(condition: bool, what: String) -> bool:
 	if condition:
 		passed += 1

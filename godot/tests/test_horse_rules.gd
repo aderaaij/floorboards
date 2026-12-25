@@ -204,7 +204,7 @@ func _frames() -> void:
 
 
 func _kept() -> void:
-	const FILE := "user://test_horse.cfg"
+	var FILE := own_file("horse")
 	ok(Place.all_ids().has("horse") and Place.by_id("horse") is HorsePlace, "the horse is a place")
 	var was_file := Progress.path
 	var was_off := Progress.off
@@ -220,7 +220,6 @@ func _kept() -> void:
 	var was: Dictionary = back.places.get("horse", {})
 	ok(not was.is_empty() and Progress.same(was.now, now) and Progress.same(was.start, gap) and Progress.same(was.evening, evening), "saved and read again")
 	ok(not was.is_empty() and horse.run_search(was.now).title == horse.run_search(now).title and was.now.seat == now.seat, "with the same end")
-	for end: String in ["", ".bak", ".tmp"]:
-		DirAccess.remove_absolute(FILE + end)
+	throw_away(FILE)
 	Progress.path = was_file
 	Progress.off = was_off

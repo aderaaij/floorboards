@@ -1,7 +1,7 @@
 extends "res://tests/hideouts.gd"
 ## The journal: that it can be written and read, that it does not repeat itself, and that nothing else in the file suffers.
 
-const FILE := "user://test-journal.cfg"
+static var FILE := own_file("journal")
 
 
 func run() -> bool:
@@ -22,9 +22,7 @@ func run() -> bool:
 
 
 func _clean() -> void:
-	for f: String in [FILE, "user://test-journal-v1.cfg", FILE + ".bak"]:
-		if FileAccess.file_exists(f):
-			DirAccess.remove_absolute(f)
+	throw_away(FILE)
 	Journal.reread()
 
 
