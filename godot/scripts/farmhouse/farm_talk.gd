@@ -109,6 +109,14 @@ static func time_of(id: StringName) -> float:
 	return seconds(line(id))
 
 
+## Seconds to read these answers and what each of them does, for somebody who sees them for the first time.
+static func reading(ids: Array) -> float:
+	var words := 0
+	for id: StringName in ids:
+		words += (line(id) + " " + does(id)).split(" ", false).size()
+	return 1.5 + words / 3.5
+
+
 ## How long words have to stay, for somebody who is watching something else.
 static func seconds(text: String) -> float:
 	return 1.0 + A_WORD * text.split(" ", false).size()

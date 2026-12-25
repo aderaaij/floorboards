@@ -15,7 +15,7 @@ signal pause_closed
 signal places_pressed
 signal again_pressed
 
-const GOOD := "clean"
+const EARTH := 206.0 ## This much at the bottom is the earth under the hollow: here are the answers, and nobody lies here.
 
 var card: PaperSheet
 var card_go: Button
@@ -41,6 +41,9 @@ var _tells: Label
 var _teach: Label
 var _teach_talk: Label
 var _said: Label
+var _speech: PanelContainer
+var _count: Label ## How much he has written, while the notebook itself is put away.
+var _writes := 0.0 ## Seconds that the notebook stays open.
 var _who: Label
 var _notes: BoxContainer
 var _hush: Label
@@ -147,7 +150,7 @@ func _make_build() -> void:
 	undo = _plain("Undo", right, func() -> void: undo_pressed.emit())
 	undo.tooltip_text = Keys.undo()
 	restart = _plain("Undo everything", right, func() -> void: restart_pressed.emit())
-	come = HoldButton.new("Go to bed")
+	come = HoldButton.new("Open the door")
 	come.closed = covered
 	come.pressed.connect(func() -> void: come_pressed.emit())
 	right.add_child(come)
@@ -205,16 +208,25 @@ func _make_talk() -> void:
 	marks = BreathMarks.new()
 	talk.add_child(marks)
 	marks.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_said = _label("Sign", 30, talk)
-	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_said.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	_said.offset_top = 44
-	_said.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.12, 0.8))
-	_said.add_theme_constant_override("outline_size", 8)
-	_who = _label("Quiet", 16, talk)
+	var ground := StyleBoxFlat.new() # a quiet ground: behind the words there may be a clock, or a lamp
+	ground.bg_color = Color(GameTheme.NIGHT, 0.82)
+	ground.set_corner_radius_all(6)
+	ground.content_margin_left = 22
+	ground.content_margin_right = 22
+	ground.content_margin_top = 6
+	ground.content_margin_bottom = 9
+	_speech = PanelContainer.new()
+	_speech.add_theme_stylebox_override("panel", ground)
+	_speech.mouse_filter = MOUSE_FILTER_IGNORE
+	talk.add_child(_speech)
+	var both := VBoxContainer.new()
+	both.add_theme_constant_override("separation", -2)
+	both.mouse_filter = MOUSE_FILTER_IGNORE
+	_speech.add_child(both)
+	_who = _label("Label", 16, both)
 	_who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_who.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	_who.offset_top = 22
+	_said = _label("Sign", 30, both)
+	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hush = _label("Sign", 24, talk)
 	_hush.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hush.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
@@ -223,19 +235,19 @@ func _make_talk() -> void:
 	_teach_talk = _label("Label", 20, talk)
 	_teach_talk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_teach_talk.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	_teach_talk.offset_top = -290
-	_teach_talk.offset_bottom = -262
+	_teach_talk.offset_top = -EARTH - 40
+	_teach_talk.offset_bottom = -EARTH - 12
 	_teach_talk.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.12, 0.8))
 	_teach_talk.add_theme_constant_override("outline_size", 7)
 	notebook = PaperSheet.new(Vector4(22, 16, 18, 18), PaperSheet.TORN)
 	talk.add_child(notebook)
-	notebook.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	notebook.custom_minimum_size = Vector2(300, 170)
-	notebook.offset_left = -330
-	notebook.offset_right = -24
-	notebook.offset_top = 60
+	notebook.custom_minimum_size = Vector2(300, 0)
 	_notes = VBoxContainer.new()
 	notebook.add_child(_notes)
+	notebook.visible = false
+	_count = _label("Label", 18, talk)
+	_count.position = Vector2(26, 18)
+	_count.add_theme_stylebox_override("normal", ground)
 	for i in 5: # the last one that is shown is to say nothing
 		var c := AnswerCard.new()
 		c.pressed.connect(func() -> void: answer_picked.emit(i))
@@ -255,13 +267,24 @@ func begin_talk(v: Visit) -> void:
 	build.visible = false
 	talk.visible = true
 	marks.visit = v
+	_writes = 0.0
 	show_notes(v)
-	refresh_talk(v, 0)
+	_writes = 0.0
+	refresh_talk(v, 0, 0.0)
 
 
 ## Every frame of a visit. at: the answer that the keyboard points at.
-func refresh_talk(v: Visit, at: int) -> void:
+func refresh_talk(v: Visit, at: int, dt: float) -> void:
+	_writes = maxf(0.0, _writes - dt)
+	notebook.visible = _writes > 0.0
+	if notebook.visible: # never over him
+		var him: float = marks.him.call().x if marks.him.is_valid() else 0.0
+		if absf(him - (notebook.position.x + 150.0)) < 260.0 or notebook.position.y < 50.0:
+			notebook.position = Vector2(24.0 if him > size.x / 2 else size.x - 330.0, 64.0)
 	_said.text = FarmTalk.line(v.said.id)
+	_speech.visible = v.said.id != &""
+	_speech.reset_size()
+	_speech.position = Vector2(roundf((size.x - _speech.size.x) / 2.0), 14)
 	_who.text = "" if v.said.id == &"" else "He says" if v.said.who == &"officer" else "You say"
 	_hush.text = "He goes still" if v.listening == &"soon" else "He listens" if v.listening == &"now" else ""
 	var n := v.answers.size()
@@ -271,7 +294,7 @@ func refresh_talk(v: Visit, at: int) -> void:
 		cards[i].visible = n > 0 and i <= n
 		if not cards[i].visible:
 			continue
-		cards[i].position = Vector2(size.x / 2 - all / 2.0 + wide * i, size.y - 206)
+		cards[i].position = Vector2(size.x / 2 - all / 2.0 + wide * i, size.y - EARTH + 4)
 		cards[i].size.x = AnswerCard.QUIET if i == n else AnswerCard.WIDE
 		cards[i].chosen = i == at
 		if i == n:
@@ -284,7 +307,8 @@ func refresh_talk(v: Visit, at: int) -> void:
 				var word := FarmTalk.of("clues", lie)
 				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
 	marks.ring = v.answer_left if n > 0 else 0.0
-	marks.ring_at = Vector2(size.x / 2, size.y - 236)
+	marks.ring_at = Vector2(size.x / 2 - all / 2.0 - 34.0, size.y - EARTH + 58)
+	marks.low = size.y - EARTH - 16.0
 
 
 func teach(words: String) -> void:
@@ -296,11 +320,15 @@ func show_notes(v: Visit) -> void:
 		c.queue_free()
 	var head := _label("Label", 14, _notes, "His notebook")
 	head.add_theme_color_override("font_color", PaperSheet.FAINT)
+	_writes = 6.0
+	_count.visible = not v.notes.is_empty()
+	_count.text = "He has written %d of %d" % [v.notes.size(), Visit.LINES]
 	for i in v.notes.size():
 		var l := _label("Label", 18, _notes, FarmTalk.note(v.notes[i], i))
 		l.add_theme_color_override("font_color", PaperSheet.INK)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 254
+	notebook.reset_size()
 
 
 # --- Cards and menu ----------------------------------------------------------------------------------------------------------
@@ -335,7 +363,8 @@ func _make_card() -> void:
 	card.visible = false
 
 
-func open_card(title: String, words: String, go: String, other := "") -> void:
+## high: at the top of the window, where it covers nobody under the floor.
+func open_card(title: String, words: String, go: String, other := "", high := false) -> void:
 	_title.text = title
 	_words.text = words
 	card_go.text = go
@@ -345,12 +374,12 @@ func open_card(title: String, words: String, go: String, other := "") -> void:
 	card_go.grab_focus(true)
 	for i in 2: # the words only know how high they are once they know how wide
 		card.reset_size()
-		card.position.y = roundf((size.y - card.size.y) / 2.0)
+		card.position.y = 40.0 if high else roundf((size.y - card.size.y) / 2.0)
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	card.reset_size()
-	card.position.y = roundf((size.y - card.size.y) / 2.0)
+	card.position.y = 40.0 if high else roundf((size.y - card.size.y) / 2.0)
 
 
 func dim(much: float) -> void:
