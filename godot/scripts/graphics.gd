@@ -25,6 +25,7 @@ const LEAST_PART := 0.4 ## Never fewer lines than this part of the window's.
 
 class Bus extends RefCounted:
 	signal changed
+	signal covered ## Nobody sees the picture for a moment. See unseen().
 
 
 static var bus := Bus.new()
@@ -33,6 +34,7 @@ static var squeeze := 1.0 ## Below 1 when even low is too slow: fewer lines stil
 
 static var _tree: SceneTree
 static var _old := false
+static var _watched: Array[WeakRef] = []
 
 
 ## Called by Keeper before anything is drawn.
@@ -59,6 +61,10 @@ static func wanted() -> int:
 	var kept: int = Settings.get_value("auto_level")
 	if kept >= LOW and kept <= HIGH and Settings.get_value("auto_card") == card():
 		return kept
+	return first_guess()
+
+
+static func first_guess() -> int:
 	return guess(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), old_renderer())
 
 
@@ -100,10 +106,32 @@ static func put(to: int) -> void:
 
 
 ## What auto has found out, kept for the next time.
-static func learn(to: int) -> void:
+static func keep() -> void:
 	Settings.put("auto_card", card())
-	Settings.put("auto_level", to)
-	put(to)
+	Settings.put("auto_level", level)
+
+
+## Whoever covers the picture, or puts another one in its place, says so just before. Then it may become finer again.
+static func unseen() -> void:
+	bus.covered.emit()
+
+
+## A picture of its own that is drawn beside the main one, as the title is. What the card spends on it counts as well.
+static func watch(view: SubViewport) -> void:
+	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
+	_watched.append(weakref(view))
+
+
+## Milliseconds the card needed for the last picture, 0 when the driver does not say.
+static func spent() -> float:
+	var out := RenderingServer.viewport_get_measured_render_time_gpu(_tree.root.get_viewport_rid())
+	for w: WeakRef in _watched.duplicate():
+		var view: SubViewport = w.get_ref()
+		if view == null or view.is_queued_for_deletion():
+			_watched.erase(w)
+		elif view.is_inside_tree():
+			out += RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
+	return out
 
 
 ## The part of the grass, stubble and straw to plant.

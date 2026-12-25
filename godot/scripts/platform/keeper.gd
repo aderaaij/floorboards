@@ -3,19 +3,13 @@ extends Node
 ## much is drawn, what happens in the background and when the game is started twice. An autoload, so it is there first.
 
 const AWAKE := 3.0 ## Seconds after a start or a change in which slow frames say nothing: shaders are still being made.
-const LOOK := 90 ## Frames that are judged together.
-const SLOW := 1.35 ## This many times longer than a frame should take is slow.
-const PATIENCE := 4 ## So many slow looks in a row before anything changes, later on. At the start two are enough.
 const BACKGROUND_FPS := 20
 const BACKGROUND_DB := -14.0
 
 var _headless := DisplayServer.get_name() == "headless"
 var _wait := AWAKE
-var _times: PackedFloat32Array = []
-var _slow := 0
-var _quick := 0
-var _looks := 0
-var _went_down := false
+var _pace: Pace
+var _last := 0 ## When the last frame was, by the clock: the game may run faster or slower than that.
 var _away := false
 var _fps := 60
 var _lock: CopyLock
@@ -34,7 +28,12 @@ func _enter_tree() -> void:
 	if Graphics.old_renderer():
 		OldShaders.translate()
 	Graphics.start(get_tree())
+	_judge_anew()
 	Graphics.bus.changed.connect(_fresh_look)
+	Graphics.bus.covered.connect(_covered)
+	Settings.bus.changed.connect(func(key: String) -> void:
+		if key == "quality":
+			_judge_anew())
 	get_window().size_changed.connect(Graphics.fit)
 	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	_set_fps()
@@ -78,20 +77,28 @@ func _notification(what: int) -> void:
 
 
 func _process(dt: float) -> void:
+	if _headless: # it is switched on again after _enter_tree
+		return
 	if _lock_in > 0.0:
 		_lock_in -= dt
 		if _lock_in <= 0.0:
 			_mind_lock()
-	_judge(dt)
+	var now := Time.get_ticks_usec()
+	_judge((now - _last) / 1e6)
+	_last = now
 
 
 # --- How much to draw --------------------------------------------------------------------------------------------
 
+## A level that is lower than the first guess was found on some other evening, and may be left again.
+func _judge_anew() -> void:
+	_pace = Pace.new(Graphics.level, Graphics.is_auto() and Graphics.level < Graphics.first_guess())
+	_fresh_look()
+
+
 func _fresh_look() -> void:
 	_wait = AWAKE
-	_slow = 0
-	_quick = 0
-	_times.clear()
+	_pace.pause()
 	_set_fps()
 
 
@@ -100,50 +107,30 @@ func _set_fps() -> void:
 	Engine.max_fps = BACKGROUND_FPS if _away else _fps
 
 
-func _judge(dt: float) -> void:
+func _judge(seconds: float) -> void:
 	if _away or not Graphics.is_auto() or get_window().mode == Window.MODE_MINIMIZED or not DisplayServer.window_can_draw():
+		_pace.pause()
 		return
 	if _wait > 0.0:
-		_wait -= minf(dt, 0.1)
+		_wait -= minf(seconds, 0.1)
 		return
-	_times.append(dt)
-	if _times.size() < LOOK:
-		return
-	_times.sort()
-	var middle := _times[LOOK / 2]
-	_times.clear()
-	_looks += 1
 	# Compared with 60 frames at the most: nobody needs 120, and a screen of 30 is not the card's fault.
-	if middle > SLOW / minf(60.0, _fps):
-		_quick = 0
-		_slow += 1
-		if _slow >= (2 if _looks < 8 else PATIENCE):
-			_down()
-	else:
-		_slow = 0
-		_quick += 1
-		_up()
+	if _pace.frame(seconds, Graphics.spent(), 1.0 / minf(60.0, _fps)) == Pace.DOWN:
+		_draw_as_judged()
+	elif _pace.worth_keeping():
+		Graphics.keep()
 
 
-func _down() -> void:
-	_went_down = true
-	if Graphics.level > Graphics.LOW:
-		Graphics.learn(Graphics.level - 1)
-	elif Graphics.squeeze > 0.55:
-		Graphics.squeeze *= 0.8
-		Graphics.fit()
-		_fresh_look()
+func _covered() -> void:
+	if _pace.may_rise and Graphics.is_auto():
+		_pace.rise()
+		_draw_as_judged()
 
 
-## Once, and only in the beginning, when the card turns out to be idle most of the time. Never back up after a step down.
-func _up() -> void:
-	if _went_down or _looks > 12 or _quick != 3 or Graphics.level == Graphics.HIGH:
-		return
-	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_window().get_viewport_rid())
-	# Some drivers do not say, and then it stays as it is. High takes two to three times as much as medium.
-	if gpu > 0.0 and gpu < 3.5:
-		Graphics.learn(Graphics.level + 1)
-		_looks = 13
+func _draw_as_judged() -> void:
+	Graphics.squeeze = _pace.squeeze
+	Graphics.put(_pace.level)
+	_fresh_look()
 
 
 # --- In the background -------------------------------------------------------------------------------------------
@@ -153,7 +140,7 @@ func _set_away(on: bool) -> void:
 	if on == _away:
 		return
 	_away = on
-	_times.clear()
+	_pace.pause()
 	_set_fps()
 	var master := AudioServer.get_bus_index("Master")
 	var way := create_tween()

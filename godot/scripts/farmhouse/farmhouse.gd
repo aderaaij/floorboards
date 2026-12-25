@@ -108,6 +108,7 @@ func _fit_pixels() -> void:
 # --- The evening -----------------------------------------------------------------------------------------------------------
 
 func _open_evening() -> void:
+	Graphics.unseen()
 	phase = &"card"
 	hud.build.visible = false
 	hud.talk.visible = false

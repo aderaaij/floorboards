@@ -19,7 +19,11 @@ scanners distrust. If that happens, set binary_format/embed_pck to false: then a
 ## Picture
 
 Settings "quality": auto, low, medium, high (scripts/graphics.gd). Auto guesses from the card and scripts/platform/keeper.gd
-corrects it: down after two slow looks at the start or four in a row later, up once and only at the start.
+corrects it, by the rules in scripts/platform/pace.gd: down after a slow stretch of 6 seconds at the start or 12 later (18 before low
+loses lines), and only when the card itself needs too long; single stalls and a busy processor do not count. Up after half a
+minute with room, and only while the picture is covered: Graphics.unseen(), called by the shutters and the cards of a night. A step up
+that does not hold doubles the wait. A level is remembered once it held for five minutes. A driver that does not tell the card's
+time makes all of this slower.
 
 Graphics time in milliseconds on this Mac, merged game, 1440x900, with other work on the same card, so good for comparing
 levels and not as absolute numbers:
