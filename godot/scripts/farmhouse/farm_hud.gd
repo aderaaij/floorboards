@@ -305,7 +305,8 @@ func refresh_talk(v: Visit, at: int, dt: float) -> void:
 			if cards[i].says != FarmTalk.line(id) or cards[i].key != i + 1:
 				var lie: StringName = v.foresee(i).against
 				var word := FarmTalk.of("clues", lie)
-				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
+				var again: Array = v.foresee(i).creaks.filter(func(b: int) -> bool: return v.creaked(b) > 0)
+				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), ("" if again.is_empty() else "Board %d creaks a second time" % (again[0] + 1)) if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
 	marks.ring = v.answer_left if n > 0 else 0.0
 	marks.ring_at = Vector2(size.x / 2 - all / 2.0 - 34.0, size.y - EARTH + 58)
 	marks.low = size.y - EARTH - 16.0 if n > 0 else INF

@@ -19,7 +19,7 @@ const REACH := 3 ## When he listens, he hears a breath this many boards away. In
 const RING := 9.0
 const RING_CALM := 15.0
 const BREATH := 7.0 ## Seconds that it can be held.
-const RECOVER := 0.1 ## Of a whole breath, per second. Under cover they can gulp.
+const RECOVER := 0.17 ## Of a whole breath, per second. Under cover they can gulp.
 const GULP := 0.36
 const SHORT := 0.12 ## Let go with less than this, and it is heard.
 const COVERS := 0.6 ## As loud as this, and they clear their throats by themselves.
@@ -27,6 +27,7 @@ const COMING := 0.6 ## From here on a cough is on its way, and it takes at least
 const FASTEST := 0.13
 const WARNING := 3.0 ## Before he listens he goes still.
 const OPEN := 0.8 ## Seconds of breathing before he hears it: time to press the key.
+const UNDER_WOOL := 0.32 ## How loud a cough is into a blanket: from three boards away he does not hear it.
 const PATIENT := 0.1 ## So much slower a cough comes while there is something new to read.
 const PACE := 1.0 ## Boards per second.
 const SMALL := 2 ## Which of the three is the child.
@@ -185,7 +186,7 @@ func foresee(index: int) -> Dictionary:
 		&"mice", &"gone":
 			f.against = _heard_them()
 		&"wire":
-			f.path = _boards(me, FarmState.DRESSER) + _boards(FarmState.DRESSER, FarmPlace.KEY) + _boards(FarmPlace.KEY, state.my_chair())
+			f.path = _boards(me, FarmState.DRESSER) + _boards(FarmState.DRESSER, state.my_chair())
 			f.cover = 0.65
 			f.secs = 5.0
 		&"look_there":
@@ -213,7 +214,12 @@ func foresee(index: int) -> Dictionary:
 		&"take_off":
 			f.path = _boards(me, FarmState.STOVE + 1) + _boards(FarmState.STOVE + 1, state.my_chair())
 			f.him = _boards(FarmState.WINDOW, state.his_chair())
-	for b: int in f.path + f.him:
+	var trodden: Array = f.path + f.him
+	if answers[index].id == &"leave_it":
+		trodden = [] # the kettle is louder
+	elif answers[index].id == &"take_off":
+		trodden = _boards(FarmState.STOVE + 1, state.my_chair())
+	for b: int in trodden:
 		if state.creaks(b) and not state.has(b, FarmState.Flag.RUG) and not f.creaks.has(b):
 			f.creaks.append(b)
 	return f
@@ -253,6 +259,7 @@ func answer(index: int) -> void:
 	question = &""
 	answer_left = 0.0
 	log_.append([t, "answer", id])
+	var heard_them := _heard_them() != &"" # what he had heard when it was said, not a moment later
 	var seat := state.his_chair()
 	var mine := state.my_chair()
 	var next: Array[Dictionary] = []
@@ -270,16 +277,16 @@ func answer(index: int) -> void:
 			next.append(_call(_doubt))
 		&"mice":
 			next.append(_call(func() -> void:
-				if _heard_them() != &"":
+				if heard_them:
 					_note(&"lie", &"mice", roundi(officer.board))))
 		&"wire":
 			_feel(-0.04)
-			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.4, &"dresser"), _walk(FarmPlace.KEY), _noise(&"wire", 0.65, 5.0, FarmPlace.KEY), _pose(&"wire", 5.0, &"floor"), _call(_key_back)]
+			_chores = [_walk(FarmState.DRESSER), _pose(&"reach", 1.4, &"dresser"), _noise(&"wire", 0.65, 5.0, FarmPlace.KEY), _pose(&"wire", 5.0, &"floor"), _call(_key_back)]
 			_chores.append_array([_walk(mine), _noise(&"chair", 0.65, 0.9, mine), _pose(&"sit", 0.2, &"officer")])
 			next.append_array([_say(&"to_wire"), {"do": &"until_key"}, _say(&"key_back")])
 		&"gone":
 			next.append(_call(func() -> void:
-				if _heard_them() != &"":
+				if heard_them:
 					_note(&"lie", &"gone", FarmPlace.KEY)))
 			_feel(0.14)
 		&"own_key":
@@ -793,12 +800,12 @@ func _run_below(dt: float, hold_: bool) -> void:
 			f.cough = 0.0
 		elif f.cough >= 1.0:
 			if holding: # swallowed. It comes back
-				f.cough = 0.5
+				f.cough = 0.35
 				hold = maxf(0.01, hold - 0.06)
 				log_.append([t, "swallowed", f.id])
 			else:
 				f.cough = 0.0
-				_from_below(&"cough", 0.4 if state.blankets[i] else 0.85, i)
+				_from_below(&"cough", UNDER_WOOL if state.blankets[i] else 0.85, i)
 				for j in folk.size():
 					if j != i and folk[j].cough < COMING:
 						folk[j].cough = minf(COMING, folk[j].cough + 0.08)

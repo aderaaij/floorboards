@@ -10,6 +10,8 @@ var never_answers := false
 var late := 0.0 ## Seconds that it is slow.
 var blind := 0.0 ## This part of the coughs it does not see coming.
 var random := false ## Answers at random.
+var begins := Callable() ## Gets the visit before the first step.
+var each := Callable() ## Before every step.
 var _rng := RandomNumberGenerator.new()
 var _hold := false
 var _want_since := -1.0
@@ -22,11 +24,15 @@ func play(s: FarmState, seed_: int, calm := false) -> Visit:
 	visit.times = FarmTalk.time_of
 	visit.reads = FarmTalk.reading
 	_rng.seed = seed_ * 7919 + 13
+	if begins.is_valid():
+		begins.call(visit)
 	var guard := 0
 	while visit.over == &"" and guard < 9000:
 		guard += 1
 		if not visit.answers.is_empty() and not never_answers and visit.answer_left < 0.86:
 			visit.answer(_choose())
+		if each.is_valid():
+			each.call()
 		visit.step(0.1, _holds())
 	return visit
 

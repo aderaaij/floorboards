@@ -5,6 +5,7 @@ uniform vec3 lamp = vec3(7.5, 4.2, -2.6);
 uniform float lamp_power = 1.0;
 uniform float gaps[15]; // how wide each crack is, in boards. Number n lies left of board n
 uniform vec4 shades[12]; // what lies or stands on the floor: x from, x to, z from, z to
+uniform vec4 hole = vec4(-9.0, 0.0, 0.0, 0.0); // one crack is wide enough for a key: which, z from, z to, how wide there
 uniform vec3 faces[3]; // of the three below: at rest no light falls on them
 uniform float mood = 0.0; // 1: he has stopped being friendly, and the colour goes out of the room
 
@@ -39,8 +40,13 @@ float strength(vec3 p) {
 float parted(float gap) { return smoothstep(0.058, 0.105, gap); }
 
 // Old boards do not lie straight: at rest the light comes through here and there, and thin. A step opens the whole crack.
+float gap_at(float n, float z) {
+	float there = step(abs(n - hole.x), 0.1) * smoothstep(hole.y, hole.y + 0.12, z) * smoothstep(hole.z, hole.z - 0.12, z);
+	return max(gaps[int(clamp(n, 0.0, 14.0))], hole.w * there);
+}
+
 float width_at(float n, float z) {
-	float gap = gaps[int(clamp(n, 0.0, 14.0))];
+	float gap = gap_at(n, z);
 	float a = sin(n * 12.99 + z * 1.9) + 0.7 * sin(n * 7.3 + z * 4.3 + 1.0) + 0.4 * sin(n * 3.1 + z * 9.7);
 	return gap * mix(0.62 * smoothstep(-0.25, 1.5, a), 1.0, parted(gap));
 }
@@ -61,7 +67,7 @@ float through(vec3 p) {
 	float half_ = width_at(n, f.y) * 0.5;
 	float soft = 0.012 + 0.018 * -p.y;
 	float there = smoothstep(half_ + soft, max(0.0, half_ - soft), abs(f.x - n)) * smoothstep(0.0, 0.02, half_);
-	return there > 0.001 ? there * open_at(f) * strength(p) * spare(p, gaps[int(n)]) : 0.0;
+	return there > 0.001 ? there * open_at(f) * strength(p) * spare(p, gap_at(n, f.y)) : 0.0;
 }
 
 // The light that everything gets from everything else: warm above, and blue below.

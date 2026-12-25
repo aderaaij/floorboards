@@ -183,6 +183,7 @@ func _key(how: StringName) -> void:
 	var worst := 0.0
 	var saw := {}
 	var lowest := 1.0
+	var farthest := 0.0
 	var kept_kneeling := false
 	var back_for := 0.0
 	var asked := false
@@ -199,6 +200,8 @@ func _key(how: StringName) -> void:
 		saw[p.farmer.pose_now] = true
 		if v.key in [&"below", &"up", &"back"]:
 			lowest = minf(lowest, p.officer.key.global_position.y)
+		if v.key == &"rolls" and p.officer.key.visible:
+			farthest = maxf(farthest, absf(p.officer.key.global_position.x - FarmPlace.KEY))
 		if v.key == &"back":
 			back_for += DT
 		if v.beat == &"stove" and v.said.id != &"" and p.officer.pose_now in [&"kneels"]:
@@ -211,6 +214,7 @@ func _key(how: StringName) -> void:
 			was[h] = at
 	ok(whole, "%s: nobody falls apart" % how)
 	ok(worst < 0.6, "%s: no hand jumps: %.2f at %s" % [how, worst, where])
+	ok(farthest < 2.5, "%s: it rolls from his hand to the crack, not from anywhere: %.2f" % [how, farthest])
 	ok(not kept_kneeling, "%s: he does not stay on his knees" % how)
 	if v.over == &"found" and v.key == &"his":
 		print("%s: found before the window" % how)
