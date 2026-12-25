@@ -61,4 +61,4 @@ static func _knows(key: String) -> bool:
 
 
 static func _say(key: String, words: String, at: String) -> Dictionary:
-	return {"key": key, "words": FarmTalk.data().teach[words], "at": at}
+	return {"key": key, "words": FarmTalk.all().teach[words], "at": at}

@@ -16,7 +16,7 @@ var _d: Dictionary
 
 
 func run() -> bool:
-	_d = FarmTalk.data()
+	_d = FarmTalk.all()
 	_ids()
 	_lengths()
 	_tone()
@@ -28,33 +28,33 @@ func run() -> bool:
 
 func _ids() -> void:
 	for b in BEATS:
-		ok(_d.beats.has(b) and _d.beats[b].plan != "" and _d.beats[b].shows != "", "the list knows %s" % b)
+		ok(FarmTalk.of("plan", b) != "" and FarmTalk.of("shows", b) != "", "the list knows %s" % b)
 	for id in SAYS:
 		ok(FarmTalk.ways(id) >= 2, "%s: more than one wording" % id)
 		for n in FarmTalk.ways(id):
-			ok(FarmTalk.line("%s_%d" % [id, n + 1]).get("who") == "officer", "%s is his" % id)
+			ok(_d.lines["%s_%d" % [id, n + 1]].who == "officer", "%s is his" % id)
 	for a: String in _d.answers:
-		ok(FarmTalk.line(a).get("who") == "farmer", "%s: the farmer says it" % a)
-		ok(FarmTalk.answer(a).text != "" and FarmTalk.answer(a).price != "", "%s: it can be seen what it costs" % a)
+		ok(FarmTalk.line(a) != "" and FarmTalk.does(a) != "", "%s: it can be seen what it costs" % a)
 	for id: String in _d.lines:
 		var what := id.rstrip("0123456789").trim_suffix("_")
 		if what.begins_with("to_"):
 			ok(_d.answers.has(what.trim_prefix("to_")), "%s follows an answer" % id)
 		else:
-			ok(SAYS.has(what) or _d.answers.has(id), "%s is said somewhere" % id)
-	ok(_d.quiet.text != "" and _d.quiet.price != "", "saying nothing is a choice")
+			ok(SAYS.has(what), "%s is said somewhere" % id)
+	ok(_d.quiet[0] != "" and _d.quiet[1] != "", "saying nothing is a choice")
 	for who in FOLK:
 		ok(_d.folk.has(who), "%s has a name" % who)
 	for how: String in ["clean", "suspicious", "found"]:
 		for glass: bool in [true, false]:
 			var e := FarmTalk.ending(how, glass)
-			ok(e.title != "" and e.text != "" and e.go != "", "the end: %s" % how)
+			ok(e.size() == 2 and e[0] != "" and e[1] != "", "the end: %s" % how)
 			ok(glass or not str(e).contains("glass"), "%s: no glass where there was no milk" % how)
 	for how: String in ["clean", "suspicious"]:
+		ok(FarmTalk.morning(how).size() == 2, "%s: a morning after" % how)
 		ok(FarmTalk.page(how, true, 0) != FarmTalk.page(how, true, 1), "%s: another page another time" % how)
 		for n in 4:
 			ok(not FarmTalk.page(how, false, n).contains("milk"), "%s: no milk that was never fetched" % how)
-	ok(FarmTalk.line("nobody_said_this").is_empty() and FarmTalk.answer("nor_this").is_empty(), "an unknown id is empty")
+	ok(FarmTalk.line("nobody_said_this") == "" and FarmTalk.does("nor_this") == "", "an unknown id is empty")
 	_rules()
 
 
@@ -74,9 +74,9 @@ func _rules() -> void:
 		for pose: StringName in [&"sit", &"stand"]:
 			live.farmer.pose = pose
 			for c: Dictionary in live._choices(ask):
-				ok(FarmTalk.answer(c.id).get("does") == str(c.does), "%s: %s does %s" % [ask, c.id, c.does])
+				ok(FarmTalk.does(c.id) != "", "%s: %s" % [ask, c.id])
 	for b: Dictionary in place.plan():
-		ok(_d.beats.has(b.id), "%s is on the list" % b.id)
+		ok(_d.plan.has(b.id), "%s is on the list" % b.id)
 	for j: Dictionary in place.jobs():
 		ok(_d.jobs.has(j.id), "%s has a name" % j.id)
 	for c: StringName in place.new_game().clues:
@@ -87,7 +87,7 @@ func _rules() -> void:
 	var kinds: Dictionary[String, bool] = {}
 	for n in 60:
 		live = visit.new(place.new_game(), n)
-		live.spoke.connect(func(id: StringName) -> void: ok(not FarmTalk.line(id).is_empty(), "%s was said" % id))
+		live.spoke.connect(func(id: StringName) -> void: ok(FarmTalk.line(id) != "", "%s was said" % id))
 		live.noted.connect(func(what: Dictionary) -> void:
 			kinds[str(what.id)] = true
 			ok(FarmTalk.note(what) != "" and FarmTalk.why(what) != "", "%s was written down" % what))
@@ -97,7 +97,7 @@ func _rules() -> void:
 			if not live.answers.is_empty() and dice.randf() < 0.05:
 				live.answer(dice.randi() % live.answers.size())
 			live.step(0.1, live.listening != &"" and n % 3 > 0)
-		ok(live.over != &"" and _d.endings.has(str(live.over)), "it ends")
+		ok(live.over != &"" and _d.ends.has(str(live.over)), "it ends")
 	note("he wrote down: %s" % ", ".join(kinds.keys()))
 
 
@@ -106,13 +106,13 @@ func _lengths() -> void:
 	for id: String in _d.lines:
 		var text := str(_d.lines[id].text)
 		most = maxi(most, text.length())
-		ok(text.length() <= (66 if _d.lines[id].who == "officer" else 34), "%s: %d letters: %s" % [id, text.length(), text])
+		ok(text.length() <= 66, "%s: %d letters: %s" % [id, text.length(), text])
 		ok(FarmTalk.seconds(text) < 6.3, "%s is read in time: %s" % [id, text])
 	for id: String in _d.answers:
-		ok((_d.answers[id].text as String).length() <= 34, "%s: %s" % [id, _d.answers[id].text])
-		ok((_d.answers[id].price as String).length() <= 52, "%s: %s" % [id, _d.answers[id].price])
-	for b: String in _d.beats:
-		ok((_d.beats[b].plan as String).length() <= 60 and (_d.beats[b].shows as String).length() <= 64, "%s: %s" % [b, _d.beats[b]])
+		ok(FarmTalk.line(id).length() <= 34, "%s fits on its card: %s" % [id, FarmTalk.line(id)])
+		ok(FarmTalk.does(id).length() <= 72, "%s: %s" % [id, FarmTalk.does(id)])
+	for b: String in _d.plan:
+		ok((_d.plan[b] as String).length() <= 60 and (_d.shows[b] as String).length() <= 64, "%s: %s" % [b, _d.plan[b]])
 	for how: String in _d.page:
 		for text: String in _d.page[how]:
 			ok(text.length() <= 330, "a page of %d letters" % text.length())

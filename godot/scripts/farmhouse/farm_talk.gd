@@ -3,38 +3,45 @@ extends RefCounted
 ## Everything that is said and written in the farmhouse, from data/farmhouse_talk.json. The rules only know the ids; here an
 ## id becomes words.
 ##
-## lines: what is said, by id. Those of the officer come in several wordings, id_1, id_2 and so on. After an answer there may be a
-## line for him under "to_" and the id of the answer. answers: what is on the button, and what it means in the room.
+## lines: what the officer says: {who, text, cue}, in several wordings, id_1, id_2 and so on. After an answer there may be a line
+## for him under "to_" and the id of the answer. answers: {text: what the farmer says, does: what that means in the room}.
 
 const FILE := "res://data/farmhouse_talk.json"
 const PLACE := "farmhouse" ## The page in the journal is kept under this.
 const A_WORD := 0.34 ## Seconds to read one word while looking at something else.
 
-static var _data: Dictionary = {}
+static var _all: Dictionary = {}
 
 
-static func data() -> Dictionary:
-	if _data.is_empty():
-		_data = (load(FILE) as JSON).data
-	return _data
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = (load(FILE) as JSON).data
+	return _all
 
 
-## {who: "officer" or "farmer", text, cue: what the figure does with it}. Empty for an id that is not there.
-static func line(id: String) -> Dictionary:
-	return data().lines.get(id, {})
+## What is said, by him or by the farmer. Empty for an id that is not there.
+static func line(id: StringName) -> String:
+	var l: Variant = all().lines.get(String(id), all().answers.get(String(id)))
+	return l.text if l is Dictionary else ""
+
+
+## What an answer means in the room.
+static func does(id: StringName) -> String:
+	return all().answers.get(String(id), {}).get("does", "")
+
+
+## Of one of the other lists: plan, shows, clues, folk. Of notes the first wording, without the place; better is note().
+static func of(list: String, id: StringName) -> String:
+	var words: Variant = all()[list].get(String(id), "")
+	return (str(words[0]) if words is Array else str(words)).replace(" {where}", "")
 
 
 ## How many wordings there are of one of his lines: greet_1, greet_2, ...
 static func ways(id: String) -> int:
 	var n := 0
-	while data().lines.has("%s_%d" % [id, n + 1]):
+	while all().lines.has("%s_%d" % [id, n + 1]):
 		n += 1
 	return n
-
-
-## {text: what is on the button, does, price: what that means in the room}. Empty for an id that is not there.
-static func answer(id: String) -> Dictionary:
-	return data().answers.get(id, {})
 
 
 ## A line in his notebook. note: {id, cause, board} as the visit gives it. n: the next number gives the next wording.
@@ -49,7 +56,7 @@ static func why(what: Dictionary) -> String:
 
 ## The words for this cause, or for the kind of thing when there are none.
 static func _of(part: String, what: Dictionary) -> Variant:
-	var from: Dictionary = data()[part]
+	var from: Dictionary = all()[part]
 	return from.get("%s_%s" % [what.id, what.get("cause", "")], from.get(str(what.id), ""))
 
 
@@ -58,23 +65,27 @@ static func _placed(text: String, what: Dictionary) -> String:
 
 
 static func where(board: int) -> String:
-	for w: Array in data().where:
+	for w: Array in all().where:
 		if board >= int(w[1]) and board <= int(w[2]):
 			return w[0]
 	return "in the kitchen"
 
 
-## {title, text, go: what is on the button}. how: clean, suspicious or found. glass: he had his milk.
-static func ending(how: String, glass: bool) -> Dictionary:
-	var e: Dictionary = data().endings[how]
-	return {"title": e.title, "text": e.glass if glass else e.text, "go": e.go}
+## [title, text]. how: clean, suspicious or found. glass: he had his milk.
+static func ending(how: String, glass: bool) -> Array:
+	return all().ends.get(how + "_glass" if glass else how, all().ends[how])
+
+
+## The morning after it, [title, text].
+static func morning(how: String) -> Array:
+	return all().get("morning_" + how, all().morning)
 
 
 ## The page in the hider's journal after clean or suspicious. n: how often it was tried, so that it is not always the same.
 static func page(how: String, glass: bool, n: int = 0) -> String:
-	var from: Array = data().page[how].duplicate()
+	var from: Array = all().page[how].duplicate()
 	if glass:
-		from = data().page.get(how + "_glass", []) + from
+		from = all().page.get(how + "_glass", []) + from
 	return pick(from, n)
 
 

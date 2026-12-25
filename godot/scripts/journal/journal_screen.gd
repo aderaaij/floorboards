@@ -130,7 +130,7 @@ func _night(box: Control, p: Dictionary, wide: float, below: bool) -> void:
 	box.add_child(head)
 	var where := Label.new()
 	var place := Place.by_id(p.get("place", ""))
-	where.text = "%s, night %d" % [place.title() if place else FarmTalk.data().title if p.get("place") == FarmTalk.PLACE else "Somewhere else", p.get("night", 1)]
+	where.text = "%s, night %d" % [place.title() if place else FarmTalk.all().title if p.get("place") == FarmTalk.PLACE else "Somewhere else", p.get("night", 1)]
 	where.add_theme_color_override("font_color", PaperSheet.FAINT)
 	where.add_theme_font_override("font", GameTheme.TEXT_STRONG)
 	where.size_flags_horizontal = SIZE_EXPAND_FILL
