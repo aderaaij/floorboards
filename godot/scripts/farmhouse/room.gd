@@ -331,16 +331,16 @@ func _rug_mesh() -> ArrayMesh:
 func _blanket(i: int) -> MeshKit:
 	var kit := MeshKit.new()
 	var a := [Color("b98088"), Color("8c9ab0"), Color("b9a987")][i] as Color
-	var tall := 0.36 if i == 2 else 0.52 # the last of the three is small
+	var tall := 0.38 if i == 2 else 0.60 # the last of the three is small
 	var h := func(u: float, v: float) -> float:
-		return 0.05 + tall * exp(-pow((v - 0.47) * 2.7, 4.0)) * (0.78 + 0.30 * u + 0.05 * sin(u * 9.0 + i)) + 0.02 * sin(u * 17.0 + v * 9.0)
+		return 0.05 + tall * exp(-pow((v - 0.50) * 2.5, 4.0)) * (0.78 + 0.30 * u + 0.05 * sin(u * 9.0 + i)) + 0.02 * sin(u * 17.0 + v * 9.0)
 	for x in 12:
 		for z in 9:
 			var p: Array[Vector3] = []
 			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var u := (x + c.x) / 12.0
 				var v := (z + c.y) / 9.0
-				p.append(Vector3(-0.06 + u * (1.0 if i == 2 else 1.28), h.call(u, v), -0.62 + v * 1.24))
+				p.append(Vector3(-0.06 + u * (1.0 if i == 2 else 1.28), h.call(u, v), -0.62 + v * 1.50))
 			kit.quad(p[0], p[1], p[2], p[3], Vector3.UP, a if x % 4 else Color("e6dccb")) # stripes, as on the one that hangs over the chair
 	return kit
 
@@ -625,6 +625,16 @@ func lies(clue: StringName) -> bool:
 
 func folk_count() -> int:
 	return (state.get("folk") as Array).size()
+
+
+## What the line that is pointed at finds here: creak, nail, breath, or clues.
+func found() -> Array[StringName]:
+	return _marks.caught
+
+
+## How far a board is pressed down now.
+func gives(board: int) -> float:
+	return _down[board]
 
 
 ## Which of the three is under the mouse, or -1.
