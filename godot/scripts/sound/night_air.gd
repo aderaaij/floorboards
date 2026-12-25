@@ -8,6 +8,7 @@ const DIR := "res://assets/audio/"
 const EVENTS := {
 	"yard": [["owl_1", 3, -15.0], ["owl_2", 2, -17.0], ["fox", 1, -19.0], ["gust_1", 3, -10.0], ["gust_2", 3, -10.0], ["gust_3", 3, -12.0],
 		["rustle_1", 2, -16.0], ["rustle_2", 2, -17.0], ["thunder_far", 1, -10.0]],
+	"kitchen": [], # FarmSounds makes the night there: a sound that nobody made would be a lie
 	"cellar": [["drip_1", 4, -15.0], ["drip_2", 4, -16.0], ["drip_3", 4, -18.0], ["drip_4", 4, -14.0], ["timber_1", 1, -17.0], ["timber_2", 1, -18.0],
 		["gust_2", 1, -21.0]],
 }
@@ -27,6 +28,7 @@ var _stroke_in := 0.0
 var _last := ""
 var _clock := 0.0
 var _yard := 1.0
+var _cellar := 0.0
 
 
 func _ready() -> void:
@@ -78,10 +80,11 @@ func event(file: String, db: float) -> void:
 func _process(dt: float) -> void:
 	_clock += dt
 	_yard = move_toward(_yard, 1.0 if where == "yard" else 0.0, dt / 1.5)
+	_cellar = move_toward(_cellar, 1.0 if where == "cellar" else 0.0, dt / 1.5)
 	var breeze := 0.5 + 0.28 * sin(_clock * 0.21) + 0.22 * sin(_clock * 0.083 + 1.0) # never the same for long
 	AudioBuses.fade("Crickets", linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-12.5, -44.0, hushed)))))
 	AudioBuses.fade("Wind", linear_to_db(maxf(0.0001, _yard * db_to_linear(lerpf(-22.0, -13.0, breeze) + hushed * 3.0))))
-	AudioBuses.fade("Vault", linear_to_db(maxf(0.0001, (1.0 - _yard) * db_to_linear(-7.0 - hushed * 3.0))))
+	AudioBuses.fade("Vault", linear_to_db(maxf(0.0001, _cellar * db_to_linear(-7.0 - hushed * 3.0))))
 	if _strokes > 0:
 		_stroke_in -= dt
 		if _stroke_in <= 0.0:
@@ -98,6 +101,8 @@ func _process(dt: float) -> void:
 
 func _something() -> void:
 	var list: Array = EVENTS[where]
+	if list.is_empty():
+		return
 	var total := 0
 	for e: Array in list:
 		total += e[1]

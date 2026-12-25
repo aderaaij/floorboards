@@ -24,6 +24,8 @@ const LAYERS := 4
 const SILENT := -80.0
 
 static var _faders: Dictionary[String, AudioEffectAmplify] = {}
+static var _filters: Dictionary[String, AudioEffectLowPassFilter] = {}
+static var _sides: Dictionary[String, AudioEffectPanner] = {}
 
 
 ## Makes what is missing. Each scene calls this, the first one does the work.
@@ -68,8 +70,10 @@ static func _make() -> void:
 			dull.cutoff_hz = 900.0 if n == "Ground" else OPEN_AIR
 			dull.db = AudioEffectFilter.FILTER_12DB
 			AudioServer.add_bus_effect(i, dull)
+			_filters[n] = dull
 		if n == "Ground":
-			AudioServer.add_bus_effect(i, AudioEffectPanner.new())
+			_sides[n] = AudioEffectPanner.new()
+			AudioServer.add_bus_effect(i, _sides[n])
 			AudioServer.set_bus_send(i, "Effects")
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limit := AudioEffectHardLimiter.new()
@@ -82,6 +86,29 @@ static func _make() -> void:
 		_fader(n, "Ambience")
 	for n: String in ["Pour", "Wheels"]:
 		_fader(n, "Effects")
+	_farmhouse()
+
+
+## The kitchen and what lies under it, see FarmSounds. Farm and Farm Air are the world, which a held breath takes away; what one
+## hears of oneself goes past them.
+static func _farmhouse() -> void:
+	_fader("Farm", "Effects")
+	_fader("Farm Air", "Ambience")
+	_fader("Farm Room", "Farm")
+	for n: String in ["Farm", "Farm Air", "Farm Room"]:
+		_filters[n] = AudioEffectLowPassFilter.new()
+		_filters[n].cutoff_hz = OPEN_AIR
+		_filters[n].db = AudioEffectFilter.FILTER_12DB
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(n), _filters[n])
+	for n: String in ["His Up", "His Down", "My Up", "My Down", "Folk 1", "Folk 2", "Folk 3"]:
+		_fader(n, "Farm")
+		_sides[n] = AudioEffectPanner.new()
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _sides[n])
+	for n: String in ["Rain", "Stove", "Clock", "Kettle", "Kettle Sings"]:
+		_fader(n, "Farm Air")
+	for n: String in ["Ears", "Heart"]:
+		_fader(n, "Effects")
+	_fader("Low Note", "Music")
 
 
 static func set_volume(key: String) -> void:
@@ -91,13 +118,13 @@ static func set_volume(key: String) -> void:
 	AudioServer.set_bus_volume_db(i, maxf(-60.0, linear_to_db(maxf(v, 0.001) ** 2) + LIFT[key]))
 
 
-## Lets the world through as it is, or dulls it. bus is "Ambience" or "Ground".
+## Lets the world through as it is, or dulls it. bus is "Ambience", "Ground", "Farm", "Farm Air" or "Farm Room".
 static func dull(bus: String, hertz: float) -> void:
-	var f := AudioServer.get_bus_effect(AudioServer.get_bus_index(bus), 0) as AudioEffectLowPassFilter
+	var f := _filters[bus]
 	if absf(f.cutoff_hz - hertz) > 1.0:
 		f.cutoff_hz = hertz
 
 
 ## -1 left, 1 right.
-static func lean(side: float) -> void:
-	(AudioServer.get_bus_effect(AudioServer.get_bus_index("Ground"), 1) as AudioEffectPanner).pan = side
+static func lean(side: float, bus: String = "Ground") -> void:
+	_sides[bus].pan = side
