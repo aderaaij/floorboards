@@ -80,8 +80,8 @@ func _farmhouse() -> void:
 			wrong["the turn is not silent"] = true
 		if farm._dulled < 1.0 or farm._db["Heart"] < -1.0:
 			wrong["a held breath does not take the world away"] = true
-	if absf(visit.now - 63.0) < 0.02 and not farm._loops.clock.playing:
-		wrong["the clock does not go on when he has left"] = true
+	if absf(visit.now - 60.0) < 0.02 and farm._db["Rain"] < -20.0:
+		wrong["the rain does not come back when he goes"] = true
 
 
 func _look() -> void:

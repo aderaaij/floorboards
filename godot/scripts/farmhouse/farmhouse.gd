@@ -60,7 +60,7 @@ func _ready() -> void:
 	sounds = FarmSounds.new()
 	add_child(sounds)
 	people.cued.connect(func(id: StringName, _where: Vector3) -> void: sounds.cue(String(id).trim_prefix("farm_")))
-	lens.cut.connect(func() -> void: sounds.cue("light"))
+	lens.cut.connect(func() -> void: sounds.cue("shift")) # only cloth: the light has a sound, but not in that silence
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	hud = FarmHud.new()
