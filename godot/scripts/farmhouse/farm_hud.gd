@@ -38,6 +38,8 @@ var _title: Label
 var _words: Label
 var _minutes: Label
 var _tells: Label
+var _teach: Label
+var _teach_talk: Label
 var _said: Label
 var _who: Label
 var _notes: BoxContainer
@@ -149,6 +151,7 @@ func _make_build() -> void:
 	come.closed = covered
 	come.pressed.connect(func() -> void: come_pressed.emit())
 	right.add_child(come)
+	_teach = _label("Label", 18, build)
 	_tells = _label("Label", 18, build)
 	_tells.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_tells.offset_left = 24
@@ -177,7 +180,14 @@ func _menu_button(on: Control) -> void:
 	k.offset_top = 14
 
 
-func show_build(s: FarmState, job: int, tells: String, can_undo: bool) -> void:
+func tell(text: String) -> void:
+	_tells.text = text
+
+
+## lesson: what is to be learned now, or "".
+func show_build(s: FarmState, job: int, tells: String, can_undo: bool, lesson := "") -> void:
+	_teach.text = lesson
+	_teach.position = _list.position + Vector2(8, _list.size.y + 10)
 	build.visible = true
 	talk.visible = false
 	_minutes.text = str(int(s.minutes_left))
@@ -210,15 +220,23 @@ func _make_talk() -> void:
 	_hush.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	_hush.offset_top = -84
 	_hush.offset_bottom = -50
+	_teach_talk = _label("Label", 20, talk)
+	_teach_talk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_teach_talk.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_teach_talk.offset_top = -290
+	_teach_talk.offset_bottom = -262
+	_teach_talk.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.12, 0.8))
+	_teach_talk.add_theme_constant_override("outline_size", 7)
 	notebook = PaperSheet.new(Vector4(22, 16, 18, 18), PaperSheet.TORN)
 	talk.add_child(notebook)
 	notebook.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	notebook.custom_minimum_size = Vector2(300, 170)
 	notebook.offset_left = -330
+	notebook.offset_right = -24
 	notebook.offset_top = 60
 	_notes = VBoxContainer.new()
 	notebook.add_child(_notes)
-	for i in 3:
+	for i in 5: # the last one that is shown is to say nothing
 		var c := AnswerCard.new()
 		c.pressed.connect(func() -> void: answer_picked.emit(i))
 		talk.add_child(c)
@@ -247,19 +265,30 @@ func refresh_talk(v: Visit, at: int) -> void:
 	_who.text = "" if v.said.id == &"" else "He says" if v.said.who == &"officer" else "You say"
 	_hush.text = "He goes still" if v.listening == &"soon" else "He listens" if v.listening == &"now" else ""
 	var n := v.answers.size()
-	var wide := AnswerCard.WIDE + 14.0
+	var wide := AnswerCard.WIDE + 12.0
+	var all := wide * n + AnswerCard.QUIET
 	for i in cards.size():
-		cards[i].visible = i < n
-		if i < n:
-			cards[i].position = Vector2(size.x / 2 - wide * n / 2.0 + wide * i + 7.0, size.y - 206)
-			cards[i].chosen = i == at
+		cards[i].visible = n > 0 and i <= n
+		if not cards[i].visible:
+			continue
+		cards[i].position = Vector2(size.x / 2 - all / 2.0 + wide * i, size.y - 206)
+		cards[i].size.x = AnswerCard.QUIET if i == n else AnswerCard.WIDE
+		cards[i].chosen = i == at
+		if i == n:
+			if cards[i].says != FarmTalk.all().quiet[0] or cards[i].key != i + 1:
+				cards[i].fill(i + 1, FarmTalk.all().quiet[0], FarmTalk.all().quiet[1], "")
+		else:
 			var id: StringName = v.answers[i].id
 			if cards[i].says != FarmTalk.line(id) or cards[i].key != i + 1:
 				var lie: StringName = v.foresee(i).against
 				var word := FarmTalk.of("clues", lie)
-				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "He has heard something" if word == "" else word + " says otherwise")
+				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), "" if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
 	marks.ring = v.answer_left if n > 0 else 0.0
 	marks.ring_at = Vector2(size.x / 2, size.y - 236)
+
+
+func teach(words: String) -> void:
+	_teach_talk.text = words
 
 
 func show_notes(v: Visit) -> void:
@@ -267,8 +296,8 @@ func show_notes(v: Visit) -> void:
 		c.queue_free()
 	var head := _label("Label", 14, _notes, "His notebook")
 	head.add_theme_color_override("font_color", PaperSheet.FAINT)
-	for n in v.notes:
-		var l := _label("Label", 18, _notes, FarmTalk.of("notes", n.id))
+	for i in v.notes.size():
+		var l := _label("Label", 18, _notes, FarmTalk.note(v.notes[i], i))
 		l.add_theme_color_override("font_color", PaperSheet.INK)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 254

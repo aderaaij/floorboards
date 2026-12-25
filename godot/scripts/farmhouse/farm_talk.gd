@@ -93,6 +93,11 @@ static func pick(from: Array, n: int) -> String:
 	return from[posmod(n, from.size())]
 
 
+## The same for a line of his or of the farmer, by its id.
+static func time_of(id: StringName) -> float:
+	return seconds(line(id))
+
+
 ## How long words have to stay, for somebody who is watching something else.
 static func seconds(text: String) -> float:
 	return 1.0 + A_WORD * text.split(" ", false).size()
