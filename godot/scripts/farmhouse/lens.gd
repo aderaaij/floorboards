@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## One rule stands above all the shots: whoever can still make a sound is in the picture, whole, for as long as the player can do
 ## something about it. So are his boots and his head, and none of them behind paper. A shot only says what it would like to see; fit()
-## makes room for the rest. Close is only for the seconds of the key, and there mark_at() keeps the others at the edge.
+## makes room for the rest. Close is only for the seconds of the key, and there their rings stay, at the edge.
 ##
 ## Every frame: lens.watch(visit, dt), after the people have moved. The scene multiplies the time of the visit by lens.pace.
 
@@ -19,7 +19,7 @@ const COMES := 1.0 / 70.0 ## The push-in, in parts per second: it starts when he
 const COMES_ON := 1.0 / 17.0 ## and goes on through the turn. By the time one sees that it is close, it has been going for a minute.
 const TOP := 92.0 ## What the words need, in pixels: his line on top,
 const LOW := 92.0 ## the breath at the bottom,
-const CARDS := 262.0 ## and the answers with their ring instead.
+const CARDS := 222.0 ## and the answers instead. See FarmHud.EARTH.
 const CRACK := 11 ## The key falls through at the left of this board,
 const CRACK_Z := -0.95 ## about here.
 const COMING := 0.35 ## A cough this far on brings its owner into the picture. It is more than four seconds from being heard.
@@ -254,13 +254,6 @@ func leave_room(window: Vector2, notebook := Rect2()) -> void:
 
 func _between_papers(window: Vector2, low: float) -> Rect2:
 	return Rect2(0.0, TOP / window.y, 1.0, 1.0 - (TOP + low) / window.y)
-
-
-## Where the ring of one of the three is to be drawn, in parts of the window. Over them; and for the few seconds that somebody is
-## outside the picture, at the edge on their side.
-func mark_at(at: Vector3) -> Vector2:
-	var edge := open.grow_individual(-0.035, -0.05, -0.035, -0.05)
-	return on_screen(at).clamp(edge.position, edge.end)
 
 
 ## Where a point of the house is in the window, in parts of it.
@@ -529,7 +522,7 @@ func _patience() -> float:
 	match shot:
 		&"whole": return 3.0
 		&"sink": return 1.6 # it moves by itself, over many seconds
-		&"push": return 3.4
+		&"push": return 6.0
 		&"glass": return 3.6
 		&"key": return lerpf(0.8, 1.3, _back)
 		&"under": return 2.2
@@ -661,6 +654,8 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 		list.append(_key_at())
 		list.append(crack + Vector3(-0.3, 0.0, 0.0))
 		list.append(crack + Vector3(0.3, 0.75 if _back > 0.0 else 0.3, 0.0)) # and his face, when it comes down
+		if _back > 0.0 and _aim.is_finite() and (_head_in or not reached):
+			list.append(_aim)
 		return list
 	for more: float in ([0.0, _walks * ahead] if ahead > 0.0 else [0.0]):
 		var at := _boots(more)

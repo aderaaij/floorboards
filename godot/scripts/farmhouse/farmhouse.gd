@@ -65,7 +65,7 @@ func _ready() -> void:
 	add_child(canvas)
 	hud = FarmHud.new()
 	canvas.add_child(hud)
-	hud.marks.where = func(i: int) -> Vector2: return lens.mark_at(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
+	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
 	hud.marks.him = func() -> Vector2: return lens.on_screen(room.on_board(visit.officer.board) + Vector3(0, 2.8, 0)) * hud.size
 	_connect()
 	_fit_pixels()
@@ -259,7 +259,7 @@ func begin_visit() -> void:
 	room.show_state(state)
 	_lit(0.0)
 	lens.begin(visit)
-	lens.leave_room(hud.size, hud.notebook.get_rect())
+	lens.leave_room(hud.size, _notebook())
 	lens.snap()
 	sounds.begin(visit, FarmPlace.CREAKING)
 	hud.begin_talk(visit)
@@ -385,7 +385,7 @@ func _show(dt: float) -> void:
 	match phase:
 		&"visit", &"result":
 			people.play(visit, dt * lens.pace)
-			lens.leave_room(hud.size, hud.notebook.get_rect())
+			lens.leave_room(hud.size, _notebook())
 			lens.watch(visit, dt)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
@@ -402,7 +402,10 @@ func _show(dt: float) -> void:
 			lens.idle(dt)
 
 
-## While he waits for an answer all three have to be seen, however near the camera was: the points it must show move from him to them.
+func _notebook() -> Rect2:
+	return hud.notebook.get_rect() if hud.notebook.visible else Rect2()
+
+
 func _lit(cold: float) -> void:
 	room.cold = lerpf(room.cold, cold, 0.03) if cold > 0.0 else 0.0
 	if cold == 0.0:

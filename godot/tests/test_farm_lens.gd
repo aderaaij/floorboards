@@ -53,6 +53,11 @@ func _places() -> Array[Array]:
 	return out
 
 
+## Where BreathMarks draws it.
+func _ring(at: Vector2, window: Vector2) -> Vector2:
+	return at.clamp(Vector2(46, 90), Vector2(window.x - 46, window.y - FarmHud.EARTH - 46))
+
+
 func _paper(window: Vector2) -> Rect2:
 	return Rect2(window.x - 330, 60, 306, 180)
 
@@ -109,10 +114,10 @@ func _watch(window: Vector2, table: int, folk: Array, seed_: int, deaf := false)
 			continue
 		if v.beat == &"table":
 			continue
-		var low := FarmLens.CARDS - 26.0 if not v.answers.is_empty() else FarmLens.LOW - 10.0
+		var low := FarmHud.EARTH if not v.answers.is_empty() else FarmLens.LOW - 10.0
 		var clear := Rect2(0, 0, window.x, window.y - low)
 		for i in 3:
-			var ring := lens.mark_at(Vector3(folk[i] + 1.0, -lens.hollow + 0.62, FarmLens.LIE)) * window
+			var ring := _ring(lens.on_screen(Vector3(folk[i] + 1.0, -lens.hollow + 0.62, FarmLens.LIE)) * window, window)
 			var room := minf(minf(ring.x, window.x - ring.x), minf(ring.y - 60.0, clear.end.y - ring.y))
 			_closest = minf(_closest, room)
 			if room < RING * 0.7:
@@ -125,7 +130,8 @@ func _watch(window: Vector2, table: int, folk: Array, seed_: int, deaf := false)
 				wrong["%s: %s is not in the picture" % [v.beat, v.folk[i].id]] = v.t
 		if v.officer.pose in [&"peer", &"listen"] and due.max() > 0.0:
 			wrong["%s: he listens, and not all three are there" % v.beat] = v.t
-		if v.officer.pose == &"outside" or lens.shot in [&"key", &"under"]:
+		if v.officer.pose == &"outside" or lens.shot == &"under" or lens.shot == &"key" and lens._back < 1.0:
+			hidden = 0.0
 			continue
 		var head := lens.on_screen(lens._head) * window
 		# he may pass behind it, or get up under it, for a moment; he may not stay there
