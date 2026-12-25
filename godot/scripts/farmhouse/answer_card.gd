@@ -37,7 +37,10 @@ func _draw() -> void:
 	PaperSheet.paint(self, Rect2(Vector2(0, 0 if lit else 4), size - Vector2(4, 8)), PaperSheet.FACE if lit else PaperSheet.DIM, key, PaperSheet.PLAIN)
 	var y := 0.0 if lit else 4.0
 	draw_string(GameTheme.SIGN, Vector2(14, y + 32), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, PaperSheet.INK)
-	draw_multiline_string(GameTheme.SIGN, Vector2(40, y + 31), says, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 23, 1, PaperSheet.INK)
+	var tall := 23
+	while tall > 16 and GameTheme.SIGN.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x > size.x - 50:
+		tall -= 1
+	draw_string(GameTheme.SIGN, Vector2(40, y + 31), says, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, PaperSheet.INK)
 	draw_multiline_string(GameTheme.TEXT, Vector2(40, y + 54), does, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, 2, PaperSheet.FAINT)
 	if against:
 		draw_string(GameTheme.TEXT_STRONG, Vector2(40, y + 94), against, HORIZONTAL_ALIGNMENT_LEFT, size.x - 56, 15, PaperSheet.RED)
