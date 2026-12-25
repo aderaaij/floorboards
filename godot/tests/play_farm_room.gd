@@ -53,16 +53,35 @@ func _run() -> void:
 	# the key of his watch
 	room.point(_line(s, &"window"))
 	ok(room.found().has(&"key") and room.found().has(&"seen"), "it falls among them: %s" % [room.found()])
-	ok(room.seen_below() == PackedInt32Array([10, 11]), "he sees two boards of them through the crack: %s" % [room.seen_below()])
+	for b in range(FarmState.HOLLOW.x, FarmState.HOLLOW.y): # whoever has a frame round them is whom the rules let him see
+		s.folk = [b, 2 if b > 5 else 7, 4 if b > 7 else 9]
+		room.show_state(s)
+		room.point(_line(s, &"window"))
+		var lit := false
+		for i in 3:
+			lit = lit or s.far(i, FarmPlace.KEY) <= 0.0
+		ok(room.found().has(&"seen") == lit, "in the light of the crack with somebody at %d: %s" % [b, room.found()])
+	for how: Array in [[&"rolls", 0.0, 2.0], [&"below", -9.0, -0.5], [&"up", 0.0, 1.0]]:
+		room.key = how[0]
+		for i in 240:
+			room._process(1.0 / 60.0)
+		var y := room.key_now().y
+		ok(y > how[1] and y < how[2], "the key %s: %.2f" % [how[0], y])
+	room.key = &"back"
+	room._process(0.02)
+	ok(not room.key_now().is_finite(), "and he has it again")
 	s.folk = [2, 5, 7]
 	room.show_state(s)
 	room.point(_line(s, &"window"))
 	ok(room.found().has(&"key") and not room.found().has(&"seen"), "nobody lies there")
 	var kept := s
 	s = FarmPlace.apply(FarmPlace.new_game(), FarmPlace.Job.RUG, 9)
-	room.show_state(s)
-	room.point(_line(s, &"window"))
-	ok(not room.found().has(&"key") and FarmRoom.key_at(1.0, room.crack_covered()).y > 0.0, "the rug keeps it up here")
+	for at: int in [8, 9, 10, 11]:
+		s = FarmPlace.apply(FarmPlace.new_game(), FarmPlace.Job.RUG, at)
+		room.show_state(s)
+		room.point(_line(s, &"window"))
+		var kept_up := s.has(FarmPlace.KEY, FarmState.Flag.RUG)
+		ok(room.found().has(&"key") != kept_up and (FarmRoom.key_at(1.0, room.crack_covered()).y > 0.0) == kept_up, "the rug at %d" % at)
 	s = kept
 	room.show_state(s)
 	var was := FarmRoom.key_at(0.0, false)

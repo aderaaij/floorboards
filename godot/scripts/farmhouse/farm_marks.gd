@@ -46,7 +46,7 @@ func show_beat(room: FarmRoom, beat: Dictionary) -> void:
 		_eye(cold, eye)
 	_floor(room, cold, warm, eye, beat.sees)
 	_clues(room, cold, warm, eye, beat.clues)
-	if beat.id == &"window":
+	if beat.has("key"):
 		_key(room, cold, warm)
 	if int(beat.listens) >= 0:
 		_ear(room, cold, warm, at, int(beat.listens))
