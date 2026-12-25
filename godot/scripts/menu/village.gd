@@ -1,23 +1,32 @@
 class_name Village
 extends Node3D
-## The picture behind the title and the choice of a place: a village at night, with the name of the game standing on stilts
-## in the meadow before it. A soldier walks round the letters with his lantern, and somebody is hiding among them, every
-## time somewhere else. They keep a letter between themselves and the lantern, so the player sees them and he does not.
+## The picture behind the title and the choice of a place: a village at night, with the name of the game standing on a floor
+## of boards in the meadow before it. A soldier walks round the letters with his lantern, and somebody sits among them, every
+## time somewhere else. When he comes they slip behind the letter and under the floor, and his boots go over their head: the
+## player sees them and he does not.
 ## It has a world of its own, see FrontScreen.
 
-const WORD: Array[String] = ["H", "i", "d", "i", "n", "g"]
-const CAPS := 3.0 ## How tall the H is.
-const LIFT := 0.96 ## How far the letters stand above the grass: room for the tail of the g.
+const WORD: Array[String] = ["F", "l", "o", "o", "r", "b", "o", "a", "r", "d", "s"]
+const CAPS := 2.75 ## How tall the F is.
+const LIFT := 1.3 ## How high the floor lies that the letters stand on: room for somebody under it.
 const DEEP := 0.42
-const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-12.5, 0, -15), "barrel": Vector3(-2.4, 0, -20.5), "haystack": Vector3(12.4, 0, -14.5), "horse": Vector3(4.0, 0, -13.0)}
-const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack": 5.4, "horse": 5.0}
+const FLOOR_BACK := -2.3
+const FLOOR_FRONT := 2.3
+const HALF := 9.1 ## From the middle of the floor to where it ends.
+const FARM := "farmhouse" ## Not one of Place: it has a scene of its own.
+const FARM_SCENE := "res://scenes/farmhouse.tscn"
+const FARM_TURN := 0.1
+const FARM_SIZE := Vector3(5.6, 5.0, 4.2)
+const PLACES: Dictionary[String, Vector3] = {"well": Vector3(-13.5, 0, -14.6), "barrel": Vector3(-2.4, 0, -20.5), "haystack": Vector3(12.4, 0, -14.5), "horse": Vector3(4.0, 0, -13.0), FARM: Vector3(-9.7, 0, -20.4)}
+const TALL: Dictionary[String, float] = {"well": 4.4, "barrel": 5.2, "haystack": 5.4, "horse": 5.0, FARM: 5.0}
 ## For a place this picture has never heard of: something under a cloth, here.
 const SPARE: Array[Vector3] = [Vector3(-6.2, 0, -12.8), Vector3(-19.0, 0, -12.6), Vector3(18.5, 0, -12.0)]
 
 static var more: Array[String] = [] ## Places to show besides those of Place, for trying them out.
 const PACE := 1.75
-## Round the letters: before them to the right, behind them to the left.
-const ROUND: Array[Vector3] = [Vector3(-15.5, 0, 2.7), Vector3(7.4, 0, 2.7), Vector3(8.6, 0, 1.2), Vector3(8.6, 0, -1.6), Vector3(7.4, 0, -2.9), Vector3(-15.5, 0, -2.9)]
+## Round the letters, over the boards: before them to the right, behind them to the left.
+const ROUND: Array[Vector3] = [Vector3(-12.5, 0, 1.75), Vector3(-9.9, 0, 1.75), Vector3(-8.9, LIFT, 1.75), Vector3(8.6, LIFT, 1.75), Vector3(8.8, LIFT, 0.8), Vector3(8.8, LIFT, -0.9), Vector3(8.6, LIFT, -1.5), Vector3(-8.9, LIFT, -1.5), Vector3(-9.9, 0, -1.5), Vector3(-12.5, 0, -1.5)]
+const START := 3.2 ## Where on it he is when the title opens: on the boards, at the first letters.
 ## And through the village, when that is what is looked at.
 const STREET: Array[Vector3] = [Vector3(-17, 0, -10.6), Vector3(-6, 0, -11.2), Vector3(5, 0, -10.6), Vector3(17, 0, -9.6), Vector3(17, 0, -8.4), Vector3(4, 0, -9.2), Vector3(-7, 0, -9.6), Vector3(-17, 0, -9.2)]
 
@@ -34,12 +43,12 @@ var spots: Dictionary[String, Vector3] = {} ## Where each place stands.
 var _moon: DirectionalLight3D
 var _env: Environment
 var _letters: Array[Dictionary] = [] ## {node, box: AABB, x}
-var _dots: Array[Node3D] = []
-var _dot_home: Array[Transform3D] = []
+var _smoke: Array[MeshInstance3D] = []
+var _sitter: Node3D ## Whose shadow is at the table of the farmhouse.
 var _lamps: Dictionary[String, OmniLight3D] = {}
 var _up := 0.0 ## 0: before the letters, 1: above the village.
 var _woke := 0.0 ## From the dark of the first moment to moonlight.
-var _way := 5.5 ## How far round he is, in metres.
+var _way := START ## How far round he is, in metres.
 var _halt := 0.0
 var _halted := -1
 var _to_spot := -1
@@ -53,7 +62,9 @@ var _time := 0.0
 
 func _ready() -> void:
 	var spare := 0
-	for id: String in Place.all_ids() + more:
+	for id: String in Place.all_ids() + (([FARM] as Array[String]) if has_farm() else ([] as Array[String])) + more:
+		if spots.has(id):
+			continue
 		if PLACES.has(id):
 			spots[id] = PLACES[id]
 		else:
@@ -68,7 +79,7 @@ func _ready() -> void:
 	soldier = SoldierFigure.new()
 	add_child(soldier)
 	soldier.scale = Vector3.ONE * 1.3
-	soldier.power = 8.0
+	soldier.power = 6.0
 	soldier.light.omni_range = 11.0
 	soldier.light.shadow_enabled = Graphics.level > Graphics.LOW
 	soldier.place(_on_path(ROUND, _way))
@@ -86,6 +97,10 @@ func _ready() -> void:
 	if Settings.get_value("calm"):
 		_woke = 1.0
 	_aim()
+
+
+static func has_farm() -> bool:
+	return ResourceLoader.exists(FARM_SCENE)
 
 
 static func _flat(tint: Color = Color.WHITE) -> ShaderMaterial:
@@ -243,7 +258,7 @@ func _houses() -> void:
 	for i in list.size():
 		var taken := false # a place may want the ground of a house
 		for id in spots:
-			taken = taken or (spots[id] - (list[i][0] as Vector3)).length() < 3.6
+			taken = taken or (spots[id] - (list[i][0] as Vector3)).length() < 3.6 or (id == FARM and i in [0, 3])
 		if taken:
 			continue
 		_house(kit, list[i][0], list[i][1], list[i][2], i * 3 + 1)
@@ -312,6 +327,8 @@ func _landmarks() -> void:
 	_add(pole)
 	if spots.has("horse"):
 		_horse(spots.horse)
+	if spots.has(FARM):
+		_farm(spots[FARM])
 	for id in spots:
 		if not PLACES.has(id):
 			_covered(spots[id])
@@ -348,6 +365,100 @@ func _horse(mid: Vector3) -> void:
 	rope.bar(mid + Vector3(2.5, 0.5, 1.0), mid + Vector3(3.7, 0.06, 1.5), 0.045, 0.045, 5, Color("a99b7c"))
 	rope.bar(mid + Vector3(3.7, 0.06, 1.5), mid + Vector3(4.5, 0.05, 1.1), 0.045, 0.045, 5, Color("a99b7c"))
 	_add(rope)
+
+
+## The only house with a light on. Somebody sits at the table, and nobody can see from here who.
+func _farm(mid: Vector3) -> void:
+	var t := Transform3D(Basis(Vector3.UP, FARM_TURN), mid)
+	var kit := MeshKit.new()
+	_house(kit, mid, FARM_TURN, FARM_SIZE, 70)
+	var front := FARM_SIZE.z / 2
+	var beam := Color("4a423d")
+	# the hatch of the cellar, open a hand's width
+	kit.box(t.translated_local(Vector3(-0.2, 0.12, front + 0.75)), Vector3(1.7, 0.24, 1.3), Color("59646c"), 0.05, 3)
+	kit.box(t.translated_local(Vector3(-0.2, 0.245, front + 0.75)), Vector3(1.4, 0.02, 1.05), Color("0c1017"))
+	kit.box(t * Transform3D(Basis(Vector3.BACK, 1.15), Vector3(-1.25, 0.72, front + 0.75)), Vector3(1.15, 0.08, 1.1), Color("8a6a4c"), 0.03, 4)
+	# the frame of the window, and a bench under it
+	var pane := Vector3(FARM_SIZE.x * 0.25, 1.42, front + 0.09)
+	for s: float in [-1.0, 1.0]:
+		kit.box(t.translated_local(pane + Vector3(s * 0.94, 0, 0.02)), Vector3(0.12, 1.42, 0.12), beam, 0.02, 5)
+		kit.box(t.translated_local(pane + Vector3(0, s * 0.68, 0.02)), Vector3(2.0, 0.12, 0.12), beam, 0.02, 6)
+		kit.box(t.translated_local(pane + Vector3(s * 1.4, 0, 0.0)), Vector3(0.74, 1.4, 0.07), Color("5a6f70"), 0.02, 7)
+	_add(kit)
+	var lit := StandardMaterial3D.new()
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.disable_fog = true
+	lit.albedo_color = Color("f0d9ab")
+	var glass := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.8, 1.28)
+	glass.mesh = quad
+	glass.material_override = lit
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass.transform = t.translated_local(pane)
+	add_child(glass)
+	var dark := lit.duplicate() as StandardMaterial3D
+	dark.albedo_color = Color("2a2329")
+	var table := MeshKit.new() # with a jug and a glass on it
+	table.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.5, 0.012)), Vector3(1.78, 0.27, 0.01), Color.WHITE)
+	table.box(Transform3D(Basis.IDENTITY, Vector3(0.52, -0.24, 0.012)), Vector3(0.2, 0.3, 0.01), Color.WHITE)
+	table.box(Transform3D(Basis.IDENTITY, Vector3(0.16, -0.3, 0.012)), Vector3(0.1, 0.16, 0.01), Color.WHITE)
+	_add(table, dark, glass)
+	_sitter = Node3D.new()
+	glass.add_child(_sitter)
+	_sitter.position = Vector3(-0.38, -0.4, 0.0)
+	var man := MeshKit.new()
+	man.ball(Transform3D(Basis.IDENTITY, Vector3(0, 0.62, 0.014)), Vector3(0.17, 0.2, 0.004), 6, 12, Color.WHITE)
+	man.ball(Transform3D(Basis.IDENTITY, Vector3(0, 0.14, 0.014)), Vector3(0.36, 0.34, 0.004), 6, 12, Color.WHITE)
+	_add(man, dark, _sitter)
+	var spill := OmniLight3D.new()
+	spill.light_color = Color("f0d9ab")
+	spill.light_energy = 1.1
+	spill.omni_range = 4.2
+	add_child(spill)
+	spill.position = t * (pane + Vector3(0, 0.1, 1.2))
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var soft := GradientTexture2D.new()
+	soft.gradient = fade
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	soft.width = 64
+	soft.height = 64
+	var puff := QuadMesh.new()
+	puff.size = Vector2(1.5, 1.5)
+	for i in 10:
+		var p := MeshInstance3D.new()
+		p.mesh = puff
+		var grey := StandardMaterial3D.new()
+		grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		grey.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		grey.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		grey.billboard_keep_scale = true
+		grey.albedo_texture = soft
+		grey.albedo_color = Color("8fa3b3", 0.0)
+		p.material_override = grey
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		_smoke.append(p)
+
+
+## Smoke from the chimney, and whoever sits there leans over the table now and then.
+func _live_farm() -> void:
+	if not _sitter:
+		return
+	var t := Transform3D(Basis(Vector3.UP, FARM_TURN), spots[FARM])
+	var top := t * Vector3(FARM_SIZE.x * 0.28, FARM_SIZE.y + 0.8, -FARM_SIZE.z * 0.12)
+	for i in _smoke.size():
+		var age := fposmod(_time * 0.11 + float(i) / _smoke.size(), 1.0)
+		_smoke[i].position = top + Vector3(age * age * 2.6 + sin(_time * 0.5 + i) * 0.12 * age, age * 3.4, -age * 0.5)
+		_smoke[i].scale = Vector3.ONE * lerpf(0.35, 1.5, age)
+		(_smoke[i].material_override as StandardMaterial3D).albedo_color.a = 0.34 * smoothstep(0.0, 0.12, age) * (1.0 - age)
+	var lean := smoothstep(0.55, 0.95, sin(_time * 0.45))
+	_sitter.position.x = -0.38 + lean * 0.13
+	_sitter.rotation.z = -lean * 0.16
 
 
 func _covered(mid: Vector3) -> void:
@@ -418,7 +529,7 @@ func _grass() -> void:
 	mm.mesh = kit.mesh()
 	mm.instance_count = [2500, 7000, 13000][Graphics.level]
 	for i in mm.instance_count:
-		var x := -17.0 + MeshKit.rnd(i, 51) * 32.0
+		var x := -17.0 + MeshKit.rnd(i, 51) * 34.0
 		var z := 18.6 - MeshKit.rnd(i, 52) * 25.6
 		if i % 4 == 3:
 			z = -6.0 - MeshKit.rnd(i, 54) * 24.0
@@ -427,7 +538,9 @@ func _grass() -> void:
 		if sin(x * 0.7) * sin(x * 0.23 + z) > 0.4:
 			tall *= 1.5
 		tall *= lerpf(1.0, 0.55, smoothstep(5.0, 11.0, z)) # not in the face of whoever looks
-		var on_road := z < -8.0 and z > -12.0
+		if absf(x) < HALF + 0.3: # nor before whoever lies under the floor
+			tall *= lerpf(0.4, 1.0, smoothstep(FLOOR_FRONT, 7.0, z))
+		var on_road := (z < -8.0 and z > -12.0) or (absf(x) < HALF + 0.1 and z < FLOOR_FRONT + 0.1 and z > FLOOR_BACK - 0.1)
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i).scaled(Vector3.ONE * (0.001 if on_road else tall)), Vector3(x, 0, z)))
 		mm.set_instance_custom_data(i, Color(MeshKit.rnd(i, 57), 0, 0))
 	var inst := MultiMeshInstance3D.new()
@@ -463,16 +576,15 @@ func _title() -> void:
 	for c in WORD:
 		total += GameTheme.SIGN.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / 96.0 * em
 	var pen := -total / 2
-	var foot := _glyph("H").get_aabb().position.y # where the line is that they stand on
-	var posts := MeshKit.new()
+	var foot := _glyph("F").get_aabb().position.y # where the line is that they stand on
+	var props := MeshKit.new()
 	for i in WORD.size():
 		var c := WORD[i]
-		var wide := GameTheme.SIGN.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / 96.0 * em
 		var node := Node3D.new()
 		add_child(node)
 		node.position = Vector3(pen, LIFT, (MeshKit.rnd(i, 61) - 0.5) * 0.2)
 		var m := MeshInstance3D.new()
-		m.mesh = _glyph("ı" if c == "i" else c)
+		m.mesh = _glyph(c)
 		m.material_override = paint
 		m.position.y = -foot
 		node.add_child(m)
@@ -480,52 +592,76 @@ func _title() -> void:
 		box.position.y -= foot
 		# put up by hand, by people in a hurry
 		node.rotation = Vector3(0, (MeshKit.rnd(i, 62) - 0.5) * 0.12, (MeshKit.rnd(i, 63) - 0.5) * 0.045)
-		_letters.append({"node": node, "box": box, "x": pen + box.get_center().x})
-		if c == "i":
-			var full := _glyph("i").get_aabb()
-			var side := box.size.x
-			var dot := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = Vector3(side, side * 0.94, DEEP)
-			dot.mesh = b
-			dot.material_override = paint
-			dot.position = Vector3(box.get_center().x, full.end.y - foot - side * 0.47, 0)
-			dot.rotation.z = -0.07 if i == 1 else 0.05
-			node.add_child(dot)
-			_dots.append(dot)
-			_dot_home.append(dot.transform)
-		for x: float in ([box.get_center().x] if c == "i" else [box.position.x + 0.32, box.end.x - 0.32]):
-			if c == "g" and x > box.get_center().x:
-				continue
-			posts.box(Transform3D(Basis.IDENTITY, Vector3(pen + x, LIFT * 0.5 + 0.2, node.position.z - 0.06)), Vector3(0.2, LIFT + 0.6, 0.18), Color("5f5a55"), 0.03, i)
-			posts.bar(Vector3(pen + x, LIFT + 1.1, node.position.z - 0.25), Vector3(pen + x, 0, node.position.z - 1.5), 0.07, 0.07, 6, Color("4f4b48"))
-		pen += wide
-	_add(posts)
+		var mid := pen + box.get_center().x
+		_letters.append({"box": box, "x": mid})
+		props.bar(Vector3(mid, LIFT + 1.1, node.position.z - 0.25), Vector3(mid, LIFT, node.position.z - 1.0), 0.07, 0.07, 6, Color("4f4b48"))
+		pen += GameTheme.SIGN.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / 96.0 * em
+	_add(props)
+	_floor()
 
 
-## Where they sit when nobody is near: on top of the i for its dot, in the bend of the others.
+## What they stand on: boards laid from the back to the front, with light between them, and a hollow below.
+func _floor() -> void:
+	var kit := MeshKit.new()
+	var many := 34
+	var wide := HALF * 2 / many
+	for i in many:
+		var x := -HALF + (i + 0.5) * wide
+		var out := MeshKit.rnd(i, 71) * 0.22
+		var tone := Color("8d8375") * (0.66 + 0.4 * MeshKit.rnd(i, 72))
+		kit.box(Transform3D(Basis(Vector3.BACK, (MeshKit.rnd(i, 73) - 0.5) * 0.05), Vector3(x, LIFT - 0.065, (FLOOR_FRONT + FLOOR_BACK + out) / 2)), Vector3(wide - 0.055, 0.12, FLOOR_FRONT - FLOOR_BACK + out), tone, 0.02, i)
+	for z: float in [FLOOR_BACK + 0.3, 0.0]:
+		kit.box(Transform3D(Basis.IDENTITY, Vector3(0, LIFT - 0.23, z)), Vector3(HALF * 2 - 0.2, 0.2, 0.16), Color("5f5a55"), 0.02, 9)
+	var legs: Array[float] = [-HALF + 0.25, HALF - 0.25] # what it rests on: never under the middle of a letter, somebody may be there
+	for i: int in [1, 3, 6, 8]:
+		legs.append((_letters[i].x + _letters[i + 1].x) / 2)
+	for k in legs.size():
+		var x := legs[k]
+		for z: float in [FLOOR_BACK + 0.3, FLOOR_FRONT - 0.25]:
+			kit.box(Transform3D(Basis.IDENTITY, Vector3(x, (LIFT - 0.13) / 2, z)), Vector3(0.24, LIFT - 0.13, 0.24), Color("5f5a55"), 0.04, k)
+	for s: float in [-1.0, 1.0]: # the way up, where he walks
+		kit.box(Transform3D(Basis(Vector3.BACK, 0.92), Vector3(-HALF - 0.42, LIFT * 0.47, 1.75 if s > 0.0 else -1.5)), Vector3(1.65, 0.1, 0.9), Color("77706a"), 0.03, 12)
+	_add(kit)
+	var dark := MeshKit.new() # the back of the hollow
+	dark.box(Transform3D(Basis.IDENTITY, Vector3(0, LIFT / 2 - 0.1, FLOOR_BACK + 0.1)), Vector3(HALF * 2, LIFT - 0.2, 0.08), Color("20262d"))
+	dark.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)), Vector3(HALF * 2, 0.04, FLOOR_FRONT - FLOOR_BACK), Color("2c2a2b"))
+	_add(dark)
+
+
+## Where they sit when nobody is near: on the l, on the arm of the r, or looking over the bowl of the others.
 func _peek_spot(i: int) -> Vector3:
-	var l := _letters[i]
-	var box: AABB = l.box
-	var x: float = l.x
-	match WORD[i]:
-		"i":
-			return Vector3(x, LIFT + box.end.y + 0.02, 0.02)
-		"H": # on the crossbar
-			return Vector3(x, LIFT + CAPS * 0.585, 0.02)
-		"d": # looking over the bowl
-			return Vector3(x - box.size.x * 0.26, LIFT + CAPS * 0.735, 0.0)
-		"n": # under the arch
-			return Vector3(x, LIFT + 0.02, 0.05)
-	return Vector3(x + box.size.x * 0.12, LIFT + CAPS * 0.735, 0.0) # on the back of the g
-
-
-func _shelter(i: int, side: float) -> Vector3:
 	var box: AABB = _letters[i].box
 	var x: float = _letters[i].x
-	if WORD[i] != "i":
-		x += box.size.x * (0.5 if WORD[i] == "d" else -0.5) - signf(1.0 if WORD[i] == "d" else -1.0) * 0.3
-	return Vector3(x, 0.05, side * 0.78)
+	match WORD[i]:
+		"l":
+			return Vector3(x, LIFT + box.end.y + 0.02, 0.02)
+		"F": # on the lower arm
+			return Vector3(x + box.size.x * 0.16, LIFT + CAPS * 0.56, 0.02)
+		"b": # beside the stem
+			return Vector3(x + box.size.x * 0.2, LIFT + CAPS * 0.735, 0.0)
+		"d":
+			return Vector3(x - box.size.x * 0.2, LIFT + CAPS * 0.735, 0.0)
+	return Vector3(x, LIFT + box.end.y - 0.02, 0.0)
+
+
+## Under the floor, below their letter, near enough to the front to be seen.
+func _shelter(i: int) -> Vector3:
+	return Vector3(_letters[i].x, 0.06, 1.35)
+
+
+## The next place on the way to goal. They do not go through a letter or a board: always behind the letter, down or up
+## there, and only then forward.
+func _way_to(goal: Vector3) -> Vector3:
+	const BEHIND := -0.75
+	var down := goal.y < LIFT
+	var under := _at.y < LIFT - 0.6
+	if down == under:
+		return goal
+	if under and absf(_at.x - goal.x) > 0.2: # to another letter they crawl
+		return Vector3(goal.x, 0.06, 1.35)
+	if _at.z > BEHIND + 0.12:
+		return Vector3(_at.x, _at.y, BEHIND)
+	return Vector3(_at.x if down else goal.x, -0.1 if down else LIFT + 0.4, BEHIND)
 
 
 # --- Playing it --------------------------------------------------------------------------------------------------
@@ -552,7 +688,7 @@ static func _on_path(line: Array[Vector3], way: float) -> Vector3:
 func go(up: bool, at_once: bool = false) -> void:
 	if up != above:
 		above = up
-		_way = 9.0 if up else 5.5
+		_way = 9.0 if up else START
 		_halt = 0.0
 		soldier.place(_on_path(STREET if up else ROUND, _way))
 		if not up:
@@ -574,7 +710,7 @@ func point_at(id: String) -> void:
 
 ## Where a place is in the picture: its foot and its top.
 func where(id: String) -> Array[Vector2]:
-	return [camera.unproject_position(spots[id] + Vector3(0, 0, 1.8)), camera.unproject_position(spots[id] + Vector3(0, TALL.get(id, 3.0), 0))]
+	return [camera.unproject_position(spots[id] + Vector3(0, 0, 4.0 if id == FARM else 1.8)), camera.unproject_position(spots[id] + Vector3(0, TALL.get(id, 3.0), 0))]
 
 
 ## True when the mouse is on whoever is hiding.
@@ -604,8 +740,8 @@ func _aim() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var narrow := maxf(1.0, 1.6 / maxf(0.5, size.x / maxf(1.0, size.y)))
 	var drift := Vector3.ZERO if Settings.get_value("calm") else Vector3(sin(_time * 0.17) * 0.25, sin(_time * 0.23) * 0.08, 0)
-	var eye := Vector3(-3.3, 2.0, 20.5 * narrow) + drift
-	var gaze := Vector3(-3.3, 2.15, 0)
+	var eye := Vector3(0, 2.0, 21.0 * narrow) + drift
+	var gaze := Vector3(0, 1.7, 0)
 	camera.fov = lerpf(32.0, 34.0, k)
 	eye = eye.lerp(Vector3(0, 27.0 * narrow, 11.6 * narrow), k)
 	gaze = gaze.lerp(Vector3(0, 0, -16.2), k)
@@ -624,6 +760,7 @@ func _process(dt: float) -> void:
 	_up = to if Settings.get_value("calm") else move_toward(_up, to, dt / 1.25)
 	_aim()
 	_walk(dt)
+	_live_farm()
 	if above or _up > 0.6:
 		_peep(dt)
 	else:
@@ -643,10 +780,10 @@ func _walk(dt: float) -> void:
 	var here := _on_path(line, _way)
 	var ahead := _on_path(line, _way + 0.4) - here
 	# he stops at the letter that is not quite right, and then he goes on
-	if not above and absf(here.z) > 2.0 and _halted != spot and absf(here.x - float(_letters[spot].x)) < 0.12:
+	if not above and here.z > 1.0 and here.y >= LIFT and _halted != spot and absf(here.x - float(_letters[spot].x)) < 0.12:
 		_halted = spot
 		_halt = 1.9
-	elif absf(here.x) > 9.0:
+	elif here.z < 0.0:
 		_halted = -1
 	soldier.act(dt, here, pose, Vector3(0, 0, -signf(here.z)) if _halt > 0.0 else ahead, false, 1.0)
 
@@ -654,29 +791,21 @@ func _walk(dt: float) -> void:
 func _hide(dt: float) -> void:
 	var from := soldier.position
 	var gone := from.x - float(_letters[spot].x)
-	var near := absf(gone) < 3.4 and absf(from.z) < 4.0
+	var near := absf(gone) < 3.6
 	var goal := _peek_spot(spot)
 	if near or _to_spot >= 0:
-		goal = _shelter(spot, -signf(from.z) if absf(from.z) > 0.5 else signf(_at.z + 0.01))
+		goal = _shelter(spot)
 	if _to_spot >= 0:
 		_hurry -= dt
 		if _hurry <= 0.0:
 			spot = _to_spot
 			_to_spot = -1
-			_at = _shelter(spot, -1.0)
-	# down on the near side of the letter first, then to where they want to be
 	var k := 1.0 - exp(-dt * (7.5 if near or _to_spot >= 0 else 2.6))
-	_at = _at.lerp(goal, k)
+	_at = _at.lerp(_way_to(goal), k)
 	hider.visible = true
 	hider.place_at(_at, true)
 	var look := clampf(atan2(from.x - _at.x, maxf(0.6, from.z - _at.z + 2.0)), -1.1, 1.1)
 	hider.act(dt, 0.9 if near else 0.15, 0.5 if near else 0.1, look, "", 0.25 if near else 0.0, 0.4)
-	for d in _dots.size(): # whoever sits on an i is its dot; the real one lies in the grass
-		var is_there: bool = spot == [1, 3][d]
-		var want := _dot_home[d]
-		if is_there:
-			want = Transform3D(Basis(Vector3.BACK, 1.4), Vector3(_dot_home[d].origin.x + 0.95, -LIFT + 0.36, 0.9))
-		_dots[d].transform = want
 
 
 ## Above the village they look out of the place that is pointed at.
@@ -690,7 +819,7 @@ func _peep(dt: float) -> void:
 	hider.visible = _peek_at != "" and _peek > 0.0
 	if not hider.visible:
 		return
-	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75), "horse": Vector3(-0.05, 1.75, 0.55)}.get(_peek_at, Vector3(0, 0.1, 1.9))
+	var out: Vector3 = {"well": Vector3(0, 0.95, 0.35), "barrel": Vector3(-0.1, 4.3, 0.2), "haystack": Vector3(-1.2, 2.3, 1.75), "horse": Vector3(-0.05, 1.75, 0.55), FARM: Vector3(0.05, 0.25, 2.8)}.get(_peek_at, Vector3(0, 0.1, 1.9))
 	var ease_ := 1.0 - pow(1.0 - _peek, 3.0)
 	hider.place_at(spots[_peek_at] + out + Vector3(0, -1.1 * (1.0 - ease_), 0), true)
 	hider.act(dt, 0.1, 0.1, sin(_time * 1.3) * 0.6, "", 0.0, 0.7)
