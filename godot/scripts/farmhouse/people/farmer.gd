@@ -3,7 +3,7 @@ extends FarmFigure
 ## You. Broad, tired, up since four, with big hands that do not know where to go: they show how things stand before the face does.
 
 const LONG := {&"wipes": 2.6, &"wrings": 3.0, &"pumps": 5.0, &"brings": 1.6, &"pushes": 1.8, &"takes": 1.6, &"scrapes": 3.0, &"pokes": 3.0, &"speaks": 2.4, &"quiet": 2.4,
-	&"glances": 1.8, &"kneels": 2.6, &"lifts": 2.4, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6, &"fishes": 5.0, &"frets": 4.0}
+	&"glances": 1.8, &"lifts": 4.6, &"helps": 2.0, &"hoists": 2.0, &"lets": 1.6, &"holds": 3.0, &"carries": 3.0, &"bowed": 3.0, &"kettle": 1.4, &"nods": 1.4, &"table": 2.6, &"fishes": 5.0, &"frets": 4.0}
 const SHIRT := Color("a9aca0")
 const VEST := Color("5a5752")
 const TROUSERS := Color("4a4f58")
@@ -19,7 +19,8 @@ var has: StringName = &"" ## glass, two, cup or nothing.
 var cup: FarmThing
 var poker: FarmThing
 var wire: FarmThing ## With a hook in it.
-var board: FarmThing ## In his hands the morning after.
+var help_at := NOWHERE ## Whose hand he takes, the morning after.
+var piece := Vector3.ZERO ## The edge of the board that he lifts, in the world.
 
 var _stream: Node3D
 var _flows := false
@@ -99,11 +100,6 @@ func _dress() -> void:
 	face = FarmFace.make(rig.head, part, eye_part, Vector3(0, 0.155, 0.13), {"skin": SKIN, "iris": Color("5d5348"), "brow": HAIR * 0.82, "lips": Color("8a5b50"),
 		"apart": 0.045, "size": 0.0165, "bend": 3.4, "mouth": -0.074, "wide": 0.056, "brow_thick": 1.35})
 	own_glass = own(FarmThing.glass(part))
-	board = FarmThing.make(part, func(k: MeshKit) -> void:
-		k.box(Transform3D.IDENTITY, Vector3(0.66, 0.035, 0.14), Color("76634f"), 0.006, 3)
-		for x: float in [-0.29, 0.29]:
-			k.bar(Vector3(x, 0.0, 0.0), Vector3(x, 0.03, 0.02), 0.004, 0.004, 5, Color("3c3f44")))
-	own(board)
 	wire = own(FarmThing.make(part, func(k: MeshKit) -> void: # held at 0, bent with two fingers, so not straight
 		var last := Vector3(0, -0.05, 0)
 		for p: Vector3 in [Vector3(0.004, 0.2, 0.0), Vector3(-0.004, 0.46, 0.0), Vector3(0, 0.7, 0), Vector3(0.012, 0.715, 0), Vector3(0.016, 0.7, 0)]:
@@ -198,9 +194,27 @@ func _play(pose: StringName, t: float, dt: float) -> void:
 			_lean.x += 0.2
 			_elbows = Vector3(0, -2.5, 0)
 			arms.reach(near, there + Vector3(0, 0.03, 0), _v(-0.2, -0.2, 1.0), Vector3.DOWN, &"grip")
-		&"kneels", &"lifts": _kneeling(pose, t)
+		&"lifts", &"helps", &"hoists": _kneeling(pose, t)
+		&"lets": _lets(t)
+		&"holds": # as if it could still be kept where it is
+			_at_table()
+			face.worry = 0.9
+			face.press = 0.9
+			_share = 0.45
+			_nod.x += 0.1 * span(t, 0.6, 1.8)
+			_lean.x += 0.05
+			for i in 2:
+				arms.reach(i, Vector3(-0.13 if i == 0 else 0.13, 0.728, 0.36), Vector3(0.1 if i == 0 else -0.1, 0, 1.0), Vector3.DOWN, &"flat")
+			arms.shake = 0.6
+		&"carries": _carries(t)
+		&"bowed": # it is done, and he did half of it
+			face.squeeze = 0.8 * span(t, 0.3, 1.2)
+			face.worry = 1.0
+			_nod.x += 0.4 * span(t, 0.2, 1.6)
+			_lean.x += 0.12 * span(t, 0.2, 1.6)
+			_share = 0.2
+			arms.shake = 0.5
 		&"fishes": _fishes(t)
-		&"table": _table(t)
 		&"sits": _at_table()
 		&"frets": # one of the two has to move
 			_at_table()
@@ -321,20 +335,48 @@ func _at_table() -> void:
 			arms.reach(i, Vector3(side * 0.12, seat + 0.125, 0.2 + 0.01 * sin(_time * 4.0 + i)), Vector3(-side * 0.2, -0.2, 1.0), Vector3.DOWN, &"cup")
 
 
+## Beside the hole, the morning after: up with the board, and then a hand for whoever comes out.
 func _kneeling(pose: StringName, t: float) -> void:
 	_down = true
-	face.worry = 0.8
+	face.worry = 0.55
 	face.press = 0.2
-	board.visible = true
-	var up := span(t, 0.7, 2.1) if pose == &"lifts" else 0.0
-	var at := Vector3(0, 0.02 + 0.2 * up, 0.42 + 0.03 * up)
-	var tip_ := -0.75 * up
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		arms.reach(i, at + Vector3(side * 0.14, 0.015 - 0.03 * up, -0.075), Vector3(0, -0.5 + 0.4 * up, 0.9), Vector3(0, -1.0 + 1.6 * up, -0.3), &"claw")
-	board.rest = Transform3D((rig.global_basis * Basis(Vector3.RIGHT, tip_)).orthonormalized(), rig.to_global(at))
-	board.carry(board.rest)
 	_share = 0.8
+	if pose == &"lifts":
+		var at := rig.to_local(piece)
+		at = Vector3(clampf(at.x, -0.3, 0.3), clampf(at.y, 0.02, 0.6), clampf(at.z, 0.2, 0.5))
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			arms.reach(i, at + Vector3(side * 0.15, 0.0, 0.0), Vector3(0, -0.4, 0.9), Vector3(0, -1.0, -0.2), &"claw")
+		face.press = 0.6
+		return
+	face.smile = 0.25
+	if not help_at.is_finite():
+		return
+	var to := rig.to_local(help_at)
+	if pose == &"hoists": # under the arms, as one lifts a child out of a cart
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			arms.reach(i, to + Vector3(side * 0.12, 0, -0.02), Vector3(-side * 0.25, 0.1, 1.0), Vector3(-side, 0, 0), &"cup")
+		_lean.x += 0.15
+	else:
+		arms.reach(near, to, _v(-0.2, -0.2, 1.0), Vector3(0, -0.8, 0.2), &"grip")
+		arms.reach(1 - near, _v(-0.16, 0.024, 0.34), _v(0.2, 0, 1.0), Vector3.DOWN, &"flat")
+
+
+## After you. In his own kitchen.
+func _lets(t: float) -> void:
+	if _sit > 0.5: # only the knees, then, and the elbows
+		_at_table()
+		_lean = Vector3(-0.04, 0, 0)
+		_share = 0.85
+		return
+	var w := span(t, 0.0, 0.7)
+	_nod.x += 0.14 * w
+	_lean.x += 0.08 * w
+	_share = 0.85
+	if _gait < 0.6:
+		arms.reach(near, _v(0.23, _hip + 0.13, 0.16), _v(0.75, -0.25, 0.6), Vector3.UP + _v(-0.3, 0, 0.2), &"open")
+		arms.reach(1 - near, rig.chest_at * _v(-0.05, -0.04, 0.2), _v(0.9, 0.1, 0.2), Vector3(0, 0, -1), &"cup")
 
 
 ## On his knees over the crack, with a pair of boots beside him that are not his.
@@ -358,15 +400,17 @@ func _fishes(t: float) -> void:
 
 
 ## Both hands under the edge. There is nothing else he can do any more.
-func _table(t: float) -> void:
-	var w := span(t, 0.4, 1.4)
-	_lean = Vector3(0.38, 0, 0)
+func _carries(t: float) -> void:
+	_lean = Vector3(0.36, 0, 0)
 	_nod.x += 0.25
 	face.squeeze = 0.35
 	face.worry = 1.0
+	face.press = 0.9
+	_share = 0.3
+	var edge := local(&"end")
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		arms.reach(i, Vector3(side * 0.17, 0.66 + 0.02 * w, 0.3), Vector3(0, 0.1, 1.0), Vector3.UP, &"grip")
+		arms.reach(i, Vector3(side * 0.2, edge.y, edge.z + 0.04), Vector3(0, 0.05, 1.0), Vector3.UP, &"grip" if t > 0.6 else &"open")
 
 
 func _sits() -> PackedVector3Array:
@@ -374,9 +418,8 @@ func _sits() -> PackedVector3Array:
 	p[BodyRig.PELVIS].y += _lift
 	p[BodyRig.FOOT_L].x -= 0.03
 	p[BodyRig.FOOT_R].x += 0.03
+	if pose_now == &"lets": # his feet under his own chair
+		p[BodyRig.FOOT_L].z -= 0.16
+		p[BodyRig.FOOT_R].z -= 0.2
 	return p
 
-
-func _after(_dt: float) -> void:
-	if pose_now not in [&"kneels", &"lifts"]:
-		board.visible = false

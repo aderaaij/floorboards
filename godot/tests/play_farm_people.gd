@@ -29,7 +29,7 @@ var _checked := 0
 
 
 func _initialize() -> void:
-	create_timer(120.0).timeout.connect(quit.bind(2))
+	create_timer(240.0).timeout.connect(quit.bind(2))
 	_run()
 
 
@@ -47,6 +47,8 @@ func _run() -> void:
 	_turn()
 	for how: StringName in [&"wire", &"gone", &"own_key", &"look_there", &"rug"]:
 		_key(how)
+	_apart()
+	_the_table()
 	_morning()
 	print("CHECKED %d" % _checked)
 	quit()
@@ -231,15 +233,119 @@ func _key(how: StringName) -> void:
 	p.free()
 
 
-func _morning() -> void:
+## Two men in one kitchen, well played and badly: never through each other, and never through the table.
+func _apart() -> void:
+	var made_room := 0
+	for n in 12:
+		var s := FarmPlace.new_game()
+		if n % 3 == 1:
+			s = FarmPlace.apply(s, FarmPlace.Job.TABLE, 4)
+		elif n % 3 == 2:
+			s.table = 8
+		if n % 2 == 0:
+			s.clues.clear()
+			s.blankets.assign([true, true, true])
+			for b in FarmState.BOARDS:
+				s.boards[b] &= ~FarmState.Flag.CREAKS
+		var v := Visit.new(s, 40 + n)
+		v.times = FarmTalk.time_of
+		var bot := Bot.new()
+		bot.visit = v
+		bot.random = true
+		bot._rng.seed = n
+		var p := _people()
+		var least := INF
+		var where := ""
+		var through := 0.0
+		var stood := ""
+		var guard := 0
+		var lets := false
+		while v.over == &"" and guard < 12000:
+			guard += 1
+			if not v.answers.is_empty() and v.answer_left < 0.86:
+				v.answer(maxi(0, bot._choose()))
+			v.step(DT, bot._holds())
+			p.play(v, DT)
+			var a := p.officer.position
+			var b := p.farmer.position
+			if p.officer.visible and a.distance_to(b) < least:
+				least = a.distance_to(b)
+				where = "%s %s / %s, he at %.1f %.1f, you at %.1f %.1f, table %d" % [v.beat, p.officer.pose_now, p.farmer.pose_now, a.x, a.z, b.x, b.z, s.table]
+			for who: FarmFigure in [p.officer, p.farmer]:
+				if who.visible and who.position.x > s.table + 0.75 and who.position.x < s.table + 2.25 and who.position.z < -2.05 and who.position.z > -3.3:
+					through += DT
+					stood = "%s %s %.1f %.1f, table %d" % [v.beat, who.pose_now, who.position.x, who.position.z, s.table]
+			if p.farmer.pose_now == &"lets" and not lets:
+				lets = true
+				made_room += 1
+		ok(least > 0.68, "visit %d: not through each other: %.2f, %s" % [n, least, where])
+		ok(through < 0.1, "visit %d: not through the table: %.1f s, %s" % [n, through, stood])
+		p.free()
+	ok(made_room == 12, "the farmer makes room in every visit: %d" % made_room)
+
+
+## The third line: each of them has an end of it.
+func _the_table() -> void:
+	var v := Visit.new(FarmPlace.new_game(), 3)
+	v.times = FarmTalk.time_of
 	var p := _people()
-	var s := FarmPlace.new_game()
-	for i in 60:
-		p.idle(s, DT)
-	ok(not p.officer.visible, "nobody has come yet")
-	var right := true
-	for i in 200:
-		p.morning(s, i * DT, DT)
-		right = right and _whole(p)
-	ok(right and p.farmer.board.global_position.y > 0.2, "the board is up: %.2f" % p.farmer.board.global_position.y)
+	var guard := 0
+	var saw := {}
+	while v.over == &"" and guard < 12000:
+		guard += 1
+		if not v.answers.is_empty() and v.answer_left < 0.5:
+			v.answer(0)
+		v.step(DT, false)
+		p.play(v, DT)
+		if v.beat in [&"turn", &"table"]:
+			saw[p.officer.pose_now] = true
+			saw[p.farmer.pose_now] = true
+	ok(v.over == &"found", "lost, as it was meant to be: %s" % v.over)
+	for pose: StringName in [&"clears", &"holds" if v.farmer.pose == &"sit" else &"wrings", &"carries", &"table", &"bowed"]:
+		ok(saw.has(pose), "at the table: %s" % pose)
+	ok(p.officer.position.x < p._table + 0.5 and p.farmer.position.x > p._table + 2.5, "each at his end")
+	ok(absf(p.officer.position.z - p.farmer.position.z) < 0.3, "opposite each other")
+	for f in p.folk:
+		ok(f.lit > 0.5, "light on a face")
 	p.free()
+
+
+## They come out, one after the other, and nobody is left.
+func _morning() -> void:
+	for first: int in [5, 2, 11]:
+		var p := _people()
+		var s := FarmPlace.new_game()
+		s.folk[0] = first
+		if first == 11:
+			s.folk[2] = 5
+		for i in 60:
+			p.idle(s, DT)
+		ok(not p.officer.visible, "nobody has come yet")
+		var right := true
+		var was: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF]
+		var worst := 0.0
+		var hands := INF
+		var close := INF
+		for i in roundi(FarmMorning.GONE / DT) + 6:
+			p.morning(s, i * DT, DT)
+			right = right and _whole(p)
+			for n in 3:
+				var h := p.folk[n]._rig.head.global_position
+				if was[n].is_finite() and p.folk[n].visible:
+					worst = maxf(worst, h.distance_to(was[n]))
+				was[n] = h
+			var t := i * DT
+			if t > 9.2 and t < 10.8:
+				hands = minf(hands, p.folk[0].hand_at(1).distance_to(p.folk[1].hand_at(0)))
+			if absf(t - FarmMorning.OUT) < DT:
+				for f in p.folk:
+					ok(f.position.y > -0.01 and f._rig.head.global_position.y > 0.9, "all three stand in the kitchen: %.2f" % f._rig.head.global_position.y)
+					close = minf(close, f.position.distance_to(p.farmer.position))
+		ok(right, "nobody falls apart")
+		ok(worst < 0.35, "nobody jumps: %.2f" % worst)
+		ok(hands < 0.35, "one helps the other: %.2f" % hands)
+		ok(close > 0.6, "and stands beside the farmer, not in him: %.2f" % close)
+		ok(p.folk.all(func(f: FarmBelow) -> bool: return not f.visible), "they have gone")
+		p.idle(s, DT)
+		ok(p.folk.all(func(f: FarmBelow) -> bool: return f.visible), "the evening once more: they lie there again")
+		p.free()
