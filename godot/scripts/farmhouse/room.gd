@@ -18,6 +18,12 @@ const TALL := FarmShell.HIGH
 const WOOD: Array[Color] = [Color("a8805a"), Color("9c7552"), Color("b08a62"), Color("a07a58"), Color("967052")]
 const GAP := 0.05
 const GRAINS := 220
+const KEY_CRACK := FarmPlace.KEY ## Left of this board the floor is worn, wide enough for a small key.
+const HOLE := Vector3(-2.02, -1.08, 0.13) ## Where along the crack, and how wide.
+const KEY_FROM := Vector3(12.75, 0.0, -2.3) ## Where it slips out of his hand.
+const KEY_LIES := Vector3(11.86, FarmShell.GROUND + 0.09, -1.30) ## Where it ends: in the light that falls after it.
+const KEY_ROLLS := 2.3 ## Seconds to the crack, and from there to where it lies.
+const KEY_FALLS := 0.8
 
 ## Where things are, by the names that the visit uses.
 const SPOTS: Dictionary[StringName, Vector3] = {
@@ -33,10 +39,13 @@ var lamp_glass: StandardMaterial3D
 var halo: Sprite3D
 var kettle_boils := 0.4 ## 0 to 1.
 var still := 0.0 ## 1: the clock has stopped, and the steam hangs.
+var key: StringName = &"his" ## Visit.key: his, rolls, below, rug, up or back. The way from the one to the other is shown here.
 var dark := 0.0 ## 1: the lamp is out.
 var cold := 0.0 ## 1: he has stopped being friendly.
 
 var _mats: Dictionary[String, ShaderMaterial] = {}
+var _below: Array[FarmBelow] = []
+var _late := false ## Somebody new is in the light, who does not know yet where the faces are.
 var _lit: Array[ShaderMaterial] = [] ## Everything the lamp falls on, above or below.
 var _boards: Array[MeshInstance3D] = []
 var _down := PackedFloat32Array() ## How far each board is pressed down, and how fast it moves.
@@ -59,6 +68,9 @@ var _road: Node3D
 var _far := 1.0
 var _far_to := 1.0
 var _marks: FarmMarks
+var _key: Node3D
+var _glint: Sprite3D
+var _key_for := -1.0 ## How far it has come, 0 to 1. Below 0 he still has it.
 var _time := 0.0
 var _clock := 20.6 * 3600.0
 
@@ -101,11 +113,16 @@ func build(s: Object) -> void:
 	var wide := Scenery.glow_sprite(2.6)
 	wide.modulate = Color(1.0, 0.62, 0.28, 0.45)
 	_road.add_child(wide)
+	for g: Sprite3D in [near, wide]:
+		(g.material_override as StandardMaterial3D).no_depth_test = false
 	add_child(_road)
+	_make_key()
 	_marks = FarmMarks.new()
 	add_child(_marks)
 	_threads()
 	_dust()
+	for m in _lit:
+		m.set_shader_parameter("hole", Vector4(KEY_CRACK, HOLE.x, HOLE.y, HOLE.z))
 	show_state(s)
 	things.table.position.x = _table_to
 	_tell()
@@ -122,13 +139,17 @@ func add(kit: MeshKit, kind: String, parent: Node) -> MeshInstance3D:
 
 ## Brings a figure, or anything else that is drawn with matte.gdshader, into the light of this house.
 func wear(who: Node) -> void:
+	for n in who.find_children("*", "FarmBelow", true, false):
+		_below.append(n as FarmBelow)
 	for n in who.find_children("*", "GeometryInstance3D", true, false) + [who]:
 		if not n is GeometryInstance3D:
 			continue
 		var m := (n as GeometryInstance3D).material_override as ShaderMaterial
 		if m and m.shader == preload("res://shaders/matte.gdshader"):
 			m.shader = preload("res://shaders/farm_matte.gdshader")
+			m.set_shader_parameter("hole", Vector4(KEY_CRACK, HOLE.x, HOLE.y, HOLE.z))
 			_lit.append(m)
+			_late = true
 
 
 func _light() -> void:
@@ -237,6 +258,8 @@ func _put_faces(folk: Array) -> void:
 	var at := PackedVector3Array()
 	for i in 3:
 		at.append(Vector3(float(folk[i]) + 1.72, GROUND + 0.42, LIE) if i < folk.size() else Vector3(-9, 0, 0))
+		if i < _below.size() and is_instance_valid(_below[i]): # they turn round, to have their heads together
+			at[i] = _below[i].eyes_at()
 	for m in _lit:
 		m.set_shader_parameter("faces", at)
 
@@ -256,7 +279,9 @@ func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
 	c = Color(c.r, c.g, c.b) * (0.90 + 0.2 * MeshKit.rnd(i, 8))
 	var x0 := GAP * 0.5
 	var x1 := 1.0 - GAP * 0.5
-	var zs: Array[float] = [0.0, -0.18, -0.4, -0.7, -1.1, -1.7, -3.4, BACK]
+	var zs: Array[float] = [0.0, -0.18, -0.4, -0.7, -1.02, -1.2, -1.55, -1.9, -2.08, -3.4, BACK]
+	var worn := func(z: float) -> float: # the edge beside the wide crack
+		return (HOLE.z - GAP) * 0.5 * smoothstep(HOLE.x, HOLE.x + 0.12, z) * smoothstep(HOLE.y, HOLE.y - 0.12, z)
 	var rise := func(z: float) -> float: return _rise(z) if loose else 0.0
 	for k in zs.size() - 1:
 		var a := zs[k]
@@ -264,10 +289,14 @@ func _board(i: int, loose: bool, nailed: bool, covered: bool) -> ArrayMesh:
 		var ya: float = rise.call(a)
 		var yb: float = rise.call(b)
 		var u := FarmShell.UNDER
-		kit.quad(Vector3(x0, ya, a), Vector3(x1, ya, a), Vector3(x1, yb, b), Vector3(x0, yb, b), Vector3.UP, c)
-		kit.quad(Vector3(x0, ya + u, a), Vector3(x1, ya + u, a), Vector3(x1, yb + u, b), Vector3(x0, yb + u, b), Vector3.DOWN, c * 0.7)
-		kit.quad(Vector3(x0, ya, a), Vector3(x0, yb, b), Vector3(x0, yb + u, b), Vector3(x0, ya + u, a), Vector3.LEFT, c * 0.6)
-		kit.quad(Vector3(x1, ya, a), Vector3(x1, yb, b), Vector3(x1, yb + u, b), Vector3(x1, ya + u, a), Vector3.RIGHT, c * 0.6)
+		var la: float = x0 + (worn.call(a) if i == KEY_CRACK else 0.0)
+		var lb: float = x0 + (worn.call(b) if i == KEY_CRACK else 0.0)
+		var ra: float = x1 - (worn.call(a) if i == KEY_CRACK - 1 else 0.0)
+		var rb: float = x1 - (worn.call(b) if i == KEY_CRACK - 1 else 0.0)
+		kit.quad(Vector3(la, ya, a), Vector3(ra, ya, a), Vector3(rb, yb, b), Vector3(lb, yb, b), Vector3.UP, c)
+		kit.quad(Vector3(la, ya + u, a), Vector3(ra, ya + u, a), Vector3(rb, yb + u, b), Vector3(lb, yb + u, b), Vector3.DOWN, c * 0.7)
+		kit.quad(Vector3(la, ya, a), Vector3(lb, yb, b), Vector3(lb, yb + u, b), Vector3(la, ya + u, a), Vector3.LEFT, c * 0.6)
+		kit.quad(Vector3(ra, ya, a), Vector3(rb, yb, b), Vector3(rb, yb + u, b), Vector3(ra, ya + u, a), Vector3.RIGHT, c * 0.6)
 	var y: float = rise.call(0.0)
 	var end := c.lerp(Color("d8b98c"), 0.55 if loose else 0.35)
 	kit.quad(Vector3(x0, y, 0), Vector3(x1, y, 0), Vector3(x1, y + FarmShell.UNDER, 0), Vector3(x0, y + FarmShell.UNDER, 0), Vector3.BACK, end)
@@ -442,6 +471,9 @@ func _dust() -> void:
 
 ## Tells everything that is lit where the light is, how wide the cracks are, and what stands on them.
 func _tell() -> void:
+	if _late or not _below.is_empty():
+		_late = false
+		_put_faces(state.get("folk"))
 	var gaps := PackedFloat32Array()
 	gaps.resize(BOARDS + 1)
 	for n in BOARDS + 1:
@@ -522,13 +554,14 @@ func _process(dt: float) -> void:
 	things.breathe(dt, still)
 	_run_clock(dt)
 	_far = lerpf(_far, _far_to, 1.0 - exp(-dt * 0.8))
+	_run_key(dt)
 	_road.position = Vector3(-2.6 - 5.0 * _far, 0.55 + 0.9 * _far + 0.03 * sin(_time * 5.2), lerpf(-4.2, -20.0, _far))
 	_road.scale = Vector3.ONE * lerpf(1.0, 0.75, _far)
 	for i in GRAINS:
 		if _grain_life[i] <= 0.0:
 			continue
 		var p := _grain_at[i]
-		_grain_speed[i] = _grain_speed[i].lerp(Vector3(sin(_time * 1.3 + i) * 0.05, -0.20 - 0.10 * (i % 5) * 0.4, 0), 1.0 - exp(-dt * 1.6))
+		_grain_speed[i] = _grain_speed[i].lerp(Vector3(sin(_time * 1.3 + i) * 0.05, -0.10 - 0.42 * MeshKit.rnd(i, 6, 90), 0), 1.0 - exp(-dt * 1.6))
 		p += _grain_speed[i] * dt
 		_grain_life[i] -= dt * 0.17
 		if p.y < GROUND + 0.05:
@@ -547,6 +580,90 @@ func _run_clock(dt: float) -> void:
 	things.pendulum.rotation.z = 0.22 * sin(_time * PI) * (1.0 - still)
 
 
+# --- The key of his watch ----------------------------------------------------------------------------------------
+
+func _make_key() -> void:
+	_key = Node3D.new()
+	add_child(_key)
+	var kit := MeshKit.new()
+	var brass := Color("e8cf8e")
+	for i in 8:
+		var a := TAU * i / 8.0
+		var b := TAU * (i + 1) / 8.0
+		kit.bar(Vector3(cos(a) * 0.05 - 0.06, sin(a) * 0.05, 0), Vector3(cos(b) * 0.05 - 0.06, sin(b) * 0.05, 0), 0.014, 0.014, 5, brass)
+	kit.bar(Vector3(-0.01, 0, 0), Vector3(0.12, 0, 0), 0.016, 0.016, 6, brass)
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(0.10, -0.03, 0)), Vector3(0.035, 0.05, 0.02), brass)
+	add(kit, "plain", _key)
+	_glint = Scenery.glow_sprite(0.40)
+	_glint.modulate = Color(1.0, 0.86, 0.55, 0.0)
+	add_child(_glint)
+	_key.visible = false
+
+
+## Is there something over the wide crack? Then the key stays above.
+func crack_covered() -> bool:
+	return _rug_at >= 0 and _rug_at <= KEY_CRACK and _rug_at + 3 > KEY_CRACK
+
+
+## Where the key is. k: 0 it slips from his hand, 0.6 it is at the crack, 1 it lies still. Below 0 he has it.
+static func key_at(k: float, covered: bool) -> Vector3:
+	var edge := Vector3(KEY_CRACK, 0.05, (HOLE.x + HOLE.y) * 0.5)
+	if k < 0.18: # down, with one small bounce
+		var u := k / 0.18
+		return KEY_FROM + Vector3(-0.1 * u, 1.9 * (1.0 - u * u) + 0.05, 0.05 * u)
+	if k < 0.6 or covered: # and round in a curve, slower and slower
+		var u := clampf((k - 0.18) / 0.42, 0.0, 1.0)
+		var on := 1.0 - (1.0 - u) * (1.0 - u)
+		var from := KEY_FROM + Vector3(-0.1, 0.05, 0.05)
+		var p := from.lerp(edge + Vector3(0.40 if covered else 0.0, 0, 0), on)
+		p.y += _rise(p.z) * (1.0 - smoothstep(0.8, 1.0, absf(p.x - KEY_CRACK - 0.5) * 2.0)) + (0.05 if covered else 0.0) # over whatever stands up there
+		return p + Vector3(0, 0.10 * absf(sin(u * 9.0)) * (1.0 - u) * (1.0 - u), 0.45 * sin(on * PI))
+	var u := (k - 0.6) / 0.4
+	var fall := minf(1.0, u / 0.55)
+	var low := Vector3(KEY_CRACK + 0.25, KEY_LIES.y, KEY_LIES.z - 0.1)
+	if fall < 1.0:
+		return Vector3(lerpf(edge.x, low.x, fall), lerpf(edge.y, low.y, fall * fall), lerpf(edge.z, low.z, fall))
+	var slide := smoothstep(0.55, 1.0, u)
+	return low.lerp(KEY_LIES, slide) + Vector3(0, 0.12 * sin(slide * PI), 0)
+
+
+func _run_key(dt: float) -> void:
+	match key:
+		&"rolls":
+			_key_for = minf(0.6, maxf(0.0, _key_for) + dt * 0.6 / KEY_ROLLS)
+		&"rug":
+			_key_for = 0.6
+		&"below":
+			_key_for = minf(1.0, maxf(0.6, _key_for) + dt * 0.4 / KEY_FALLS)
+		&"up": # a small hand reaches it through the crack
+			_key_for = maxf(0.6, _key_for - dt * 0.4 / 1.2) if _key_for >= 0.0 else 0.6
+		_:
+			_key_for = -1.0
+	_key.visible = _key_for >= 0.0
+	_glint.modulate.a = 0.0
+	if not _key.visible:
+		return
+	_key.position = key_at(_key_for, crack_covered())
+	if key == &"up": # and lays it down beside it
+		_key.position += Vector3(0.16, 0.02, 0.0) * (1.0 - smoothstep(0.6, 0.7, _key_for))
+	var rolls := 1.0 - smoothstep(0.35, 0.6, _key_for) if key == &"rolls" else sin(inverse_lerp(0.6, 1.0, _key_for) * PI) * 0.5
+	_key.rotation = Vector3(-1.2 + rolls * 1.2, 0.5 - _key_for * 3.0, _key_for * 40.0 * float(rolls > 0.01))
+	_glint.position = _key.position + Vector3(0, 0.03, 0.06)
+	_glint.modulate.a = (smoothstep(0.9, 1.0, _key_for) if key == &"below" else 0.35) * (0.5 + 0.5 * pow(maxf(0.0, sin(_time * 1.7)), 6.0))
+
+
+## Which boards of the hollow can be seen into from above through the crack. The light falls aslant, away from the lamp, and he
+## looks along it: whoever lies under one of these has it on them. Nothing while the rug is over it.
+func seen_below() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if crack_covered():
+		return out
+	var to := LAMP.x + (KEY_CRACK - LAMP.x) * (LAMP.y + DEEP - 0.1) / LAMP.y
+	for b in range(KEY_CRACK, ceili(to)):
+		out.append(b)
+	return out
+
+
 # --- What he will do -------------------------------------------------------------------------------------------
 
 ## Shows a line of FarmPlace.plan(): the way he takes, what he sees from there and how far he listens. {} takes it away.
@@ -557,7 +674,7 @@ func point(beat: Dictionary) -> void:
 # --- Where is what -----------------------------------------------------------------------------------------------
 
 ## Where something is, by its name: SPOTS; his_chair and my_chair, at the floor; table, glass and notebook, on its top; a clue;
-## board_7, where somebody stands there; folk_0 to folk_2, the middle of where they lie.
+## key, where the wide crack is, and key_below, where it ends up; board_7, where somebody stands there; folk_0 to folk_2, the middle of where they lie.
 func spot(name_: StringName) -> Vector3:
 	if SPOTS.has(name_):
 		return SPOTS[name_]
@@ -565,6 +682,10 @@ func spot(name_: StringName) -> Vector3:
 	match name_:
 		&"table":
 			return Vector3(x + 1.5, FarmFurniture.TABLE_TOP, FarmFurniture.TABLE_Z)
+		&"key":
+			return Vector3(KEY_CRACK, 0, (HOLE.x + HOLE.y) * 0.5)
+		&"key_below":
+			return KEY_LIES
 		&"notebook":
 			return Vector3(x + 0.95, FarmFurniture.TABLE_TOP, FarmFurniture.TABLE_Z + 0.2)
 		&"glass":
@@ -630,6 +751,11 @@ func folk_count() -> int:
 ## What the line that is pointed at finds here: creak, nail, breath, or clues.
 func found() -> Array[StringName]:
 	return _marks.caught
+
+
+## Where the key is to be seen now, or INF.
+func key_now() -> Vector3:
+	return _key.position if _key.visible else Vector3(INF, INF, INF)
 
 
 ## How far a board is pressed down now.

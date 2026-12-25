@@ -389,6 +389,7 @@ func _show(dt: float) -> void:
 			lens.watch(visit, dt)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
+			room.key = visit.key
 			_lit(1.0 if visit.beat in [&"turn", &"table"] else float(visit.officer.mood) * 0.5)
 			sounds.below = clampf(inverse_lerp(1.6, -0.5, lens.camera.position.y), 0.0, 1.0)
 			sounds.ear = visit.officer.board
@@ -407,6 +408,7 @@ func _lit(cold: float) -> void:
 	if cold == 0.0:
 		room.still = 0.0
 		room.kettle_boils = 0.4
+		room.key = &"his"
 
 
 # --- Keys and mouse ------------------------------------------------------------------------------------------------------------
