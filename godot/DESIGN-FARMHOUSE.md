@@ -35,7 +35,7 @@ boards. Three boards creak; which ones is fixed, seen (a slightly raised end) an
 | Rug | 2 | Covers 3 boards: hides nails and the crack of light, softens a creak to half. There is one rug |
 | Table | 4 | Moves the table and chairs 1 board. He sits where the table is, so his boots are above whoever lies there |
 | Tidy | 1 | Clears one clue away: the fourth cup, a small mitten by the stove, sawdust, the second blanket on the chair |
-| Blanket | 2 | For one of the three: their coughs are half as loud. Two blankets |
+| Blanket | 2 | For one of the three: three boards away he does not hear their cough. Two blankets, and the second one is the clue on the chair |
 | Move | free | One of the three to other boards of the hollow |
 There is never time for all of it. As everywhere: a price in minutes, undo, and pointing at a line of the list shows what it will do: his
 path over the boards, what he sees from the chair, from the window, from the stove.
@@ -73,6 +73,19 @@ At the turn the clock that stops is the one by which he set his watch.
 
 **The turn** asks for nothing but nerve: a long hold, longer than one breath, so that the player has to breathe once, and there is exactly one
 noise that covers it (he puts the glass down). It is announced by the clock.
+
+### What playing changed (number 10)
+- 14 minutes, not 24: with 24 everything could be done. The visit lasts four to five and a half minutes the first time, and about three in a retry.
+- He waits until the answers can be read: the ring starts to close only after the reading time (3.5 words a second and a moment more, a third of that in a
+  retry), then it takes 9 seconds, 15 with calm. While the ring waits, coughs come ten times slower. Nobody has to read and to watch three rings at once.
+- Breath: 7 seconds, and full again after 6; three times as fast under a noise. Before he listens he goes still for 3 seconds, and there is
+  0.8 of a second to press the key after that. A cough can be seen coming for at least 3 seconds; held back, it returns from a third.
+- A board that creaks once only makes him stop. The second time he writes it down, and an answer that would do it says so on its card in red. Under a noise it does not count.
+- A lie counts by what he had heard or seen when it was said, never by what comes a moment later.
+- Five ways to come through without a line, played by the bot in tests/test_farm_visit.gd: hammer and rug; no hammer, and nobody crosses a board twice; the child
+  gives the key back; the key stays on the rug; another table. Where the three lie matters more than anything else, and it is free.
+- Lost, always: nothing prepared, no breath held, breath held all the time, nothing pressed.
+- 1500 visits by good and bad players: every line that was written down had been there to be seen first.
 
 ## How it ends
 - 0 lines: he finishes the milk, praises it, and leaves the glass exactly over the head of one of them.
