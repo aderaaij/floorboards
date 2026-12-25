@@ -30,6 +30,7 @@ var _mouse_breath := false
 var _pick := 0
 var _over_for := 0.0
 var _says := ""
+var _all := 0.0 ## 1: all three below have to be in the picture.
 var _lesson := FarmLessons.new()
 
 
@@ -66,6 +67,7 @@ func _ready() -> void:
 	hud = FarmHud.new()
 	canvas.add_child(hud)
 	hud.marks.where = func(i: int) -> Vector2: return lens.on_screen(room.spot(StringName("folk_%d" % i)) + Vector3(0, 0.62, 0)) * hud.size
+	hud.marks.him = func() -> Vector2: return lens.on_screen(room.on_board(visit.officer.board) + Vector3(0, 2.8, 0)) * hud.size
 	_connect()
 	_fit_pixels()
 	audio.set_on(bool(Settings.get_value("sound")))
@@ -247,10 +249,11 @@ func begin_visit() -> void:
 	hud.dim(0.0)
 	room.point({})
 	visit = Visit.new(state, tries)
-	lens.open = Rect2(0, 0.07, 1, 0.68) # above are his words, and below the answers
+	_all = 0.0
 	visit.calm = _calm()
 	visit.known = known.duplicate()
 	visit.times = FarmTalk.time_of
+	visit.reads = FarmTalk.reading
 	visit.spoke.connect(func(id: StringName) -> void: known[id] = true)
 	visit.noted.connect(func(_n: Dictionary) -> void: hud.show_notes(visit))
 	visit.ended.connect(_on_ended)
@@ -287,13 +290,17 @@ func _on_ended(how: StringName) -> void:
 func _open_result() -> void:
 	var e := FarmTalk.ending(visit.over, visit.glass)
 	var words: String = e[1]
-	for n in visit.notes: # what did it, in the order in which he wrote it down
-		words += "\n\n" + FarmTalk.why(n)
+	var told: Array[String] = []
+	for n in visit.notes: # what did it, in the order in which he wrote it down, and each reason once
+		var why := FarmTalk.why(n)
+		if not told.has(why):
+			told.append(why)
+			words += "\n\n" + why
 	hud.talk.visible = false
 	if visit.over == &"found":
-		hud.open_card(e[0], words, "Back to the evening", "The same morning again")
+		hud.open_card(e[0], words, "Back to the evening", "The same visit again", true)
 	else:
-		hud.open_card(e[0], words, "Lift the board", "Back to the evening")
+		hud.open_card(e[0], words, "Lift the board", "Back to the evening", true)
 
 
 func _on_go() -> void:
@@ -355,7 +362,7 @@ func _process(dt: float) -> void:
 				var by := dt * lens.pace
 				visit.step(by, _breath or _mouse_breath)
 				if phase == &"visit":
-					hud.refresh_talk(visit, _pick)
+					hud.refresh_talk(visit, _pick, by)
 					hud.teach(_lesson.visiting(by, visit.listening != &"", visit.folk.reduce(func(most: float, f: Dictionary) -> float: return maxf(most, f.cough), 0.0),
 						visit.holding, visit.hold, "Space").get("words", ""))
 			&"result":
@@ -378,6 +385,7 @@ func _show(dt: float) -> void:
 	match phase:
 		&"visit", &"result":
 			people.play(visit, dt * lens.pace)
+			_keep_in_sight(dt)
 			lens.watch(visit, dt)
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
@@ -391,6 +399,22 @@ func _show(dt: float) -> void:
 		_:
 			people.idle(state, dt)
 			lens.idle(dt)
+
+
+## While he waits for an answer all three have to be seen, however near the camera was: the points it must show move from him to them.
+func _keep_in_sight(dt: float) -> void:
+	var tall := maxf(1.0, hud.size.y)
+	lens.open = Rect2(0, 0.08, 1, 1.0 - 0.08 - FarmHud.EARTH / tall)
+	var asked: bool = phase == &"visit" and visit.listening == &"" and not visit.beat in [&"turn", &"table", &"leave"] \
+		and (not visit.answers.is_empty() or String(visit.said.id).begins_with("ask_"))
+	_all = move_toward(_all, 1.0 if asked else 0.0, dt / (1.6 if asked else 5.0))
+	lens.also.clear()
+	if _all <= 0.0:
+		return
+	var him := room.on_board(visit.officer.board)
+	for i in state.folk.size():
+		for at: Vector3 in [Vector3(state.folk[i] + 0.1, -FarmRoom.DEEP, 0), Vector3(state.folk[i] + 1.9, -0.2, 0)]:
+			lens.also.append(him.lerp(at, smoothstep(0.0, 1.0, _all)))
 
 
 func _lit(cold: float) -> void:

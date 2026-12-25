@@ -87,7 +87,7 @@ static func check(s: FarmState, job: int, at: Variant) -> Dictionary:
 					if i != at.x and absi(s.folk[i] - at.y) < 2:
 						why = "Somebody lies there"
 	if why == "" and cost > s.minutes_left:
-		why = "That takes %d minutes" % int(cost)
+		why = "That takes %d min" % int(cost)
 	return {"ok": why == "", "cost": cost, "reason": why}
 
 
