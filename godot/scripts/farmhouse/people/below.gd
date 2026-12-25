@@ -9,6 +9,7 @@ const OLD_COAT := Color("75727f")
 const OLD_SKIN := Color("d9d3cc")
 const OLD_HAIR := Color("c9ced2")
 const SHAWL := Color("8d9c93")
+const KERCHIEF := Color("5b4a55") ## Dark, so that a pale face stands out against it.
 const CHILD_COAT := Color("9a7f8e")
 const CHILD_SKIN := Color("ecdfd9")
 const CHILD_HAIR := Color("6d5747")
@@ -33,12 +34,17 @@ var near_boots := 0.0 ## 0 to 1: how close he stands.
 var lit := 0.0 ## The floor is open.
 var free := false ## He has gone.
 var hold_to: Array[Vector3] = [NOWHERE, NOWHERE] ## Something for each hand to hold on to, in the world: another hand, or a child.
+var finger_at := NOWHERE ## Something small that they reach for, with one finger.
 var hush_other := NOWHERE ## A mouth that is not their own.
+var hushed := false ## Somebody else has a hand over theirs.
 
 var _shine: ShaderMaterial
 var _quilt: Node3D
 var _tear: Node3D
-var _puff: Node3D
+var _coming := 0.0 ## A cough: they roll up round it.
+var _out := 0.0 ## And there it is.
+var _head_is := Quaternion.IDENTITY
+var _head_set := false
 var _tight := 0.0
 var _jerk := 0.0
 var _jerk_v := 0.0
@@ -49,6 +55,7 @@ var _flip := 1.0
 var _look_is := Vector2.ZERO
 var _q := PackedVector3Array()
 var _cover := 0.0
+var _rise := 0.0 ## Up on an elbow.
 
 
 func _ready() -> void:
@@ -84,7 +91,7 @@ func _build() -> void:
 			_face.visible = false
 			_give(FACE * 0.95, Color.TRANSPARENT, false)
 			eyes_ = FarmFace.make(_rig.head, _part, _eye_part, Vector3(0, 0.137, 0.158), {"skin": FACE, "iris": Color("33475c"), "brow": HAIR, "lips": Color("8a6a70"),
-				"apart": 0.056, "size": 0.0235, "bend": 3.0, "mouth": -0.066, "wide": 0.05, "brow_thick": 0.75})
+				"apart": 0.058, "size": 0.0295, "bend": 3.0, "mouth": -0.066, "wide": 0.05, "brow_thick": 0.75})
 		Who.OLD:
 			_build_old()
 		Who.CHILD:
@@ -151,22 +158,23 @@ func _build_old() -> void:
 	_part(_rig.head, func(k: MeshKit) -> void:
 		var mid := Vector3(0, 0.138, 0.01)
 		k.bar(Vector3(0, -0.04, -0.005), Vector3(0, 0.05, 0.0), 0.043, 0.046, 9, OLD_SKIN * 0.86)
-		Folk.head(k, mid, Vector3(0.13, 0.145, 0.135), 0.74, 0.07, OLD_SKIN, OLD_HAIR, 0.55, 1.5, 0.07)
+		Folk.head(k, mid, Vector3(0.13, 0.145, 0.135), 0.74, 0.07, OLD_SKIN, KERCHIEF, 0.55, 1.5, 0.03)
 		for side: float in [-1.0, 1.0]:
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.4), mid + Vector3(side * 0.13, -0.02, 0.008)), Vector3(0.015, 0.034, 0.022), 5, 8, OLD_SKIN * 0.94)
 			k.ball(Transform3D(Basis(Vector3.UP, side * 0.5), mid + Vector3(side * 0.05, -0.022, 0.12)), Vector3(0.024, 0.009, 0.008), 4, 8, OLD_SKIN * 0.88) # the years under the eyes
 			k.bar(mid + Vector3(side * 0.03, -0.035, 0.137), mid + Vector3(side * 0.048, -0.075, 0.12), 0.0035, 0.002, 4, OLD_SKIN * 0.82)
-			k.bar(mid + Vector3(side * 0.09, 0.0, 0.092), mid + Vector3(side * 0.108, 0.012, 0.074), 0.0022, 0.0015, 4, OLD_SKIN * 0.8)
-			k.bar(mid + Vector3(side * 0.09, -0.008, 0.092), mid + Vector3(side * 0.108, -0.012, 0.074), 0.0022, 0.0015, 4, OLD_SKIN * 0.8)
-		for y: float in [0.052, 0.066]:
-			k.bar(mid + Vector3(-0.045, y, 0.122), mid + Vector3(0.045, y, 0.122), 0.002, 0.002, 4, OLD_SKIN * 0.87)
 		k.bar(mid + Vector3(0, 0.012, 0.13), mid + Vector3(0, -0.03, 0.152), 0.011, 0.015, 7, OLD_SKIN * 1.01)
-		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, 0.12, -0.085)), Vector3(0.055, 0.052, 0.052), 6, 10, OLD_HAIR * 0.94, 0.08, 2) # tied up in a knot
-		for i in 5:
-			Folk.lock(k, mid + Vector3(-0.08 + 0.04 * i, 0.115, 0.075), mid + Vector3(-0.1 + 0.05 * i, 0.125, -0.02), 0.024, OLD_HAIR * (0.93 + 0.03 * (i % 3)))
-		Folk.lock(k, mid + Vector3(0.09, 0.08, 0.08), mid + Vector3(0.115, 0.0, 0.1), 0.012, OLD_HAIR))
+		k.ball(Transform3D(Basis.IDENTITY, mid + Vector3(0, 0.12, -0.085)), Vector3(0.055, 0.052, 0.052), 6, 10, KERCHIEF * 0.9, 0.05, 2) # hair in a knot, a kerchief over it
+		for side: float in [-1.0, 1.0]: # and round the face, down to the chin
+			var last := mid + Vector3(side * 0.03, 0.122, 0.088)
+			for p: Vector3 in [Vector3(0.085, 0.09, 0.085), Vector3(0.124, 0.02, 0.06), Vector3(0.115, -0.065, 0.045), Vector3(0.06, -0.125, 0.055), Vector3(0.0, -0.142, 0.07)]:
+				var next := mid + Vector3(side * p.x, p.y, p.z)
+				k.bar(last, next, 0.022, 0.022, 7, KERCHIEF * (1.06 if side > 0.0 else 0.98))
+				last = next
+		for i in 3: # what has slipped out
+			Folk.lock(k, mid + Vector3(-0.03 + 0.032 * i, 0.105, 0.098), mid + Vector3(-0.055 + 0.05 * i, 0.07, 0.122), 0.013, OLD_HAIR))
 	eyes_ = FarmFace.make(_rig.head, _part, _eye_part, Vector3(0, 0.142, 0.14), {"skin": OLD_SKIN, "iris": Color("6b7f8a"), "brow": OLD_HAIR * 0.8, "lips": Color("97797a"),
-		"apart": 0.05, "size": 0.0195, "bend": 3.2, "mouth": -0.068, "wide": 0.05, "brow_thick": 0.7})
+		"apart": 0.053, "size": 0.029, "bend": 3.2, "mouth": -0.068, "wide": 0.05, "brow_thick": 0.7})
 	_face = Face.make(_rig.head, _part, Vector3.ZERO, 0.05, 0.01, 3.0, HAIR, HAIR, HAIR)
 	_face.visible = false
 
@@ -192,7 +200,7 @@ func _build_child() -> void:
 				[Vector3(-0.155, 0.02, -0.02), Vector3(-0.172, -0.09, 0.01), 0.032], [Vector3(0.155, 0.02, -0.02), Vector3(0.175, -0.085, 0.01), 0.032]]:
 			Folk.lock(k, mid + n[0], mid + n[1], n[2], CHILD_HAIR * (0.95 + 0.2 * MeshKit.rnd(int(n[2] * 1000.0), int((n[0] as Vector3).x * 100.0)))))
 	eyes_ = FarmFace.make(_rig.head, _part, _eye_part, Vector3(0, 0.137, 0.169), {"skin": CHILD_SKIN, "iris": Color("4c3c33"), "brow": CHILD_HAIR * 0.85, "lips": Color("a06f70"),
-		"apart": 0.06, "size": 0.0285, "bend": 2.7, "mouth": -0.068, "wide": 0.044, "brow_thick": 0.6})
+		"apart": 0.062, "size": 0.034, "bend": 2.7, "mouth": -0.068, "wide": 0.044, "brow_thick": 0.6})
 	_face = Face.make(_rig.head, _part, Vector3.ZERO, 0.05, 0.01, 3.0, HAIR, HAIR, HAIR)
 	_face.visible = false
 
@@ -235,6 +243,8 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	if _was == &"holding" and state != &"holding":
 		gasped.emit()
 	_was = state
+	_coming = lerpf(_coming, 1.0 if state == &"coughing" else 0.6 * smoothstep(0.35, 0.6, cough), 1.0 - exp(-dt * 3.0))
+	_out = maxf(0.0, _out - dt)
 	var holds := state == &"holding"
 	var coughs := state == &"coughing"
 	var afraid := clampf(maxf(near_boots, maxf(0.75 if holds else 0.0, lit)), 0.0, 1.0)
@@ -251,8 +261,8 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	if cough > 0.18 and _hitch > 1.0:
 		_hitch = 0.0
 		_jerk_v += 1.0 + 3.0 * cough
-	if coughs and fmod(_state_age, 0.42) < dt:
-		_jerk_v += 7.5
+	if coughs and fmod(_state_age, 0.8) < dt: # swallowed, and swallowed again
+		_jerk_v += 5.5
 	_jerk_v += (-_jerk * 190.0 - _jerk_v * 17.0) * dt
 	_jerk = clampf(_jerk + _jerk_v * dt, -0.6, 1.0)
 
@@ -262,15 +272,15 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	var r := roll + 0.12 * _fear * (1.0 if who == Who.HIDER else 0.4)
 	var front := (Vector3.UP * cos(r) + Vector3.BACK * sin(r))
 	front = (front - up * front.dot(up)).normalized()
-	position = at
+	position = at + Vector3(0, 0.3 * _rise, 0)
 	rotation = Vector3.ZERO
 	var long := 0.62
 	_rig.transform = Transform3D(Basis(up.cross(front), up, front), Vector3(0, 0.15, 0) - up * long)
 
-	var curl := (0.35 if who == Who.CHILD else 0.0) + 0.25 * _fear + 0.25 * cough
+	# calm lies loose, a held breath lies as straight as a board, and a cough rolls them up
+	var curl := ((0.3 if who == Who.CHILD else 0.12) + 0.1 * _fear) * (1.0 - 0.8 * _tight) + 0.85 * _coming
 	var p := _stretched(curl)
-	p[BodyRig.CHEST_TURN] += Vector3(0.05 * _fear + 0.13 * _jerk + 0.05 * cough, 0, 0)
-	p[BodyRig.HEAD_TURN] = Vector3(0.12 + 0.16 * _jerk + 0.1 * cough, 0, 0)
+	p[BodyRig.CHEST_TURN] += Vector3(0.05 * _fear + 0.13 * _jerk - 0.1 * _tight, 0, 0)
 	if _q.is_empty():
 		_q = p
 	for i in BodyRig.PARTS:
@@ -278,7 +288,7 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	var q := _q.duplicate()
 	_looks(q, look, dt)
 	_rig.feet_follow = 1.0
-	_rig.shoulder.y = 0.215 + 0.018 * _tight + 0.014 * maxf(0.0, _jerk) + 0.005 * b * short
+	_rig.shoulder.y = 0.215 + 0.035 * _tight + 0.02 * _coming + 0.014 * maxf(0.0, _jerk) + 0.022 * b * short
 	_rig.chest.scale = Vector3.ONE
 	_rig.set_back(q)
 	arms.clear()
@@ -287,7 +297,7 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	arms.settle(q, dt)
 	_rig.set_limbs(q)
 	arms.turn(dt)
-	var full := 0.05 * _tight + 0.02 * b + 0.03 * short * b
+	var full := 0.1 * _tight + 0.025 * b + 0.06 * short * b
 	_rig.chest.scale = Vector3(1.0 + full * 0.7, 1.0, 1.0 + full * 1.3)
 	_rig.head.scale = Vector3.ONE / _rig.chest.scale
 	_feels(dt)
@@ -298,32 +308,46 @@ func lie_low(dt: float, at: Vector3, look: Vector3) -> void:
 	_quilt.position = Vector3(0, -0.02, -0.3 * (1.0 - _cover))
 	_quilt.scale = Vector3(1.0 + 0.4 * full, 1.0, 1.0 + 1.2 * full + 0.12 * maxf(0.0, _jerk))
 	_mat.set_shader_parameter("rim", Color(0.55, 0.8, 1.0, 0.24))
-	_shine.set_shader_parameter("glow", Color(0.5, 0.62, 0.72, 0.1 + 0.07 * _fear))
+	_shine.set_shader_parameter("glow", Color(0.5, 0.62, 0.72, 0.2 + 0.08 * _fear))
 
 
 ## Lying down, but told as if they stood: the figure is turned over afterwards.
 func _stretched(curl: float) -> PackedVector3Array:
 	var p := BodyRig.pose()
 	p[BodyRig.PELVIS] = Vector3(0, 0.5, -0.0)
-	p[BodyRig.PELVIS_TURN] = Vector3(0.05 + 0.1 * curl, 0, 0)
-	p[BodyRig.CHEST_TURN] = Vector3(0.05 + 0.2 * curl, 0, 0)
+	p[BodyRig.PELVIS_TURN] = Vector3(0.03 + 0.2 * curl, 0, 0)
+	p[BodyRig.CHEST_TURN] = Vector3(0.03 + 0.36 * curl, 0, 0)
 	p[BodyRig.HAND_L] = Vector3(-0.17, 0.5, 0.1)
 	p[BodyRig.HAND_R] = Vector3(0.17, 0.5, 0.1)
-	p[BodyRig.FOOT_L] = Vector3(-0.075, 0.09 + 0.2 * curl, 0.02 + 0.03 * curl)
-	p[BodyRig.FOOT_R] = Vector3(0.08, 0.055 + 0.32 * curl, 0.0 + 0.05 * curl)
+	p[BodyRig.FOOT_L] = Vector3(-0.075, 0.07 + 0.26 * curl, 0.02 + 0.1 * curl)
+	p[BodyRig.FOOT_R] = Vector3(0.08, 0.055 + 0.34 * curl, 0.0 + 0.14 * curl)
 	p[BodyRig.KNEES] = Vector3(0.25, 0.3, 1.0)
 	p[BodyRig.ELBOWS] = Vector3(0.7, -0.8, -0.15)
 	return p
 
 
-## Hands: over the mouth when it matters, otherwise with whoever lies next to them.
+## Out it comes, as loud as this.
+func burst(loud: float) -> void:
+	_jerk_v += 5.0 + 9.0 * loud
+	_out = 0.3 + 0.5 * loud
+
+
+## Hands: at the mouth only when it matters. A flat one keeps a breath in, a fist keeps a cough in. Otherwise the face is free.
 func _hands(_p: PackedVector3Array) -> void:
-	var own := maxf(_tight, maxf(cough * 1.4, 1.0 if state == &"coughing" else 0.0)) > 0.35
-	var mouth := Vector3(0, 0.066, 0.187) if who != Who.CHILD else Vector3(0, 0.066, 0.2)
+	var fist := state == &"coughing" or _out > 0.0
+	var own := (_tight > 0.35 or fist) and not (hushed and not fist)
+	var mouth := eyes_.position + Vector3(0, -0.066, 0.022)
 	var here := _rig.global_transform.affine_inverse()
 	var held := [false, false]
+	_rise = lerpf(_rise, 1.0 if finger_at.is_finite() else 0.0, 0.07)
+	if finger_at.is_finite():
+		var i := 1 if _flip < 0.0 or who == Who.CHILD else 0 # the arm on top. The child has only one hand with fingers
+		var to := here * finger_at
+		var way := (to - _rig.chest_at * Vector3(-0.1 if i == 0 else 0.1, 0.2, 0)).normalized()
+		arms.reach(i, to - way * 0.075, way, Vector3(0.6 if i == 0 else -0.6, 0, -0.5), &"point")
+		held[i] = true
 	for i in 2:
-		if hold_to[i].is_finite():
+		if hold_to[i].is_finite() and not held[i]:
 			var to := here * hold_to[i]
 			if to.distance_to(_rig.chest_at.origin + Vector3(0, 0.2, 0)) < 0.62:
 				var way := (to - _rig.chest_at * Vector3(-0.1 if i == 0 else 0.1, 0.2, 0)).normalized()
@@ -338,35 +362,46 @@ func _hands(_p: PackedVector3Array) -> void:
 	if own:
 		var first := 1 if not held[1] or held[0] else 0
 		var side := 1.0 if first == 1 else -1.0
-		arms.reach(first, mouth + Vector3(side * 0.012, 0, 0.0), Vector3(-side * 0.95, 0.28, -0.1), Vector3(0, 0.05, -1), &"flat", &"head")
+		if fist:
+			arms.reach(first, mouth + Vector3(side * 0.02, -0.016 - 0.05 * minf(1.0, _out * 3.0), 0.03), Vector3(-side * 0.8, 0.5, -0.2), Vector3(-side * 0.3, 0.1, -1), &"fist", &"head")
+		else:
+			arms.reach(first, mouth + Vector3(side * 0.012, -0.012, 0.0), Vector3(-side * 0.97, 0.12, -0.1), Vector3(0, 0.05, -1), &"flat", &"head")
 		held[first] = true
-		if (cough > 0.55 or state == &"coughing") and not held[1 - first]: # and the other one on top
-			arms.reach(1 - first, mouth + Vector3(-side * 0.02, -0.012, 0.022), Vector3(side * 0.95, 0.2, -0.1), Vector3(0, 0.05, -1), &"flat", &"head")
+		if fist and not held[1 - first]: # and the other arm round the ribs
+			arms.reach(1 - first, Vector3(side * 0.09, 0.02, 0.15), Vector3(side * 0.95, 0.1, 0), Vector3(0, 0, -1), &"claw", &"chest")
 			held[1 - first] = true
 	for i in 2:
 		if held[i]:
 			continue
 		var side := -1.0 if i == 0 else 1.0
-		if lit > 0.5: # against the light
-			arms.reach(i, Vector3(side * 0.06, 0.2, 0.24), Vector3(-side * 0.5, 0.85, 0), Vector3(0, -0.1, 1), &"open", &"head")
-			break
-		if who == Who.CHILD and i == 1 and not covered: # the bare one, warm under the chin
-			arms.reach(1, Vector3(0.03, 0.2, 0.15), Vector3(-0.7, 0.7, 0), Vector3(-0.3, 0.2, -1), &"fist", &"chest")
-		else:
-			arms.reach(i, Vector3(side * 0.055, 0.075 + 0.03 * i, 0.155), Vector3(-side * 0.93, 0.25, 0), Vector3(0, 0, -1), &"rest", &"chest")
+		if state == &"short" and i == 1 and not free: # as if that would slow it down
+			arms.reach(1, Vector3(0.01, 0.13, 0.16), Vector3(-0.9, 0.35, 0), Vector3(0, 0, -1), &"claw", &"chest")
+		else: # on the belly, out of the way of the face
+			arms.reach(i, Vector3(side * 0.06, -0.035 + 0.03 * i, 0.165), Vector3(-side * 0.97, 0.1, 0), Vector3(0, 0, -1), &"rest", &"chest")
 
 
+## However they lie, the face is for us, with both eyes: that is what this place is about. What they look at pulls it a little that
+## way, and the eyes do the rest. The head lies raised, on an arm or on straw.
 func _looks(q: PackedVector3Array, look: Vector3, dt: float) -> void:
-	var to := Vector2(0, 0.1)
-	if look.is_finite():
-		var at := _rig.global_transform.affine_inverse() * look - (_rig.head_at.origin + Vector3(0, 0.14, 0.05))
-		to = Vector2(atan2(at.x, maxf(0.05, at.z)), atan2(at.y, Vector2(at.x, maxf(0.05, at.z)).length()))
-	var share := 0.5 * (1.0 - 0.8 * _tight) # who holds their breath moves only the eyes
-	_look_is = _look_is.lerp(Vector2(clampf(to.x * share, -0.8, 0.8), clampf(to.y * share, -0.5, 0.6)), 1.0 - exp(-dt * 3.0))
-	# the face stays a little turned to us
-	var ours := -0.3 * signf(_flip) * 0.0
-	q[BodyRig.HEAD_TURN] += Vector3(-_look_is.y, _look_is.x + ours, 0)
-	eyes_.look = Vector2(clampf((to.x - _look_is.x) / 0.62, -1, 1), clampf((to.y - _look_is.y) / 0.5, -1, 1))
+	var side := 1.0 if _flip >= 0.0 else -1.0
+	var body := (_rig.global_basis.orthonormalized() * Basis.from_euler(q[BodyRig.PELVIS_TURN]) * Basis.from_euler(q[BodyRig.CHEST_TURN])).orthonormalized()
+	var from := _rig.to_global(_rig.head_at.origin + Vector3(0, 0.14, 0.05))
+	var to := (look - from).normalized() if look.is_finite() else Vector3(0, 0.3, 1)
+	var share := 0.42 * (1.0 - 0.7 * _tight) # who holds their breath moves only the eyes
+	_look_is = _look_is.lerp(Vector2(clampf(to.x * share, -0.36, 0.36), clampf(to.y * share, -0.2, 0.32)), 1.0 - exp(-dt * 3.0))
+	var raised := 0.62 - 0.15 * _coming
+	var up := Vector3(side * cos(raised), sin(raised), 0.0)
+	var face := Vector3(_look_is.x, 0.12 + _look_is.y, 1.0).normalized() - up * (0.22 * _coming + 0.12 * _jerk) # chin on the chest
+	face = (face - up * face.dot(up) * 0.5).normalized()
+	var x := up.cross(face).normalized()
+	var want := Basis(x, face.cross(x), face).get_rotation_quaternion()
+	if not _head_set:
+		_head_set = true
+		_head_is = want
+	_head_is = _head_is.slerp(want, 1.0 - exp(-dt * 9.0)).normalized()
+	q[BodyRig.HEAD_TURN] = (body.inverse() * Basis(_head_is)).get_euler()
+	var at := Basis(_head_is).inverse() * to
+	eyes_.look = Vector2(clampf(atan2(at.x, maxf(0.15, at.z)) / 0.7, -0.85, 0.85), clampf(atan2(at.y, maxf(0.15, at.z)) / 0.6, -0.8, 0.85))
 
 
 func _feels(dt: float) -> void:
@@ -374,18 +409,21 @@ func _feels(dt: float) -> void:
 	eyes_.open = 1.0 + 0.55 * _fear + 0.2 * _tight - 0.1 * float(free)
 	eyes_.worry = 0.45 + 0.55 * maxf(_fear, cough)
 	eyes_.brow = 0.15 + 0.35 * _fear
-	eyes_.press = maxf(_tight, cough)
+	eyes_.press = maxf(_tight, _coming)
 	eyes_.smile = -0.35 * _fear - 0.4 * cough
 	eyes_.gape = 0.0
 	eyes_.squeeze = 0.0
 	eyes_.blinks = _tight < 0.5
-	if coughs:
-		eyes_.squeeze = 0.95
-		eyes_.gape = 0.55
-	elif cough > 0.6: # it nearly wins
-		eyes_.squeeze = 0.5 * smoothstep(0.6, 1.0, cough) * (0.6 + 0.4 * sin(_real * 5.0))
+	if _out > 0.0:
+		eyes_.squeeze = 1.0
+		eyes_.gape = 0.8
+		eyes_.press = 0.0
+	elif coughs: # it nearly wins
+		eyes_.squeeze = 0.62 + 0.2 * smoothstep(0.6, 1.0, cough) + 0.1 * sin(_real * 5.0)
 	elif state == &"short" and not free:
-		eyes_.gape = 0.22 + 0.16 * sin(_time)
+		eyes_.gape = 0.32 + 0.2 * sin(_time)
+	elif state == &"calm" and _fear < 0.4:
+		eyes_.open = 0.86
 	if lit > 0.5:
 		eyes_.squeeze = 0.35
 	if free: # it takes a while before anybody believes it

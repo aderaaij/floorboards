@@ -39,6 +39,7 @@ var _neck := 4.0 ## How fast the head follows the eyes.
 var _nod := Vector3.ZERO ## Of the head, on top of where he looks.
 var _share := 0.75 ## How much of a look the head takes.
 var _lean := Vector3.ZERO ## Of the back.
+var _elbows := Vector3.ZERO ## Where the elbows would rather go than usual.
 var _down := false ## On one knee.
 var _kneel := 0.0
 var _legs := Vector2.ZERO ## Feet apart, and forward, when standing.
@@ -151,6 +152,7 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	_down = false
 	_nod = Vector3.ZERO
 	_lean = Vector3.ZERO
+	_elbows = Vector3.ZERO
 	arms.clear()
 	arms.shake = 0.0
 	_play(pose, pose_for, dt)
@@ -163,6 +165,7 @@ func act(dt: float, to: Vector3, yaw: float, pose: StringName, sits: bool, look:
 	p = BodyRig.mix(p, _kneels(), _kneel)
 	p[BodyRig.PELVIS_TURN].x += _lean.x * 0.45
 	p[BodyRig.CHEST_TURN] += Vector3(_lean.x * 0.55, _lean.y, _lean.z)
+	p[BodyRig.ELBOWS] += _elbows
 	var breath := sin(_time * 1.55) * (1.0 - still)
 	p[BodyRig.CHEST_TURN].x -= breath * 0.012
 	if _p.is_empty():
@@ -203,6 +206,21 @@ func _after(_dt: float) -> void:
 
 func _shoulder() -> float:
 	return 0.3
+
+
+## A piece of cloth that lies on a body made by a lathe: rows of [y, x from, x to], from the top down.
+static func patch(k: MeshKit, body: PackedVector2Array, deep: float, ahead: float, rows: Array, c: Color, out := 0.005) -> void:
+	var on := func(x: float, y: float) -> Vector3:
+		var r := body[0].x
+		for i in body.size() - 1:
+			if y >= body[i].y:
+				r = lerpf(body[i].x, body[i + 1].x, clampf(inverse_lerp(body[i].y, body[i + 1].y, y), 0.0, 1.0))
+		return Vector3(x, y, sqrt(maxf(0.0, r * r - x * x)) * deep + ahead + out)
+	for n in rows.size() - 1:
+		for i in 4:
+			var a: Array = rows[n]
+			var b: Array = rows[n + 1]
+			k.quad(on.call(lerpf(a[1], a[2], i / 4.0), a[0]), on.call(lerpf(a[1], a[2], (i + 1) / 4.0), a[0]), on.call(lerpf(b[1], b[2], (i + 1) / 4.0), b[0]), on.call(lerpf(b[1], b[2], i / 4.0), b[0]), Vector3.BACK, c)
 
 
 ## Eyes first, then the head, and the back not at all.
