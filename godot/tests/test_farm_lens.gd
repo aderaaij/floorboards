@@ -11,17 +11,13 @@ var notes: Array[String] = []
 
 
 func run() -> bool:
-	var was: bool = Settings.get_value("calm")
-	Settings.put("calm", false)
 	for aspect: float in [1.6, 16.0 / 9.0, 4.0 / 3.0, 21.0 / 9.0]:
 		for folk: Array in [[2, 6, 11], [3, 5, 7], [7, 9, 11]]:
 			for ending: StringName in [&"clean", &"suspicious", &"found"]:
 				_watch(aspect, folk, ending, Rect2(0, 0, 1, 1))
 	_watch(1.6, [2, 6, 11], &"clean", Rect2(0.0, 0.08, 0.76, 0.8))
 	_closer()
-	Settings.put("calm", true)
 	_calm()
-	Settings.put("calm", was)
 	return true
 
 
@@ -49,7 +45,7 @@ func _watch(aspect: float, folk: Array, ending: StringName, open: Rect2) -> void
 	var name_ := "%.2f %s %s" % [aspect, folk, ending]
 	var lens := FarmLens.new()
 	lens.aspect = aspect
-	lens.open = open
+	lens.pane = open
 	var v := _visit(folk, ending)
 	lens.begin(v)
 	var boots := true
@@ -66,13 +62,13 @@ func _watch(aspect: float, folk: Array, ending: StringName, open: Rect2) -> void
 		if v.over != &"":
 			after += DT
 		else:
-			var x := lens.board_at(v.officer.board).x
-			boots = boots and _in(lens, Vector3(x - 0.2, 0.0, 0.0), open) and _in(lens, Vector3(x + 0.2, 0.3, 0.0), open)
+			var at := lens._boots()
+			boots = boots and _in(lens, at + Vector3(-0.3, 0.0, 0.2), open) and _in(lens, at + Vector3(0.3, 0.6, 0.0), open)
 			for i in 3:
 				# from the moment that a cough begins to be dangerous there is a second for the camera to get there
 				due[i] = due[i] + DT if v.folk[i].cough > FarmLens.COMING else 0.0
 				if due[i] > 1.0:
-					below = below and _in(lens, Vector3((v.state.folk[i] + 0.1) * lens.board, -0.7, 0.0), open) and _in(lens, Vector3((v.state.folk[i] + 1.9) * lens.board, -0.7, 0.0), open)
+					below = below and _in(lens, Vector3(v.state.folk[i] + 0.1, -0.7, FarmLens.LIE), open) and _in(lens, Vector3(v.state.folk[i] + 1.9, -0.7, FarmLens.LIE), open)
 		if lens.cuts == cuts:
 			fastest = maxf(fastest, was.distance_to(lens.camera.position) / DT)
 		cuts = lens.cuts
@@ -80,7 +76,7 @@ func _watch(aspect: float, folk: Array, ending: StringName, open: Rect2) -> void
 		smooth = smooth and lens.camera.position.is_finite()
 	check(boots, name_ + ": his boots left the picture")
 	check(below, name_ + ": somebody coughed outside the picture")
-	check(smooth and fastest < 7.0, name_ + ": the camera jumps, %.1f a second" % fastest)
+	check(smooth and fastest < 14.0, name_ + ": the camera jumps, %.1f a second" % fastest)
 	check(lens.cuts == 1, name_ + ": %d cuts" % lens.cuts)
 	check((lens.black > 0.99) == (ending == &"found"), name_ + ": black at the end")
 	lens.free()
@@ -112,6 +108,7 @@ func _closer() -> void:
 func _calm() -> void:
 	var lens := FarmLens.new()
 	lens.aspect = 1.6
+	lens.calm = true
 	var v := _visit([2, 6, 11], &"suspicious")
 	lens.begin(v)
 	var at := lens.camera.position

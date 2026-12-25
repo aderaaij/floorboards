@@ -22,7 +22,7 @@ const KEEPS := 7.0 ## Seconds that somebody stays in a close shot after their co
 const COMING := 0.35 ## A cough this far on brings its owner into the picture. It is more than four seconds from being heard.
 const STAYS := 4.5 ## Seconds that the picture stays with what he looked at.
 
-## The parts of a view. Where it looks (on the plane where the house is cut open), how much it sees from top to bottom, how
+## The parts of a view. Where it looks (on the plane where the house is cut pane), how much it sees from top to bottom, how
 ## far the eye is above and beside that, the angle of the lens, how deep it is still sharp, and how unsharp it gets behind that.
 enum {X, Y, TALL, LIFT, SIDE, ANGLE, DEPTH, BLUR, PARTS}
 
@@ -32,8 +32,9 @@ const SHOT_OF: Dictionary[StringName, StringName] = {
 	&"again": &"push", &"turn": &"push", &"table": &"under", &"leave": &"under",
 }
 
+var calm := false ## A plain, steady view of both floors: no close shots, no cut, no slow motion, no pulse.
 var pace := 1.0 ## How fast the visit should go by. A little under 1 at the end of the turn, which gives the player time too.
-var open := Rect2(0, 0, 1, 1) ## The part of the window that no panel covers.
+var pane := Rect2(0, 0, 1, 1) ## The part of the window that no panel covers.
 var also: Array[Vector3] = [] ## Other points that have to be seen: where the answers hang, for example.
 var aspect := 0.0 ## Width by height. 0: that of the window.
 var shot: StringName = &"whole"
@@ -42,14 +43,18 @@ var black := 0.0 ## 1: the end, after the light has fallen on them.
 var spots: Dictionary = {} ## Where things are, by name. Anything the room does not know is worked out from the boards.
 
 # The house, until a room says otherwise. The floor is at y 0 and the house is cut open at z 0.
-var board := 0.5 ## The width of one board.
-var left := 0.0 ## Where board 0 begins.
-var hollow := 0.95 ## How deep it is under the floor.
-var ceiling := 2.6
-var stands := 1.75 ## How high his eyes are.
-var sits := 1.22
+const BOARD := 1.0
+const BOARDS := 14
+const WALK := -1.55 ## How far back he walks,
+const SEAT := -2.8 ## and sits.
+const LIE := -1.2 ## How far back the three lie,
+const HEADS := -0.55 ## and how high they come, against the floor.
+var hollow := 1.2 ## How deep it is under the floor.
+var ceiling := 5.3
+var sits := 2.6 ## How high his eyes are when he sits.
 
 var camera := Camera3D.new()
+var room: Node3D ## The FarmRoom, for its lamp and its clock.
 
 var _now := PackedFloat64Array()
 var _speed := PackedFloat64Array()
@@ -89,7 +94,7 @@ func _init() -> void:
 	camera.far = 80.0
 	add_child(camera)
 	_glint.light_color = Color("dfe6ee")
-	_glint.omni_range = 0.9
+	_glint.omni_range = 1.9
 	_glint.light_energy = 0.0
 	add_child(_glint)
 	_fall.light_color = Color("ffc37a")
@@ -111,6 +116,26 @@ func _ready() -> void:
 	_edges.material = _mat
 	layer.add_child(_edges)
 	_edges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The room it films. Without one it films where the room would be.
+func open(room_: Node3D) -> void:
+	room = room_
+	camera.make_current()
+	rest()
+	snap()
+
+
+## Every frame, after the people have moved. phase: card, build, visit, result, dawn. visit is null outside the visit and its result.
+func follow(phase: StringName, visit: Object, dt: float) -> void:
+	if visit:
+		watch(visit, dt)
+		return
+	if _visit:
+		rest()
+		snap()
+	_take_if(&"dawn" if phase == &"dawn" else &"whole")
+	idle(dt)
 
 
 ## A new visit: the whole house, at once.
@@ -154,6 +179,8 @@ func rest() -> void:
 	pace = 1.0
 	_held = 0.0
 	_fall.light_energy = 0.0
+	_needs.clear()
+	_inside.clear()
 	_take(&"whole")
 
 
@@ -179,7 +206,6 @@ func watch(visit: Object, dt: float) -> void:
 	_follow_him(dt)
 	_choose()
 	_who(dt)
-	var calm: bool = Settings.get_value("calm")
 	var want := fit(_wish(), _must(0.9), SOFT)
 	# The nearer something is to leaving the picture, the sooner the camera goes. Mostly there is time enough.
 	var slow := 1.1 if calm else lerpf(0.55, _patience(), clampf(_room_left(_now) / 0.12, 0.0, 1.0))
@@ -187,9 +213,9 @@ func watch(visit: Object, dt: float) -> void:
 		_drift(i, want[i], slow, dt)
 	_now = fit(_now, _must(0.0, true), HARD)
 	_put(_now)
-	_time(dt, calm)
-	_light(dt, calm)
-	_edge(dt, calm)
+	_time(dt)
+	_light(dt)
+	_edge(dt)
 
 
 ## Frames without a visit: the evening.
@@ -199,8 +225,8 @@ func idle(dt: float) -> void:
 	for i in PARTS:
 		_drift(i, want[i], 0.8, dt)
 	_put(_now)
-	_light(dt, true)
-	_edge(dt, true)
+	_light(dt)
+	_edge(dt)
 
 
 ## Where a point of the house is in the window, in parts of it.
@@ -211,23 +237,22 @@ func on_screen(at: Vector3) -> Vector2:
 
 ## Where the middle of a board is, on the floor.
 func board_at(b: float) -> Vector3:
-	return Vector3(left + (b + 0.5) * board, 0, 0)
+	return Vector3((b + 0.5) * BOARD, 0, 0)
 
 
 func spot(what: StringName) -> Vector3:
 	if spots.has(what):
 		return spots[what]
 	match what:
-		&"door": return board_at(0.5) + Vector3(0, 1.0, -0.8)
-		&"stove": return board_at(3) + Vector3(0, 0.8, -1.2)
-		&"table": return board_at(_table() + 1) + Vector3(0, 0.78, -0.4)
-		&"glass": return board_at(_table() + 0.7) + Vector3(0, 0.88, -0.15)
-		&"blanket": return board_at(_table() + 2) + Vector3(0, 0.7, -0.6)
-		&"mitten": return board_at(3.6) + Vector3(0, 0.05, -0.9)
-		&"sawdust": return board_at(5) + Vector3(0, 0.02, -0.5)
-		&"dresser", &"cups", &"cup": return board_at(10) + Vector3(0, 1.35, -1.4)
-		&"window": return board_at(12) + Vector3(0, 1.45, -1.6)
-		&"clock": return board_at(5) + Vector3(0, 1.9, -1.6)
+		&"door": return Vector3(1.05, 1.7, -5.1)
+		&"stove": return Vector3(3.45, 1.4, -4.3)
+		&"table": return Vector3(_table() + 1.5, 1.42, -2.8)
+		&"glass": return Vector3(_table() + 1.2, 1.55, -2.3)
+		&"blanket": return Vector3(_table() + 2.7, 1.4, -2.8)
+		&"mitten": return Vector3(4.1, 0.1, -3.2)
+		&"sawdust": return Vector3(5.5, 0.05, -1.8)
+		&"dresser", &"cups", &"cup": return Vector3(10.2, 2.7, -4.7)
+		&"window": return Vector3(12.65, 2.7, -5.1)
 	return Vector3.INF
 
 
@@ -240,8 +265,8 @@ func fit(view: PackedFloat64Array, points: PackedVector3Array, margin: float) ->
 	var v := view.duplicate()
 	if points.is_empty():
 		return v
-	var lo := Vector2(open.position.x * 2.0 - 1.0 + margin, 1.0 - open.end.y * 2.0 + margin)
-	var hi := Vector2(open.end.x * 2.0 - 1.0 - margin, 1.0 - open.position.y * 2.0 - margin)
+	var lo := Vector2(pane.position.x * 2.0 - 1.0 + margin, 1.0 - pane.end.y * 2.0 + margin)
+	var hi := Vector2(pane.end.x * 2.0 - 1.0 - margin, 1.0 - pane.position.y * 2.0 - margin)
 	for pass_ in 7:
 		var a := Vector2(INF, INF)
 		var b := Vector2(-INF, -INF)
@@ -281,7 +306,7 @@ func _on_beat(id: StringName) -> void:
 func _on_noted(note: Dictionary) -> void:
 	var there := spot(note.cause)
 	if not there.is_finite() and note.id == &"nails":
-		there = board_at(note.board) + Vector3(0, 0.02, -0.4)
+		there = board_at(note.board) + Vector3(0, 0.05, WALK)
 	if there.is_finite():
 		_gaze = note.cause
 		_gaze_at = there
@@ -299,16 +324,28 @@ func _on_ended(how: StringName) -> void:
 		_take(&"left")
 
 
+func _take_if(next: StringName) -> void:
+	if shot != next:
+		_take(next)
+
+
 func _take(next: StringName) -> void:
 	shot = next
 	_for = 0.0
 	# The one cut. All the time the player has been sitting with him; now, when it is decided, we lie below with the others and
 	# see only his boots. They go, or they stay. The picture is the same for both.
-	if next == &"under" and cuts == 0 and not Settings.get_value("calm"):
+	if next == &"under" and cuts == 0 and not calm:
 		cuts = 1
 		_close = 1.0
 		snap()
 		cut.emit()
+
+
+## Where his boots are, or will be when he is some boards further.
+func _boots(further := 0.0) -> Vector3:
+	var b := clampf(_visit.officer.board + further, 0.0, BOARDS - 1.0)
+	var seated: bool = absf(b - _table()) < 0.1 and not _visit.officer.pose in [&"walk", &"shift"]
+	return Vector3(_table() + 0.5 if seated else board_at(b).x, 0.0, SEAT if seated else WALK)
 
 
 func _follow_him(dt: float) -> void:
@@ -370,14 +407,14 @@ func _who(dt: float) -> void:
 func _sees(i: int) -> bool:
 	for p in _lies(i):
 		var at := on_screen(p)
-		if not open.grow(-HARD).has_point(at):
+		if not pane.grow(-HARD).has_point(at):
 			return false
 	return true
 
 
 func _lies(i: int) -> PackedVector3Array:
 	var b: int = _visit.state.folk[i]
-	return PackedVector3Array([Vector3(left + b * board, -0.08, 0.0), Vector3(left + (b + 2) * board, -hollow * 0.92, 0.0)])
+	return PackedVector3Array([Vector3(b * BOARD, HEADS, LIE), Vector3((b + 2) * BOARD, -hollow, LIE), Vector3((b + 1) * BOARD, -hollow, LIE + 0.4)])
 
 
 func _last() -> int:
@@ -401,20 +438,26 @@ func _patience() -> float:
 
 ## What the shot would like to see. The rest is up to fit().
 func _wish() -> PackedFloat64Array:
-	var him := board_at(_visit.officer.board).x if _visit else board_at(6.5).x
-	var middle := board_at(6.5).x
+	var him := _boots().x if _visit else 7.0
+	var middle := BOARDS * BOARD * 0.5
 	var table := spot(&"table").x
 	var all := ceiling + hollow
-	var v := _view(Vector2(middle, (ceiling - hollow) * 0.5), all, 0.5, 0.0)
-	if shot in [&"whole", &"rise"] or Settings.get_value("calm") or _visit == null:
+	var v := _view(Vector2(middle, (ceiling - hollow) * 0.5), all, 1.4, 0.0)
+	if shot in [&"whole", &"rise"] or calm or _visit == null:
 		# the whole house, whatever the window is like and wherever the panels are
-		v = fit(v, [Vector3(left, -hollow, 0), Vector3(left + 14 * board, ceiling, 0)], 0.03)
-	if Settings.get_value("calm") or _visit == null:
+		v = fit(v, [Vector3(0.1, -hollow, 0), Vector3(BOARDS * BOARD - 0.1, ceiling, 0)], 0.03)
+	if shot == &"dawn":
+		# He lifts a board, and somebody looks up.
+		var over: float = room.get("state").folk[0] + 1.0 if room else 6.0
+		if not calm:
+			v = _view(Vector2(lerpf(middle, over, 0.7), 1.1), all * lerpf(0.95, 0.72, smoothstep(0.0, 14.0, _for)), 1.6, 0.0)
+		return v
+	if calm or _visit == null:
 		return v
 	if _gazes():
 		# Between him and what he looks at, and not a word about it.
-		v = _view(Vector2(lerpf(him, _gaze_at.x, 0.6), 0.42), all * 0.76, 0.35, clampf((him - _gaze_at.x) * 0.3, -0.7, 0.7))
-		v[DEPTH] = _gaze_at.z - 0.3
+		v = _view(Vector2(lerpf(him, _gaze_at.x, 0.6), 1.25), all * 0.76, 0.9, clampf((him - _gaze_at.x) * 0.3, -1.4, 1.4))
+		v[DEPTH] = _gaze_at.z - 0.4
 		v[BLUR] = 0.7
 		return v
 	match shot:
@@ -424,52 +467,54 @@ func _wish() -> PackedFloat64Array:
 		&"sink":
 			# From over the table down past the edge of the boards, until the eye is level with theirs.
 			var down := _ease(_for / 20.0)
-			v = _view(Vector2(lerpf(him, _between(him), down), lerpf(sits * 0.52, 0.02, down)), lerpf(all * 0.74, all * 0.6, down), lerpf(0.95, -0.7, down), 0.0)
+			v = _view(Vector2(lerpf(him, _between(him), down), lerpf(1.5, 0.75, down)), lerpf(all * 0.76, all * 0.62, down), lerpf(2.2, -1.5, down), 0.0)
 			v[ANGLE] = lerpf(FOV, 40.0, down)
-			v[DEPTH] = -1.0
+			v[DEPTH] = -3.4
 			v[BLUR] = 0.5 + 0.3 * down
 		&"glass":
 			# The glass, the edge of the floor and the three are equally near; he sits behind them all and loses his face.
-			v = _view(Vector2(table, (sits + 0.4 - hollow) * 0.5), sits + hollow + 0.45, 0.62, -0.35 + 0.5 * smoothstep(0.0, 30.0, _for))
+			v = _view(Vector2(table, (sits + 0.8 - hollow) * 0.5), sits + hollow + 0.9, 1.3, -0.8 + 1.2 * smoothstep(0.0, 30.0, _for))
 			v[ANGLE] = 38.0
-			v[DEPTH] = -0.35
+			v[DEPTH] = -2.45
 			v[BLUR] = 1.0
 		&"gaze":
-			v = _view(Vector2(_between(him), 0.42), all * 0.8, 0.3, 0.0)
-			v[DEPTH] = -1.0
+			v = _view(Vector2(_between(him), 1.25), all * 0.8, 0.8, 0.0)
+			v[DEPTH] = -4.0
 			v[BLUR] = 0.6
 		&"window":
 			# He stands at one end and the empty chair at the other; the camera does not go with him.
-			v = _view(Vector2(lerpf(table, him, 0.4), 0.45), all * 0.86, 0.1, -0.5)
-			v[Y] -= 0.25 * smoothstep(2.0, 14.0, _for)
+			v = _view(Vector2(lerpf(table, him, 0.4), 1.5), all * 0.86, 0.3, -1.1)
+			v[DEPTH] = -5.6
+			v[Y] -= 0.45 * smoothstep(2.0, 14.0, _for)
 			v[BLUR] = 0.3
 		&"push":
 			var k := _pushed()
-			v = _view(Vector2(lerpf(_between(him), him, k * 0.6), lerpf(0.3, (sits + 0.25 - hollow) * 0.5, k)), lerpf(all * 0.92, sits + hollow + 0.42, k), lerpf(-0.2, -0.1, k), 0.0)
+			v = _view(Vector2(lerpf(_between(him), him, k * 0.6), lerpf(1.6, (sits + 0.6 - hollow) * 0.5, k)), lerpf(all * 0.94, sits + hollow + 0.7, k), lerpf(0.3, -0.5, k), 0.0)
 			# The lens opens while the camera comes nearer: he stays as large as he was, and the room goes away behind him.
 			v[ANGLE] = lerpf(FOV, 44.0, k)
-			v[DEPTH] = -1.0
+			v[DEPTH] = -3.5
 			v[BLUR] = 0.4 + 0.6 * k
 		&"under":
-			var wide := maxf(hollow + 0.75, (_last() + 2 - _first()) * board * 1.12 / _aspect())
-			v = _view(Vector2(_between(him), wide * 0.5 - hollow * 1.1), wide, -hollow * 0.5 - wide * 0.5 + hollow * 0.7, 0.0)
+			var wide := maxf(hollow + 1.7, (_last() + 2 - _first()) * BOARD * 1.1 / _aspect())
+			v = _view(Vector2(_between(him), wide * 0.5 - hollow * 1.05), wide, hollow * 1.05 - wide * 0.5 - hollow * 0.6, 0.0)
 			v[ANGLE] = 46.0
-			v[DEPTH] = -1.6
+			v[DEPTH] = -3.2
 			v[BLUR] = 0.8
 		&"rise":
-			v[LIFT] = 0.3
+			v[LIFT] = 0.6
 		&"left":
 			var glass := spot(&"glass")
-			v = _view(Vector2(glass.x, 0.12), all * 0.6, 0.35, 0.0)
-			v[DEPTH] = -0.4
+			v = _view(Vector2(glass.x, 0.35), all * 0.6, 0.8, 0.0)
+			v[DEPTH] = -2.6
 			v[BLUR] = 1.0
 		&"door":
-			v = _view(Vector2(him + board * 2.0, 0.4), all * 0.8, -0.3, 0.3)
+			v = _view(Vector2(him + 2.0, 1.3), all * 0.84, -0.6, 0.6)
+			v[DEPTH] = -5.6
 	return v
 
 
 func _view(at: Vector2, tall: float, lift: float, side: float) -> PackedFloat64Array:
-	return PackedFloat64Array([at.x, at.y, tall, lift, side, FOV, -1.4, 0.0])
+	return PackedFloat64Array([at.x, at.y, tall, lift, side, FOV, -9.0, 0.0])
 
 
 ## Between him and the three of them.
@@ -501,9 +546,9 @@ func _must(ahead: float, reached := false) -> PackedVector3Array:
 		if _needs[i] > 0.0 and (_inside[i] or not reached):
 			list.append_array(_lies(i))
 	for more: float in ([0.0, _walks * ahead] if ahead > 0.0 else [0.0]):
-		var x := board_at(clampf(_visit.officer.board + more, 0.0, 13.0)).x
-		list.append(Vector3(x - 0.28, 0.0, 0.0))
-		list.append(Vector3(x + 0.28, 0.38, 0.0))
+		var at := _boots(more)
+		list.append(at + Vector3(-0.4, 0.0, 0.3))
+		list.append(at + Vector3(0.4, 0.7, 0.0))
 	return list
 
 
@@ -540,7 +585,7 @@ func _room_left(v: PackedFloat64Array) -> float:
 			points.append_array(_lies(i))
 	for p in points:
 		var n := _project(v, p)
-		least = minf(least, minf(minf(n.x - (open.position.x * 2.0 - 1.0), open.end.x * 2.0 - 1.0 - n.x), minf(n.y - (1.0 - open.end.y * 2.0), 1.0 - open.position.y * 2.0 - n.y)))
+		least = minf(least, minf(minf(n.x - (pane.position.x * 2.0 - 1.0), pane.end.x * 2.0 - 1.0 - n.x), minf(n.y - (1.0 - pane.end.y * 2.0), 1.0 - pane.position.y * 2.0 - n.y)))
 	return least
 
 
@@ -570,7 +615,7 @@ func _put(v: PackedFloat64Array) -> void:
 
 # ---- time, light and edges ----
 
-func _time(dt: float, calm: bool) -> void:
+func _time(dt: float) -> void:
 	var want := 1.0
 	if not calm and shot == &"push":
 		want = lerpf(1.0, 0.86, _pushed())
@@ -579,18 +624,23 @@ func _time(dt: float, calm: bool) -> void:
 	pace = move_toward(pace, want, dt * 0.4)
 
 
-func _light(dt: float, calm: bool) -> void:
+func _light(dt: float) -> void:
 	var looking := _gazes() and not calm
 	if looking:
-		_glint.position = _gaze_at + Vector3(0, 0.2, 0.45)
+		_glint.position = _gaze_at + Vector3(0, 0.4, 0.9)
 	_glint.light_energy = move_toward(_glint.light_energy, 0.55 if looking else 0.0, dt * 0.3)
 	_glint.visible = _glint.light_energy > 0.0
 	if _ended == &"found" and _visit:
-		_fall.position = Vector3(_between(board_at(_visit.officer.board).x), -0.02, -0.35)
+		_fall.position = Vector3(_between(_boots().x), -0.1, LIE + 0.1)
 		_fall.spot_range = hollow * 4.0
 		_fall.light_energy = 7.0 * _ease((_since - 0.4) / 2.4)
 		black = clampf((_since - 4.5) / 2.0, 0.0, 1.0)
 	_fall.visible = _fall.light_energy > 0.0
+	if room and "still" in room:
+		# At the turn the clock seems to stop, and the lamp loses its warmth. When he gets up, both come back.
+		var stopped := 1.0 if _visit and _beat in [&"turn", &"table"] else 0.0
+		room.set("still", move_toward(room.get("still"), stopped, dt * 0.5))
+		room.set("cold", move_toward(room.get("cold"), stopped, dt * 0.16))
 	_grade()
 
 
@@ -613,7 +663,7 @@ func _grade() -> void:
 
 
 ## The dark around what matters. While they hold their breath it closes until only they and his boots are left.
-func _edge(dt: float, calm: bool) -> void:
+func _edge(dt: float) -> void:
 	var holding := false
 	var left_over := 1.0
 	if _visit:
@@ -637,7 +687,7 @@ func _edge(dt: float, calm: bool) -> void:
 	var push := _pushed() if shot == &"push" and not calm else 0.0
 	var base := 0.0 if _visit == null else (0.25 if calm else 0.5 + 0.25 * push)
 	_dark = lerpf(_dark, lerpf(base, 0.62 if calm else 0.93, shut), 1.0 - exp(-dt * 3.0))
-	var want := Rect2(open.position + open.size * 0.1, open.size * 0.8)
+	var want := Rect2(pane.position + pane.size * 0.1, pane.size * 0.8)
 	if shut > 0.01:
 		var close := _around(false)
 		want = Rect2(want.position.lerp(close.position, shut), want.size.lerp(close.size, shut))
@@ -663,9 +713,9 @@ func _around(face: bool) -> Rect2:
 	for i in _needs.size():
 		points.append_array(_lies(i))
 	if points.is_empty():
-		return open
+		return pane
 	if face:
-		points.append(Vector3(board_at(_visit.officer.board).x, sits + 0.35, -0.7))
+		points.append(Vector3(_boots().x, sits + 0.7, SEAT))
 	var a := Vector2(INF, INF)
 	var b := Vector2(-INF, -INF)
 	for p in points:
