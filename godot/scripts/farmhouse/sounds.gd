@@ -11,37 +11,42 @@ extends Node
 ##   evening()              the kitchen before he comes, while the farmer works. job(id), point(board)
 ##   dawn()                 the morning after
 ##
-## From the Visit come: boots, from where officer and farmer are; chairs and the pipe, from the poses (POSES); the pen, from each
+## heard("key") is the whole fall of the watch key, KEY; its parts have names of their own too. The watch ticks from the moment he
+## winds it until the turn: it outlives the clock by three seconds, and then he shuts it.
+##
+## From the Visit come: boots, from where officer and farmer are; chairs and the watch, from the poses (POSES); the pen, from each
 ## note; breath, from the three; and with heard(kind, board, loud) everything that has a name in KINDS. Unknown names are silent.
 
 const DIR := "res://assets/audio/farm/"
+## "crack": his breath between the boards, heard from below only.
 ## How many there are of each, how loud, and where one hears it. "both": a file for above and one for below. "room": above, and dull
 ## from below. "folk": under the floor, by one of the three. "self": in one's own head, whatever else is taken away.
 const KINDS := {
 	"boot": [6, -3.0, "both"], "slipper": [4, -13.0, "both"], "creak": [2, -4.0, "both"], "chair": [2, -5.0, "both"],
-	"glass": [2, -6.0, "both"], "match_drop": [1, -9.0, "both"], "table": [1, 0.0, "both"],
+	"glass": [2, -6.0, "both"], "key_ring": [1, -6.0, "both"], "key_roll": [1, -7.0, "both"], "knee": [1, -4.0, "both"], "table": [1, 0.0, "both"],
 	"milk": [1, -9.0, "room"], "pen": [3, -5.0, "room"], "pen_down": [1, -8.0, "room"], "book_open": [1, -12.0, "room"],
-	"book_shut": [1, -8.0, "room"], "puff": [2, -14.0, "room"], "tamp": [1, -14.0, "room"], "gloves": [1, -11.0, "room"],
+	"book_shut": [1, -8.0, "room"], "wind": [1, -12.0, "room"], "watch_open": [1, -13.0, "room"], "watch_shut": [1, -4.0, "room"], "crack": [2, -5.0, "crack"],
+	"gloves": [1, -11.0, "room"],
 	"swallow": [2, -14.0, "room"], "laugh": [2, -9.0, "room"], "coat": [1, -14.0, "room"], "mat": [1, -9.0, "room"],
 	"door_knock": [1, -3.0, "room"], "door_open": [1, -8.0, "room"], "door_shut": [1, -4.0, "room"], "cup": [2, -11.0, "room"],
 	"nail": [1, -5.0, "room"], "rug": [1, -8.0, "room"], "sweep": [1, -12.0, "room"], "blanket": [1, -12.0, "room"],
 	"board_lift": [1, -4.0, "room"], "hum": [1, -13.0, "room"], "hum_slow": [1, -16.0, "room"], "hum_last": [1, -13.0, "room"],
 	"clock_warns": [1, -9.0, "room"],
 	"calm": [2, -20.0, "folk"], "short": [2, -17.0, "folk"], "tickle": [1, -10.0, "folk"], "cough": [1, -1.0, "folk"],
-	"cough_swallowed": [1, -9.0, "folk"], "sob": [2, -9.0, "folk"], "hands": [2, -13.0, "folk"], "shift": [3, -13.0, "folk"],
+	"cough_swallowed": [1, -9.0, "folk"], "sob": [2, -9.0, "folk"], "hands": [2, -13.0, "folk"], "shift": [3, -13.0, "folk"], "key_ping": [1, -9.0, "folk"],
 	"breath_in": [2, -10.0, "self"], "breath_out": [2, -13.0, "self"], "breath_burst": [1, -2.0, "self"], "dust": [3, -19.0, "self"],
 	"light": [1, -5.0, "self"], "morning_after": [1, -9.0, "self"],
 }
 ## What others may call them.
-const ALSO := {"step": "boot", "glass_down": "glass", "match": "match_drop", "chair_scrape": "chair", "gasp": "breath_burst", "pour": "milk",
-	"door": "door_open", "knock": "door_knock", "wipe": "mat", "pipe": "tamp", "table_move": "table", "write": "pen"}
+const ALSO := {"step": "boot", "glass_down": "glass", "chair_scrape": "chair", "gasp": "breath_burst", "pour": "milk",
+	"door": "door_open", "knock": "door_knock", "wipe": "mat", "kneel": "knee", "watch_close": "watch_shut", "table_move": "table", "write": "pen"}
 ## What somebody makes heard by beginning to do something: after so many seconds, that.
 const POSES := {
 	&"sit": [[0.0, "chair"], [0.35, "coat"]], &"stand": [[0.0, "chair"], [0.1, "coat"]], &"wipe": [[0.0, "mat"]],
-	&"pipe": [[0.2, "tamp"], [2.4, "puff"], [5.0, "puff"]], &"gloves": [[0.0, "gloves"]], &"drink": [[0.4, "swallow"], [1.3, "swallow"]],
+	&"wind": [[0.0, "watch_open"], [0.7, "wind"]], &"kneel": [[0.0, "knee"]], &"gloves": [[0.0, "gloves"]], &"drink": [[0.4, "swallow"], [1.3, "swallow"]],
 	&"notebook": [[0.0, "book_open"]], &"pour": [[0.0, "milk"]],
 }
-const LOOPS := {"rain": "Rain", "stove": "Stove", "clock": "Clock", "kettle": "Kettle", "kettle_sings": "Kettle Sings", "ears": "Ears", "note": "Low Note"}
+const LOOPS := {"rain": "Rain", "stove": "Stove", "clock": "Clock", "kettle": "Kettle", "kettle_sings": "Kettle Sings", "ears": "Ears", "watch": "Watch", "note": "Low Note"}
 const JOBS := {"nail": "nail", "rug": "rug", "table": "table", "tidy": "cup", "sawdust": "sweep", "blanket": "blanket", "move": "shift"}
 const THREE := ["Folk 1", "Folk 2", "Folk 3"]
 const THROUGH_WOOD := 430.0
@@ -50,6 +55,8 @@ const AGAIN := 0.25 ## The same within this time is one sound told twice.
 const NOTE_FROM := 40.0 ## The low note begins here, so softly that nobody can say when.
 const NOTE_WHOLE := 190.0
 const LIFT := 2.0
+const KEY := [[0.0, "key_ring"], [0.55, "key_roll"], [6.6, "key_ping"]] ## It rolls for more than four seconds, and then for a while there is nothing.
+const WATCH_ALONE := 4.0
 const LONG_BREATH := 6.2 ## Held for longer than this, letting go is loud.
 
 var below := 0.0
@@ -76,6 +83,8 @@ var _tickled: Array[bool] = [false, false, false]
 var _sing := 0.0
 var _boiling := false
 var _hummed := false
+var _ticking := false
+var _crack_in := 0.0
 var _clock_stops := -1.0
 var _present := false
 var _turned := false ## The low note has said what it had to say.
@@ -137,7 +146,7 @@ func evening() -> void:
 	_forget()
 	_present = true
 	for file: String in _loops:
-		if not _loops[file].playing:
+		if file != "watch" and not _loops[file].playing:
 			_loops[file].play()
 
 
@@ -163,6 +172,7 @@ func _forget() -> void:
 	_later.clear()
 	_held = 0.0
 	_hummed = false
+	_ticking = false
 	_boiling = false
 	_sing = 0.0
 	_clock_stops = -1.0
@@ -211,6 +221,10 @@ func heard(kind: StringName, board: float, loud: float) -> void:
 		_boiling = key == "kettle"
 		_sing = 4.0 if _boiling else 0.0
 		return
+	if key == "key":
+		for part: Array in KEY:
+			_after(part[0], part[1])
+		return
 	if not KINDS.has(key) or key == "boot" or key == "slipper": # those come from where somebody walks
 		return
 	var db := linear_to_db(clampf(loud, 0.1, 1.0))
@@ -220,6 +234,8 @@ func heard(kind: StringName, board: float, loud: float) -> void:
 		_two(key, "My" if _near_farmer(board) else "His", db)
 	elif KINDS[key][2] == "folk":
 		_one_of_three(key, _who(board), db)
+	elif KINDS[key][2] == "crack":
+		_say(key, "His Down", db)
 	else:
 		_say(key, "Farm Room" if KINDS[key][2] == "room" else "Effects", db)
 
@@ -248,9 +264,9 @@ func _on_noted(_note: Dictionary) -> void:
 
 
 func _on_beat(id: StringName) -> void:
-	if "pipe" in id and not _hummed: # he is content, and it is the worst thing one can hear
+	if ("watch" in id or "window" in id) and not _hummed: # he is content, and it is the worst thing one can hear
 		_hummed = true
-		_after(5.5, "hum")
+		_after(1.0, "hum")
 	elif "leave" in id:
 		_after(2.0, "hum_slow")
 	elif "turn" in id: # an old clock gives a creak before it strikes. This one does not strike
@@ -265,6 +281,8 @@ func _on_turned() -> void:
 	_turned = true
 	_later.clear()
 	_say("pen_down", "Farm Room", 2.0)
+	if _ticking:
+		_after(WATCH_ALONE, "watch_shut")
 
 
 func _on_ended(how: StringName) -> void:
@@ -343,7 +361,13 @@ func _process(dt: float) -> void:
 	for due: Array in _later.duplicate():
 		if _clock >= due[0]:
 			_later.erase(due)
-			_say(due[1], "Farm Room" if KINDS[due[1]][2] == "room" else "Effects", due[2])
+			if due[1] == "watch_shut": # while the breath is held too: this one is meant to be heard
+				_ticking = false
+				_say("watch_shut", "Effects")
+			elif due[1] == "dust":
+				_say("dust", "Effects", due[2])
+			else:
+				heard(due[1], visit.officer.board if visit else ear, db_to_linear(due[2]))
 	if visit:
 		_follow("officer", "His", "boot")
 		_follow("farmer", "My", "slipper")
@@ -368,6 +392,11 @@ func _follow(who: String, whose: String, foot: String) -> void:
 		_boards[who] = board
 	if one.pose != _poses[who]:
 		if _poses[who] != &"":
+			if one.pose == &"wind":
+				_ticking = true
+				_crack_in = 0.0
+			elif one.pose == &"kneel":
+				_crack_in = 1.6
 			for part: Array in POSES.get(one.pose, []):
 				if KINDS[part[1]][2] == "both":
 					_two(part[1], whose, 0.0 if who == "officer" else -4.0)
@@ -377,6 +406,11 @@ func _follow(who: String, whose: String, foot: String) -> void:
 
 
 func _breathe(dt: float) -> void:
+	if visit.officer.pose == &"kneel": # his face is at the crack
+		_crack_in -= dt
+		if _crack_in <= 0.0:
+			_crack_in = randf_range(3.2, 3.8)
+			_say("crack", "His Down")
 	var holding := false
 	var folk: Array = visit.folk
 	var beds := _beds()
@@ -432,6 +466,8 @@ func _levels(dt: float) -> void:
 		_sing -= dt
 	_go("Kettle", -13.0 if there else AudioBuses.SILENT, dt, 60.0)
 	_go("Kettle Sings", -5.0 + 13.0 * below if there and _sing > 0.0 else AudioBuses.SILENT, dt, 45.0)
+	_wind_watch()
+	_go("Watch", (-13.0 if silent else -19.0) if _ticking else AudioBuses.SILENT, dt, 60.0 if _ticking else 900.0)
 	_go("Ears", -17.0 if _held > 0.0 else AudioBuses.SILENT, dt, 120.0)
 	var t: float = visit.t if visit else 0.0
 	var deep := clampf((t - NOTE_FROM) / (NOTE_WHOLE - NOTE_FROM), 0.0, 1.0)
@@ -451,6 +487,18 @@ func _go(bus: String, db: float, dt: float, speed: float = 240.0) -> void:
 		from = -60.0
 	_db[bus] = move_toward(from, db, dt * speed)
 	AudioBuses.fade(bus, _db[bus])
+
+
+## The watch begins on a tick of the clock: for a while they go almost together, then they come apart.
+func _wind_watch() -> void:
+	var p := _loops.watch
+	if not _ticking:
+		if p.playing and _db["Watch"] <= AudioBuses.SILENT:
+			p.stop()
+	elif not p.playing:
+		var since := fposmod(_loops.clock.get_playback_position() - 0.25, 1.0)
+		if since < 0.05 or not _loops.clock.playing:
+			p.play(since if _loops.clock.playing else 0.0)
 
 
 ## Between two ticks, so that nothing is cut: there is a tock, and then there is not another one.
