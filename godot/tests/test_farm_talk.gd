@@ -98,6 +98,9 @@ func _rules() -> void:
 	for n in 60:
 		live = visit.new(place.new_game(), n)
 		live.spoke.connect(func(id: StringName) -> void: ok(FarmTalk.line(id) != "", "%s was said" % id))
+		live.heard.connect(func(_kind: StringName, _board: int, _loud: float) -> void:
+			if live.has_method("covered_by") and live.covered_by() != &"":
+				ok(FarmTalk.of("covers", live.covered_by()) != "", "%s covers a cough, and says so" % live.covered_by()))
 		live.noted.connect(func(what: Dictionary) -> void:
 			kinds[str(what.id)] = true
 			ok(FarmTalk.note(what) != "" and FarmTalk.why(what) != "", "%s was written down" % what))
@@ -108,6 +111,8 @@ func _rules() -> void:
 				live.answer(dice.randi() % live.answers.size())
 			live.step(0.1, live.listening != &"" and n % 3 > 0)
 		ok(live.over != &"" and _d.ends.has(str(live.over)), "it ends")
+	for kind: String in ["knock", "chair", "pump", "rain", "kettle", "laugh", "poke", "scrape", "wire", "glass", "watch"]:
+		ok(_d.covers.has(kind), "%s covers something, and says so" % kind)
 	note("he wrote down: %s" % ", ".join(kinds.keys()))
 
 
@@ -208,6 +213,18 @@ func _lessons() -> void:
 	ok(l.visiting(0.1, false, 0.5, true, 0.4, "Space").get("key") == FarmLessons.LET_GO, "too late, so it is said again")
 	l.visiting(0.1, false, 0.5, false, 0.3, "Space")
 	ok(l.visiting(0.1, false, 0.5, true, 0.2, "Space").is_empty(), "and then no more")
+	l.happened(&"cough", false)
+	ok(l.visiting(0.1, false, 0.0, false, 1.0, "Space").is_empty(), "a cough that is heard is no lesson in noises")
+	l.happened(&"cough", true)
+	ok(l.visiting(0.1, false, 0.0, false, 1.0, "Space").get("key") == FarmLessons.COVERS, "nobody heard it, and why")
+	for i in 80:
+		l.visiting(0.1, false, 0.0, false, 1.0, "Space")
+	l.happened(&"cough", true)
+	ok(l.visiting(0.1, false, 0.0, false, 1.0, "Space").is_empty(), "said once")
+	l.happened(&"gasp", true)
+	ok(l.visiting(0.1, false, 0.0, false, 1.0, "Space").is_empty(), "nobody heard that one")
+	l.happened(&"gasp", false)
+	ok(l.visiting(0.1, false, 0.0, false, 1.0, "Space").get("key") == FarmLessons.TOO_LATE, "too late is heard")
 	Journal.part("taught").clear()
 	Journal.part("taught").merge(had)
 	Progress.off = off

@@ -276,6 +276,7 @@ func begin_visit() -> void:
 	visit.noted.connect(func(_n: Dictionary) -> void: hud.show_notes(visit))
 	visit.ended.connect(_on_ended)
 	_lesson = FarmLessons.new()
+	visit.heard.connect(func(kind: StringName, _board: int, _loud: float) -> void: _lesson.happened(kind, visit.cover >= Visit.COVERS))
 	room.show_state(state)
 	_lit(0.0)
 	lens.begin(visit)
