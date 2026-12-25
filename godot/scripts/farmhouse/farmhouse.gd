@@ -30,6 +30,8 @@ var _mouse_breath := false
 var _pick := 0
 var _over_for := 0.0
 var _says := ""
+var _mouse_was := Vector2.INF ## Only a mouse that moves takes the aim from the keys.
+var _ear := -1 ## The board from which he is shown to listen, or -1.
 var _lesson := FarmLessons.new()
 
 
@@ -82,6 +84,7 @@ func _connect() -> void:
 	hud.restart_pressed.connect(restart)
 	hud.come_pressed.connect(begin_visit)
 	hud.line_pointed.connect(point)
+	hud.answer_pointed.connect(func(i: int) -> void: _pick = i)
 	hud.answer_picked.connect(answer)
 	hud.go_pressed.connect(_on_go)
 	hud.other_pressed.connect(_on_other)
@@ -241,7 +244,7 @@ func refresh() -> void:
 	var what := ""
 	match j.job:
 		FarmPlace.Job.TIDY:
-			what = FarmTalk.of("clues", at) + ". "
+			what = FarmTalk.of("clues", at) + ". " if at != &"" else ""
 		FarmPlace.Job.BLANKET:
 			what = FarmTalk.of("folk", FarmPlace.FOLK[at].id) + ". "
 		FarmPlace.Job.MOVE:
@@ -392,7 +395,9 @@ func _process(dt: float) -> void:
 				if _over_for > 2.0 and not hud.card.visible:
 					_open_result()
 			&"build":
-				var b := room.board_at(get_viewport().get_mouse_position()) if get_viewport().gui_get_hovered_control() == null else -1
+				var mouse := get_viewport().get_mouse_position()
+				var b := _hover if mouse == _mouse_was else room.board_at(mouse) if get_viewport().gui_get_hovered_control() == null else -1
+				_mouse_was = mouse
 				if b != _hover:
 					_hover = b
 					_says = ""
@@ -410,6 +415,10 @@ func _show(dt: float) -> void:
 			room.kettle_boils = move_toward(room.kettle_boils, 1.0 if visit.kettle else 0.4, dt * 0.4)
 			room.still = 0.0 if visit.clock_runs else 1.0
 			room.key = visit.key
+			var ear := roundi(visit.officer.board) if visit.listening != &"" and visit.reach < FarmState.BOARDS and phase == &"visit" else -1
+			if ear != _ear:
+				_ear = ear
+				room.show_ear(ear, visit.reach)
 			_lit(1.0 if visit.beat in [&"turn", &"table"] else float(visit.officer.mood) * 0.5)
 			sounds.below = clampf(inverse_lerp(1.6, -0.5, lens.camera.position.y), 0.0, 1.0)
 			sounds.ear = visit.officer.board

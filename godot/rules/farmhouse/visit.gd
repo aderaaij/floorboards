@@ -15,20 +15,23 @@ signal turned
 signal ended(how: StringName)
 
 const LINES := 3 ## This many notes, and the turn goes wrong.
-const REACH := 3 ## When he listens, he hears a breath this many boards away. In the turn: everywhere.
+const REACH := 2 ## He hears a breath, or a cough in a blanket, up to this many boards from the one he stands on, which is 0. With two whole
+## boards between him and them he does not. In the turn he hears everywhere. Counted by FarmState.far, here, in the plan and in the picture.
 const RING := 9.0
 const RING_CALM := 15.0
 const BREATH := 7.0 ## Seconds that it can be held.
-const RECOVER := 0.17 ## Of a whole breath, per second. Under cover they can gulp.
+const RECOVER := 0.2 ## Of a whole breath, per second. Under cover they can gulp.
 const GULP := 0.36
-const SHORT := 0.12 ## Let go with less than this, and it is heard.
+const SHORT := 0.12 ## Let go with less than this, and it is heard. The line on the bar.
+const SWALLOW := 0.06 ## What it costs to hold back a cough,
+const AIR := 0.24 ## but it never leaves less than this: two coughs on one breath can always be got through.
 const COVERS := 0.6 ## As loud as this, and they clear their throats by themselves.
 const COMING := 0.6 ## From here on a cough is on its way, and it takes at least three seconds.
 const FASTEST := 0.13
 const WARNING := 3.0 ## Before he listens he goes still.
 const OPEN := 0.8 ## Seconds of breathing before he hears it: time to press the key.
-const UNDER_WOOL := 0.32 ## How loud a cough is into a blanket: from three boards away he does not hear it.
-const PATIENT := 0.1 ## So much slower a cough comes while there is something new to read.
+const UNDER_WOOL := 0.4 ## How loud a cough is into a blanket. Further away than REACH he does not hear it.
+const PATIENT := 0.3 ## While there is something new to read all goes slower under the floor: coughs, breath spent and breath won back.
 const PACE := 1.0 ## Boards per second.
 const SMALL := 2 ## Which of the three is the child.
 const NEAR: Array[float] = [1.0, 0.72, 0.38, 0.14, 0.0]
@@ -67,7 +70,7 @@ var glass := false ## He has something to put down.
 var key: StringName = &"his" ## The small key of his watch: his, rolls, below, rug, up (on the floor again), or back, with him.
 var clock_runs := true ## The farmer's clock. It stops at the turn, and earlier when its own key was given away.
 var reads := Callable() ## The ids of the answers to the seconds it takes to read them all. Until then the ring stays open.
-var reading := 0.0 ## Seconds that are left of it. He is patient then, and so are they: coughs come slower.
+var reading := 0.0 ## Seconds that are left of it. He is patient then, and under the floor all goes slower.
 var times := Callable() ## A line's id to the seconds it takes to read. The words are not known here; without it every line is as long.
 var calm := false ## Set before the first step: longer rings.
 var known: Dictionary = {} ## Lines that were heard in an earlier try: he says them faster. id -> true
@@ -90,8 +93,12 @@ var _last_heard := -9.0
 var _breath_told := false
 var _open_for := 0.0
 var _done := false ## After the turn nothing is written down any more.
+var caught := false ## The third line is written. Nothing counts any more, and he hears nothing new.
+var _hurried := false
+var _quick := false ## He has been seen coming in before: until he sits.
 var _poked := false
 var _talks_till := 0.0
+var _cover_kind: StringName = &""
 
 
 func _init(state_: FarmState, seed_: int = 0) -> void:
@@ -504,13 +511,18 @@ func creaked(board: int) -> int:
 
 ## The third line. He finishes nothing any more: he sits down where he sat, and the pen lies still.
 func _caught() -> void:
+	caught = true
+	holding = false
+	noise = 0.0
 	answers = []
 	question = &""
 	listening = &""
 	_chores = []
 	_chore = {}
 	_act = {}
-	_acts = [_pose(&"write", 1.6, &"notebook"), _walk(state.his_chair()), _beat(&"turn"), _call(func() -> void: turned.emit()), _pose(&"pen_down", 3.0, &"farmer"),
+	_acts = [_pose(&"write", 1.6, &"notebook"), _walk(state.his_chair()), _beat(&"turn"), _call(func() -> void:
+			clock_runs = false
+			turned.emit()), _pose(&"pen_down", 3.0, &"farmer"),
 		_say(&"turn"), _pose(&"lean", 3.0, &"floor"), _beat(&"table"), _say(&"found"), _pose(&"point", 5.0, &"floor"), {"do": &"over", "how": &"found"}]
 
 
@@ -544,7 +556,45 @@ func step(dt: float, hold_: bool) -> void:
 		_tick(d, hold_)
 
 
+## Who has seen him come in before does not have to watch him wipe his boots again.
+func _hurry() -> void:
+	if not known.keys().any(func(k: StringName) -> bool: return String(k).begins_with("greet_")):
+		return
+	for a in _acts:
+		if a.do == &"ask":
+			break
+		if a.has("secs"):
+			a.secs *= 0.3
+	_quick = true
+
+
+## Does anything still count? Not after the third line, and not when the turn is over.
+func counts() -> bool:
+	return not caught and not _done and over == &""
+
+
+## Would he hear a cough of this one, if it came now?
+func hears(i: int) -> bool:
+	var loud := UNDER_WOOL if state.blankets[i] else 0.85
+	if state.blankets[i] and state.far(i, officer.board) > REACH:
+		return false
+	return officer.pose != &"outside" and loud * (1.0 - 0.05 * state.far(i, officer.board)) > maxf(cover, 0.28)
+
+
+## The noise that covers a cough now, or &"".
+func covered_by() -> StringName:
+	return _cover_kind if cover >= COVERS and counts() else &""
+
+
+## Are the words that were said last still to be read? A question stays until it is answered.
+func speaks() -> bool:
+	return t < _talks_till + 1.0 or not answers.is_empty() or _act.get("do", &"") == &"ask"
+
+
 func _tick(dt: float, hold_: bool) -> void:
+	if not _hurried:
+		_hurried = true
+		_hurry()
 	t += dt
 	_run_noises(dt)
 	_run_ring(dt)
@@ -567,7 +617,9 @@ func _run_noises(_dt: float) -> void:
 		if n.below:
 			noise = maxf(noise, loud)
 		else:
-			cover = maxf(cover, loud)
+			if loud > cover:
+				cover = loud
+				_cover_kind = n.kind
 
 
 func _run_ring(dt: float) -> void:
@@ -729,7 +781,7 @@ func _go(who: Dictionary, to: int, dt: float, his: bool) -> bool:
 		return true
 	var before := roundi(who.board)
 	who.pose = &"walk"
-	who.board = move_toward(who.board, float(to), dt * PACE * (1.0 if his else 1.3))
+	who.board = move_toward(who.board, float(to), dt * PACE * (1.3 if not his else 2.0 if _quick and beat in [&"arrive", &"sit"] else 1.0))
 	var now := roundi(who.board)
 	if now != before:
 		_tread(now, his)
@@ -773,6 +825,16 @@ func _listens(a: Dictionary, dt: float) -> bool:
 
 
 func _run_below(dt: float, hold_: bool) -> void:
+	if not counts():
+		holding = false
+		hold = minf(1.0, hold + dt * RECOVER)
+		for f in folk:
+			f.cough = maxf(0.0, f.cough - dt)
+			f.breath = hold
+			f.state = &"calm"
+		return
+	if reading > 0.0 and not answers.is_empty():
+		dt *= PATIENT
 	var was := holding
 	holding = hold_ and not _winded and hold > 0.0
 	if holding:
@@ -793,7 +855,7 @@ func _run_below(dt: float, hold_: bool) -> void:
 		var who := FarmPlace.FOLK[i]
 		var far := state.far(i, officer.board) if officer.pose != &"outside" else 9.0
 		var near := lerpf(NEAR[mini(int(far), 4)], NEAR[mini(int(far) + 1, 4)], far - floorf(far))
-		f.cough += dt * minf(FASTEST, (who.dust + who.fear * near) * (1.0 + 0.5 * float(officer.mood))) * (PATIENT if reading > 0.0 and not answers.is_empty() else 1.0)
+		f.cough += dt * minf(FASTEST, (who.dust + who.fear * near) * (1.0 + 0.5 * float(officer.mood)))
 		if cover >= COVERS and not holding and f.cough >= 0.35:
 			heard.emit(&"cough", state.folk[i], 0.2)
 			log_.append([t, "cleared", f.id])
@@ -801,11 +863,15 @@ func _run_below(dt: float, hold_: bool) -> void:
 		elif f.cough >= 1.0:
 			if holding: # swallowed. It comes back
 				f.cough = 0.35
-				hold = maxf(0.01, hold - 0.06)
+				hold = maxf(AIR, hold - SWALLOW)
 				log_.append([t, "swallowed", f.id])
 			else:
 				f.cough = 0.0
-				_from_below(&"cough", UNDER_WOOL if state.blankets[i] else 0.85, i)
+				if state.blankets[i] and not hears(i):
+					heard.emit(&"cough", state.folk[i], UNDER_WOOL) # only they hear it
+					log_.append([t, "muffled", f.id])
+				else:
+					_from_below(&"cough", UNDER_WOOL if state.blankets[i] else 0.85, i)
 				for j in folk.size():
 					if j != i and folk[j].cough < COMING:
 						folk[j].cough = minf(COMING, folk[j].cough + 0.08)

@@ -12,6 +12,9 @@ func run() -> bool:
 	_lost()
 	_scrapes()
 	_foretold()
+	_no_trap()
+	_end_counts_nothing()
+	_again()
 	return true
 
 
@@ -240,3 +243,137 @@ func _same() -> void:
 	var two := Bot.new().play(FarmPlace.new_game(), 5)
 	ok(one.log_ == two.log_ and one.over == two.over and one.t == two.t, "the same visit twice")
 	ok(one.over == &"found", "nothing done, and he finds them")
+
+
+# --- There is always a move that saves ----------------------------------------------------------------------------------------
+
+const HEARD: Array[StringName] = [&"cough", &"gasp", &"breath", &"light"]
+const AHEAD := 6.0 ## Seconds that a way out has to hold.
+
+var _next_look := 0.0
+var _tried := 0
+var _traps: Array[String] = []
+
+
+## Good and bad players, and everywhere on their way where it is tight: from there on, is there a way to hold and to let go so
+## that nothing is heard? Not asked of those who let the breath run below the line themselves: the line is on the bar for that.
+func _no_trap() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 31
+	for i in 500:
+		var b := Bot.new()
+		b.random = true
+		b.late = dice.randf_range(0.0, 1.2)
+		b.blind = dice.randf_range(0.0, 0.7)
+		b.always_holds = i % 10 == 0
+		_next_look = 0.0
+		b.begins = func(v: Visit) -> void: _v = v
+		b.each = _look_for_a_trap
+		b.play(some_evening(dice), i)
+	_v = null
+	print("   %d tight moments tried, %d without a way out" % [_tried, _traps.size()])
+	for t in _traps.slice(0, 8):
+		print("     ", t)
+	ok(_tried > 2500, "enough tight moments: %d" % _tried)
+	ok(_traps.is_empty(), "%d moments without a way out" % _traps.size())
+
+
+func _look_for_a_trap() -> void:
+	if _v.t < _next_look or not _v.counts() or (_v.hold < Visit.SHORT and not _v.winded()):
+		return
+	if _v.hold > 0.45 or not (_v.listening != &"" or _v.folk.any(func(f: Dictionary) -> bool: return f.cough > Visit.COMING)):
+		return
+	if _v.listening == &"now" and _v._open_for > Visit.OPEN - 0.25 and not _v._breath_told: # he went still 3.5 seconds ago, and nobody held anything
+		return
+	_next_look = _v.t + 0.4
+	_tried += 1
+	for first: float in [0.0, 0.2, 0.4, 0.7, 1.2]:
+		for down: bool in [true, false]:
+			for at: float in [0.97, 0.0, 0.92, 0.86]: # 0: a moment before it comes, however slowly it does
+				for open: float in [0.6, 0.3]:
+					for least: float in [0.14, 0.2]:
+						if _saves(first, down, at, open, least):
+							return
+	_traps.append("t %.1f %s %s hold %.2f coughs %.2f %.2f %.2f cover %.1f listens %s %.1f" % [_v.t, _v.beat, "holding" if _v.holding else "winded" if _v.winded() else "open", _v.hold,
+		_v.folk[0].cough, _v.folk[1].cough, _v.folk[2].cough, _v.cover, _v.listening, _v.listen_left])
+
+
+## Holds (or not) for the first seconds, then by a rule that a hand can follow: hold when a cough is at this point or when he has
+## listened for this long, let go when only so much is left.
+func _saves(first: float, down: bool, at: float, open: float, least: float) -> bool:
+	var v := _copy(_v)
+	var had := v.notes.size()
+	var hold := v.holding
+	var from := v.t
+	var was: Array[float] = [0.0, 0.0, 0.0]
+	while v.t - from < AHEAD and not (v._act.is_empty() and v._acts.is_empty()):
+		if v.t - from < first:
+			hold = down
+		else:
+			var cough := false
+			for i in 3:
+				var now: float = v.folk[i].cough
+				cough = cough or (v.hears(i) and (now >= at if at > 0.0 else now + maxf(0.0, now - was[i]) * 3.0 >= 1.0))
+				was[i] = v.folk[i].cough
+			if cough or (v.listening == &"now" and v._open_for >= open):
+				hold = true
+			elif hold and (v.hold <= least or v.listening != &"now"):
+				hold = false
+		if hold and v.hold < Visit.SHORT + 0.02 and not v.folk.any(func(f: Dictionary) -> bool: return f.cough > 0.95):
+			hold = false
+		v._tick(0.1, hold)
+		if v.notes.slice(had).any(func(n: Dictionary) -> bool: return n.id in HEARD):
+			return false
+	return true
+
+
+## The visit as it is, with what he does next, as far as it depends on no answer.
+func _copy(from: Visit) -> Visit:
+	var v := Visit.new(from.state, 0)
+	for what: String in ["t", "beat", "answer_left", "hold", "noise", "cover", "holding", "listening", "listen_left", "reach", "kettle", "glass", "clock_runs", "calm", "reading",
+			"question", "_act_for", "_winded", "_last_heard", "_breath_told", "_open_for", "_done", "_ring", "_hurried", "_quick", "_talks_till", "_cover_kind"]:
+		v.set(what, from.get(what))
+	v.officer = from.officer.duplicate()
+	v.farmer = from.farmer.duplicate()
+	v.folk = from.folk.duplicate(true)
+	v._noises = from._noises.duplicate(true)
+	v.answers = from.answers.duplicate(true)
+	v._act = from._act.duplicate(true)
+	v._chores = []
+	v._acts = []
+	for a in from._acts:
+		if not a.do in [&"pose", &"walk", &"say", &"listen", &"noise", &"beat"]:
+			break
+		v._acts.append(a.duplicate(true))
+	return v
+
+
+## After the third line nothing is heard, nothing grows, and the clock stands still when he says so.
+func _end_counts_nothing() -> void:
+	var b := Bot.new()
+	b.never_holds = true
+	b.never_answers = true
+	var bad := []
+	b.each = func() -> void:
+		var v := b.visit
+		if v.caught and (v.counts() or v.holding or v.listening != &"" or v.folk.any(func(f: Dictionary) -> bool: return f.state != &"calm") and v.t > v.notes[2].t + 0.2):
+			bad.append(v.t)
+		if v.beat == &"table" and v.clock_runs:
+			bad.append("the clock")
+	var v := b.play(FarmPlace.new_game(), 3)
+	ok(v.over == &"found" and v.caught, "found")
+	ok(bad.is_empty(), "after the third line: %s" % [bad.slice(0, 3)])
+
+
+## Whoever begins again is not kept waiting at the door.
+func _again() -> void:
+	var took := []
+	for known: Dictionary in [{}, {&"greet_1": true, &"sits_1": true, &"ask_alone_1": true, &"greet_2": true, &"sits_2": true, &"greet_3": true, &"sits_3": true}]:
+		var v := Visit.new(FarmPlace.new_game(), 1)
+		v.known = known
+		v.times = FarmTalk.time_of
+		while v.answers.is_empty() and v.t < 90.0:
+			v.step(0.1, false)
+		took.append(v.t)
+	print("   the first question after %.0f s, and after %.0f s in a retry" % took)
+	ok(took[1] < took[0] * 0.6, "a retry begins sooner: %s" % [took])

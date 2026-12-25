@@ -671,6 +671,10 @@ func point(beat: Dictionary) -> void:
 	_marks.show_beat(self, beat)
 
 
+func show_ear(at: int, far: int) -> void:
+	_marks.show_ear(self, at, far)
+
+
 func show_aim(boards: Array, below := false, good := true) -> void:
 	_marks.show_aim(boards, below, good)
 

@@ -47,7 +47,7 @@
 		],
 		"blanket": [
 			"Blanket",
-			"Give it to one of the three. Three boards away he does not hear their cough. The second one hangs over the chair, where he sees it"
+			"Give it to one of the three. With two boards between them and him, he does not hear their cough. The second one hangs over the chair, where he sees it"
 		],
 		"move": [
 			"Move",
@@ -887,5 +887,18 @@
 		"plan": "Point at a line. See where he will be",
 		"hold": "Hold {key}. All three hold their breath",
 		"let_go": "Let go in time, best under a noise"
+	},
+	"covers": {
+		"knock": "The knocking covers a cough",
+		"chair": "The chair covers a cough",
+		"pump": "The pump covers a cough",
+		"rain": "The rain covers a cough",
+		"kettle": "The kettle covers a cough",
+		"laugh": "His laugh covers a cough",
+		"poke": "The poker covers a cough",
+		"scrape": "The chair covers a cough",
+		"wire": "The wire covers a cough",
+		"glass": "The glass covers a breath",
+		"watch": "The watch covers a breath"
 	}
 }

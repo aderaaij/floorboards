@@ -8,6 +8,7 @@ signal restart_pressed
 signal come_pressed
 signal line_pointed(index: int) ## A line of the list, or -1.
 signal answer_picked(index: int)
+signal answer_pointed(index: int) ## The mouse has moved over it.
 signal go_pressed
 signal other_pressed
 signal menu_pressed
@@ -37,6 +38,7 @@ var hold: KeyButton
 var _title: Label
 var _words: Label
 var _minutes: Label
+var _left: Label
 var _tells: Label
 var _teach: Label
 var _teach_talk: Label
@@ -101,8 +103,8 @@ func _make_build() -> void:
 	build = _layer()
 	_minutes = _label("Sign", 64, build)
 	_minutes.position = Vector2(26, 6)
-	var m := _label("Quiet", 16, build, "minutes left\nthis evening")
-	m.position = Vector2(108, 28)
+	_left = _label("Quiet", 16, build)
+	_left.position = Vector2(108, 28)
 	_list = PaperSheet.new(Vector4(20, 14, 18, 16), PaperSheet.PLAIN)
 	build.add_child(_list)
 	_list.position = Vector2(20, 100)
@@ -150,7 +152,7 @@ func _make_build() -> void:
 	undo = _plain("Undo", right, func() -> void: undo_pressed.emit())
 	undo.tooltip_text = Keys.undo()
 	restart = _plain("Undo everything", right, func() -> void: restart_pressed.emit())
-	come = HoldButton.new("Open the door")
+	come = HoldButton.new("Hold to open the door")
 	come.closed = covered
 	come.pressed.connect(func() -> void: come_pressed.emit())
 	right.add_child(come)
@@ -194,6 +196,7 @@ func show_build(s: FarmState, job: int, tells: String, can_undo: bool, lesson :=
 	build.visible = true
 	talk.visible = false
 	_minutes.text = str(int(s.minutes_left))
+	_left.text = "%s left\nthis evening" % ("minute" if int(s.minutes_left) == 1 else "minutes")
 	_tells.text = tells
 	for i in jobs.size():
 		jobs[i].set_pressed_no_signal(i == job)
@@ -251,6 +254,9 @@ func _make_talk() -> void:
 	for i in 5: # the last one that is shown is to say nothing
 		var c := AnswerCard.new()
 		c.pressed.connect(func() -> void: answer_picked.emit(i))
+		c.gui_input.connect(func(e: InputEvent) -> void: # a mouse that only rests there has no say
+			if e is InputEventMouseMotion and (e as InputEventMouseMotion).relative != Vector2.ZERO:
+				answer_pointed.emit(i))
 		talk.add_child(c)
 		cards.append(c)
 	hold = KeyButton.new("Space", "Hold your breath, all of you")
@@ -282,11 +288,15 @@ func refresh_talk(v: Visit, at: int, dt: float) -> void:
 		if absf(him - (notebook.position.x + 150.0)) < 260.0 or notebook.position.y < 50.0:
 			notebook.position = Vector2(24.0 if him > size.x / 2 else size.x - 330.0, 64.0)
 	_said.text = FarmTalk.line(v.said.id)
-	_speech.visible = v.said.id != &""
+	_speech.visible = v.said.id != &"" and v.speaks()
 	_speech.reset_size()
 	_speech.position = Vector2(roundf((size.x - _speech.size.x) / 2.0), 14)
 	_who.text = "" if v.said.id == &"" else "He says" if v.said.who == &"officer" else "You say"
-	_hush.text = "He goes still" if v.listening == &"soon" else "He listens" if v.listening == &"now" else ""
+	var counts := v.counts()
+	marks.visible = counts
+	hold.visible = counts
+	var noisy := FarmTalk.of("covers", v.covered_by()) if v.covered_by() != &"" else ""
+	_hush.text = "" if not counts else noisy if noisy else "He goes still" if v.listening == &"soon" else "He listens" if v.listening == &"now" else ""
 	var n := v.answers.size()
 	var wide := AnswerCard.WIDE + 12.0
 	var all := wide * n + AnswerCard.QUIET
@@ -309,6 +319,9 @@ func refresh_talk(v: Visit, at: int, dt: float) -> void:
 				cards[i].fill(i + 1, FarmTalk.line(id), FarmTalk.does(id), ("" if again.is_empty() else "Board %d creaks a second time" % (again[0] + 1)) if lie == &"" else "Not now. She has to cough" if id == &"look_there" else "He has heard something" if word == "" else word + " says otherwise")
 	marks.ring = v.answer_left if n > 0 else 0.0
 	marks.ring_at = Vector2(size.x / 2 - all / 2.0 - 34.0, size.y - EARTH + 58)
+	var up := EARTH if n > 0 else 100.0 # over the answers, or over the word that he listens
+	_teach_talk.offset_top = -up - 40
+	_teach_talk.offset_bottom = -up - 12
 	marks.low = size.y - EARTH - 16.0 if n > 0 else INF
 
 

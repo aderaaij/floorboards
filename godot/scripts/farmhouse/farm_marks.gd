@@ -76,6 +76,24 @@ func show_aim(boards: Array, below: bool, good: bool) -> void:
 	_mesh(kit, _cold if good else _warm)
 
 
+## While he listens: the same frame under the floor as in the evening. far: Visit.reach. at -1: he does not.
+func show_ear(room: FarmRoom, at: int, far: int) -> void:
+	if _made:
+		_made.queue_free()
+		_made = null
+	if at < 0:
+		return
+	_made = Node3D.new()
+	add_child(_made)
+	_under = MeshKit.new()
+	var cold := MeshKit.new()
+	var warm := MeshKit.new()
+	_ear(room, cold, warm, at, far)
+	_mesh(_under, _dark)
+	_mesh(cold, _cold)
+	_mesh(warm, _warm)
+
+
 func _mesh(kit: MeshKit, mat: ShaderMaterial) -> void:
 	if kit.is_empty():
 		return

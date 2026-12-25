@@ -33,7 +33,7 @@ func fill(key_: int, says_: String, does_: String, against_: String) -> void:
 
 
 func _draw() -> void:
-	var lit := chosen or is_hovered()
+	var lit := chosen
 	PaperSheet.paint(self, Rect2(Vector2(0, 0 if lit else 4), size - Vector2(4, 8)), PaperSheet.FACE if lit else PaperSheet.DIM, key, PaperSheet.PLAIN)
 	var y := 0.0 if lit else 4.0
 	draw_string(GameTheme.SIGN, Vector2(14, y + 32), str(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, PaperSheet.INK)
