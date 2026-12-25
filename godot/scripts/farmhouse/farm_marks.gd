@@ -55,6 +55,27 @@ func show_beat(room: FarmRoom, beat: Dictionary) -> void:
 	_mesh(warm, _warm)
 
 
+## Where the chosen job would go: these boards of the floor, or, under them, whoever lies from this board on.
+func show_aim(boards: Array, below: bool, good: bool) -> void:
+	if _made:
+		_made.queue_free()
+		_made = null
+	if boards.is_empty():
+		return
+	_made = Node3D.new()
+	add_child(_made)
+	_under = MeshKit.new()
+	var kit := MeshKit.new()
+	var wide := boards.size() * 0.5
+	var x := FarmRoom.board_x(float(boards[0])) + wide - 0.5
+	if below:
+		_corners(kit, Vector3(x, FarmRoom.GROUND + 0.5, 0.04), Vector2(wide - 0.04, 0.46), Color.WHITE)
+	else:
+		_corners(kit, Vector3(x, 0.03, 0.05), Vector2(wide - 0.03, 0.2), Color.WHITE)
+	_mesh(_under, _dark)
+	_mesh(kit, _cold if good else _warm)
+
+
 func _mesh(kit: MeshKit, mat: ShaderMaterial) -> void:
 	if kit.is_empty():
 		return
