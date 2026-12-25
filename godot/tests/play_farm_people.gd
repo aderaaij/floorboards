@@ -49,6 +49,7 @@ func _run() -> void:
 		_key(how)
 	_apart()
 	_the_table()
+	_carry()
 	_morning()
 	print("CHECKED %d" % _checked)
 	quit()
@@ -260,6 +261,8 @@ func _apart() -> void:
 		var stood := ""
 		var guard := 0
 		var lets := false
+		var seen := false
+		var at_wall := true
 		while v.over == &"" and guard < 12000:
 			guard += 1
 			if not v.answers.is_empty() and v.answer_left < 0.86:
@@ -268,6 +271,9 @@ func _apart() -> void:
 			p.play(v, DT)
 			var a := p.officer.position
 			var b := p.farmer.position
+			if p.officer.visible != seen:
+				seen = p.officer.visible
+				at_wall = at_wall and a.z < -5.6
 			if p.officer.visible and a.distance_to(b) < least:
 				least = a.distance_to(b)
 				where = "%s %s / %s, he at %.1f %.1f, you at %.1f %.1f, table %d" % [v.beat, p.officer.pose_now, p.farmer.pose_now, a.x, a.z, b.x, b.z, s.table]
@@ -278,6 +284,7 @@ func _apart() -> void:
 			if p.farmer.pose_now == &"lets" and not lets:
 				lets = true
 				made_room += 1
+		ok(at_wall, "visit %d: he comes and goes behind the door, and nowhere else" % n)
 		ok(least > 0.68, "visit %d: not through each other: %.2f, %s" % [n, least, where])
 		ok(through < 0.1, "visit %d: not through the table: %.1f s, %s" % [n, through, stood])
 		p.free()
@@ -310,6 +317,60 @@ func _the_table() -> void:
 	p.free()
 
 
+## A kitchen with only a table in it, which goes where it is carried.
+class Bare extends Node3D:
+	var things := Things.new()
+	var bare := 0.0
+
+	func _init() -> void:
+		add_child(things)
+		things.add_child(things.table)
+
+
+class Things extends Node3D:
+	var table := Node3D.new()
+
+
+## Wherever it goes, and however fast, they have hold of it.
+func _carry() -> void:
+	for by: float in [3.0, -3.0]:
+		var v := Visit.new(FarmPlace.new_game(), 3)
+		v.times = FarmTalk.time_of
+		var room := Bare.new()
+		root.add_child(room)
+		var p := FarmPeople.new()
+		root.add_child(p)
+		p.open(room)
+		var home := float(v.state.table)
+		room.things.table.position = Vector3(home, 0, FarmPeople.TABLE_Z)
+		var after := 0.0
+		var guard := 0
+		var off := 0.0
+		var hands := 0.0
+		while after < 2.0 and guard < 12000:
+			guard += 1
+			if not v.answers.is_empty() and v.answer_left < 0.5:
+				v.answer(0)
+			v.step(DT, false)
+			p.play(v, DT)
+			if v.over != &"":
+				after += DT
+			if v.beat == &"table" and p._posed == &"point":
+				room.bare = smoothstep(0.8, 4.0, p._posed_for)
+				room.things.table.position.x = home + by * room.bare
+			if room.bare > 0.02:
+				var x: float = room.things.table.position.x
+				off = maxf(off, maxf(absf(p.officer.position.x - x - 0.12), absf(p.farmer.position.x - x - 2.88)))
+				if room.bare < 0.98:
+					for i in 2:
+						hands = maxf(hands, maxf(absf(p.officer.hands[i].global_position.x - x - 0.68), absf(p.farmer.hands[i].global_position.x - x - 2.32)))
+		ok(room.bare > 0.99, "it was carried away")
+		ok(off < 0.35, "to %.0f: each stays at his end of it: %.2f" % [by, off])
+		ok(hands < 0.4, "to %.0f: with his hands on it: %.2f" % [by, hands])
+		p.free()
+		room.free()
+
+
 ## They come out, one after the other, and nobody is left.
 func _morning() -> void:
 	for first: int in [5, 2, 11]:
@@ -326,7 +387,7 @@ func _morning() -> void:
 		var worst := 0.0
 		var hands := INF
 		var close := INF
-		for i in roundi(FarmMorning.GONE / DT) + 6:
+		for i in roundi(FarmClimb.GONE / DT) + 6:
 			p.morning(s, i * DT, DT)
 			right = right and _whole(p)
 			for n in 3:
@@ -337,7 +398,7 @@ func _morning() -> void:
 			var t := i * DT
 			if t > 9.2 and t < 10.8:
 				hands = minf(hands, p.folk[0].hand_at(1).distance_to(p.folk[1].hand_at(0)))
-			if absf(t - FarmMorning.OUT) < DT:
+			if absf(t - FarmClimb.OUT) < DT:
 				for f in p.folk:
 					ok(f.position.y > -0.01 and f._rig.head.global_position.y > 0.9, "all three stand in the kitchen: %.2f" % f._rig.head.global_position.y)
 					close = minf(close, f.position.distance_to(p.farmer.position))

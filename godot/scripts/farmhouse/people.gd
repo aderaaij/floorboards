@@ -45,9 +45,10 @@ var _fetched: StringName = &""
 var _feet: Dictionary[int, PackedVector3Array] = {}
 var _heads := [1.0, -1.0, 1.0]
 var _tabled := 0.0 ## Since he asked for the other end of the table.
-var _clearing := 0.0
+var _table_by := 0.0 ## How far it went just now: whoever holds it goes along.
+var _carried := 0.0 ## Since they got up to lift it.
 var _lets := 0.0 ## For as long as he still makes room.
-var _dawn: FarmMorning
+var _dawn: FarmClimb
 var _day: SpotLight3D ## What falls on them when the floor is open.
 var _key: StringName = &"" ## Where the little key is: nowhere yet, rolls, below, up, found.
 var _key_for := 0.0
@@ -110,6 +111,7 @@ func _reset() -> void:
 	_pushed = 9.0
 	_fetched = &""
 	_tabled = 0.0
+	_carried = 0.0
 	_lets = 0.0
 	_dawn = null
 	for f in folk:
@@ -142,14 +144,55 @@ func idle(state: Object, dt: float) -> void:
 	_down_there(state, null, dt)
 
 
-## The morning after: he lifts a board, and they come out, all three. t: seconds since it began. At FarmMorning.GONE they have left.
+func _the_table() -> Vector3:
+	var things: Variant = room.get("things") if room else null
+	return things.table.position if things is Node and things.get("table") is Node3D else Vector3(_table, 0, TABLE_Z)
+
+
+## The third line is written: from now on it is only about the table.
+func _lost(v: Object) -> bool:
+	return (v.notes as Array).size() >= Visit.LINES or v.beat == &"table" or v.over == &"found"
+
+
+## One step on the way from here to there, round the table and not through it.
+func _round(from: Vector2, to: Vector2, seat: bool, step: float) -> Vector2:
+	var left := _table - 0.15
+	var right := _table + 3.15
+	var in_x := from.x > left and from.x < right
+	var behind := from.y < -3.6
+	var before := from.y > -1.8
+	var go := to
+	if seat:
+		if absf(from.x - to.x) > 0.3 and not before and not (behind and not in_x):
+			go = Vector2(from.x, PATH)
+		elif absf(from.x - to.x) > 0.3:
+			go = Vector2(to.x, PATH)
+	elif to.x > left and to.x < right and to.y < -3.3: # something behind the table
+		if not behind:
+			go = Vector2(from.x, PATH) if in_x and not before else Vector2(right + 0.5, PATH) if from.x < right + 0.4 else Vector2(right + 0.5, to.y - 0.2)
+	elif behind and from.x > left and from.x < right + 0.45:
+		go = Vector2(right + 0.5, from.y)
+	elif not before and (in_x or (from.x < left) != (to.x < left)):
+		go = Vector2(from.x, PATH)
+	elif before and to.y < -1.8 and (from.x < left) != (to.x < left) and from.x < right:
+		go = Vector2(to.x, from.y)
+	elif from.y < -2.6 and to.y > from.y + 0.6: # away from the wall first, and to it last
+		go = Vector2(from.x, to.y)
+	elif before and to.y < -2.6 and absf(from.x - to.x) > 0.3:
+		go = Vector2(to.x, from.y)
+	return from.move_toward(go, step)
+
+
+## The morning after: he lifts a board, and they come out, all three. t: seconds since it began. At FarmClimb.GONE they have left.
 func morning(state: Object, t: float, dt: float) -> void:
 	if _dawn == null:
 		_reset()
-		_dawn = FarmMorning.new()
+		_dawn = FarmClimb.new()
 		_dawn.begin(state.get("folk"), room.call("lifted_board") if room and room.has_method("lifted_board") else state.get("folk")[0] + 1)
 		_my_z = -1.6
-		farmer.place(Vector3(_dawn.hole - 0.75, 0, _my_z), 0.9)
+		if _dawn.hole > 11:
+			_my_z = -2.5
+		farmer.place(Vector3(_dawn.hole + (0.3 if _dawn.hole > 11 else -0.75), 0, _my_z), 0.9)
 	_time += dt
 	_furnish(state)
 	officer.visible = false
@@ -159,7 +202,7 @@ func morning(state: Object, t: float, dt: float) -> void:
 	farmer.talking = false
 	_day.position = Vector3(_dawn.hole + 0.5, 2.2, -0.4)
 	_day.rotation = Vector3(-1.3, 0, 0)
-	_day.light_energy = 2.4 * smoothstep(3.0, FarmMorning.OPEN, t)
+	_day.light_energy = 2.4 * smoothstep(3.0, FarmClimb.OPEN, t)
 	_day.visible = _day.light_energy > 0.01
 	var early := t < 3.3 # nobody has stirred
 	if early:
@@ -173,14 +216,14 @@ func morning(state: Object, t: float, dt: float) -> void:
 		var look := farmer.position + Vector3(0, 1.7, 0)
 		if how == &"crawls":
 			look = Vector3(_dawn.hole + 0.5, 0.2, -0.3)
-		elif t > FarmMorning.OUT + 0.6:
+		elif t > FarmClimb.OUT + 0.6:
 			look = f.position + Vector3(sin(_dawn.yaw(i, t)), 0.8, cos(_dawn.yaw(i, t))) * 2.0
 		elif i == 0 and t > 7.4:
 			look = folk[1 if t < 11.2 else 2].eyes_at()
 		elif i == 1 and t > 11.2 and t < 13.8:
 			look = folk[2].eyes_at()
 		f.hold_to = _holds_on(i, t)
-		f.go(dt, _dawn.at(i, t), _dawn.yaw(i, t), how, look, _dawn.up(i, t), Vector3(_dawn.hole, 0, FarmMorning.EXIT))
+		f.go(dt, _dawn.at(i, t), _dawn.yaw(i, t), how, look, _dawn.up(i, t), Vector3(_dawn.hole, 0, FarmClimb.EXIT))
 	if not early:
 		for i in 3:
 			if _dawn.how(i, t) == &"lies":
@@ -192,10 +235,10 @@ func morning(state: Object, t: float, dt: float) -> void:
 func _holds_on(i: int, t: float) -> Array[Vector3]:
 	var out: Array[Vector3] = [FarmBelow.NOWHERE, FarmBelow.NOWHERE]
 	var high := Vector3(0, 0.95, 0)
-	if i < 2 and t > FarmMorning.CLIMB[1].x and t < FarmMorning.CLIMB[1].y + 0.3:
+	if i < 2 and t > FarmClimb.CLIMB[1].x and t < FarmClimb.CLIMB[1].y + 0.3:
 		var between := (_dawn.at(0, t) + _dawn.at(1, t)) * 0.5 + Vector3(0, 0.95 if _dawn.at(1, t).y > -0.5 else 0.75, 0.1)
 		out[1 if i == 0 else 0] = between
-	elif i > 0 and t > FarmMorning.CLIMB[2].y + 0.3:
+	elif i > 0 and t > FarmClimb.CLIMB[2].y + 0.3:
 		var her := _dawn.at(1, t)
 		var it := _dawn.at(2, t)
 		if her.distance_to(it) < 1.7:
@@ -220,25 +263,28 @@ func _farmer_at_dawn(t: float, dt: float) -> void:
 	var look := folk[who].eyes_at()
 	farmer.help_at = FarmFigure.NOWHERE
 	var k := _dawn.up(who, t)
-	if t < FarmMorning.OPEN + 0.2:
+	if t < FarmClimb.OPEN + 0.2:
 		does = &"lifts"
 		var lifted: Variant = room.get("lifted") if room else null
 		farmer.piece = lifted.global_position if lifted is Node3D else Vector3(_dawn.hole + 0.05, 0.05 + 0.5 * BodyRig.swell(t - 2.8, 1.8, 0.8, 0.8), -1.3)
 		look = farmer.piece
-	elif t < FarmMorning.CLIMB[2].y + 0.2:
+	elif t < FarmClimb.CLIMB[2].y + 0.2:
 		does = &"hoists" if who == 2 else &"helps"
 		if k > 0.0 and k < 0.97:
 			farmer.help_at = folk[who].chest_at() + (Vector3(-0.05, 0.0, -0.1) if who == 2 else Vector3(-0.12, 0.05, -0.3))
-	elif t < FarmMorning.OUT + 0.9:
-		does = &"nods" if t > FarmMorning.OUT - 0.3 else &"idle"
+	elif t < FarmClimb.OUT + 0.9:
+		does = &"nods" if t > FarmClimb.OUT - 0.3 else &"idle"
 	else:
 		look = folk[2].position + Vector3(0, 1.4, 0) if not _dawn.gone(2, t) else Vector3(DOOR.x, 1.4, DOOR.y)
-	var at := Vector3(_dawn.hole - 0.75, 0, -1.9 if t < FarmMorning.OUT else -2.3)
+	var at := Vector3(_dawn.hole - 0.75, 0, -1.9 if t < FarmClimb.OUT else -2.3)
+	var corner := _dawn.hole > 11 # there the board goes to the left, and he kneels behind the hole
+	if corner:
+		at = Vector3(_dawn.hole + 0.3, 0, -2.5)
 	_my_z = move_toward(_my_z, at.z, dt * 0.9)
 	at.z = _my_z
 	farmer.near = 0
 	var kneels := does in [&"lifts", &"helps", &"hoists"]
-	farmer.act(dt, at, 1.0 if does == &"lifts" else 0.75 if kneels else _towards(at, look, 2.3), does, false, look)
+	farmer.act(dt, at, 0.0 if corner and kneels else 1.0 if does == &"lifts" else 0.75 if kneels else _towards(at, look, 2.3), does, false, look)
 	_boots(1, farmer, true)
 
 
@@ -283,10 +329,12 @@ func _talks(v: Object, who: StringName) -> bool:
 # --- Where things are ---------------------------------------------------------------------------------------------------------
 
 func _furnish(state: Object) -> void:
+	var table_was := _table
 	_table = lerpf(_table, float(state.table), 0.12) if _visit == null else float(state.table)
 	var top := TABLE_TOP
 	if _tabled > 0.0: # it goes where the room says
 		var it := _the_table()
+		_table_by = it.x - table_was if _carried > 0.0 else 0.0
 		_table = it.x
 		top += it.y
 	var o := officer.lay
@@ -326,51 +374,6 @@ func _furnish(state: Object) -> void:
 	var from := Vector3(_table + 1.9, o[&"glass"].y, TABLE_Z + 0.34)
 	officer.glass.put(from.lerp(o[&"glass"], smoothstep(0.5, 1.2, _pushed)))
 	farmer.own_glass.put(Vector3(_table + 2.0, o[&"glass"].y, TABLE_Z - 0.12))
-
-
-func _the_table() -> Vector3:
-	var things: Variant = room.get("things") if room else null
-	return things.table.position if things is Node and things.get("table") is Node3D else Vector3(_table, 0, TABLE_Z)
-
-
-## The door is the room's, as far as it has one that opens. 0: shut, 1: open.
-func _ajar() -> float:
-	var it: Variant = room.get("door") if room else null
-	return it if it is float else 0.0
-
-
-## The third line is written: from now on it is only about the table.
-func _lost(v: Object) -> bool:
-	return (v.notes as Array).size() >= Visit.LINES or v.beat == &"table" or v.over == &"found"
-
-
-## One step on the way from here to there, round the table and not through it.
-func _round(from: Vector2, to: Vector2, seat: bool, step: float) -> Vector2:
-	var left := _table - 0.15
-	var right := _table + 3.15
-	var in_x := from.x > left and from.x < right
-	var behind := from.y < -3.6
-	var before := from.y > -1.8
-	var go := to
-	if seat:
-		if absf(from.x - to.x) > 0.3 and not before and not (behind and not in_x):
-			go = Vector2(from.x, PATH)
-		elif absf(from.x - to.x) > 0.3:
-			go = Vector2(to.x, PATH)
-	elif to.x > left and to.x < right and to.y < -3.3: # something behind the table
-		if not behind:
-			go = Vector2(from.x, PATH) if in_x and not before else Vector2(right + 0.15, PATH) if from.x < right else Vector2(right + 0.15, to.y)
-	elif behind and in_x:
-		go = Vector2(right + 0.15, from.y)
-	elif not before and (in_x or (from.x < left) != (to.x < left)):
-		go = Vector2(from.x, PATH)
-	elif before and to.y < -1.8 and (from.x < left) != (to.x < left) and from.x < right:
-		go = Vector2(to.x, from.y)
-	elif from.y < -2.6 and to.y > from.y + 0.6: # away from the wall first, and to it last
-		go = Vector2(from.x, to.y)
-	elif before and to.y < -2.6 and absf(from.x - to.x) > 0.3:
-		go = Vector2(to.x, from.y)
-	return from.move_toward(go, step)
 
 
 ## The one that is too many, when it still stands on the dresser.
@@ -427,7 +430,8 @@ func _play_officer(v: Object, dt: float) -> void:
 	var seated: bool = pose in SITTING and is_equal_approx(board, float(v.state.table)) and v.beat not in [&"arrive"]
 	var leaving: bool = v.beat == &"leave"
 	_tabled = _tabled + dt if v.beat == &"table" or v.over == &"found" else 0.0
-	var carries := _tabled > 1.5
+	_carried = _carried + dt if v.over == &"found" or _tabled > 0.0 and pose == &"point" else 0.0
+	var carries := _carried > 0.0 # the chairs go back in the same moment
 	if carries:
 		seated = false
 	var goes: bool = pose == &"outside" and (leaving or v.over != &"")
@@ -452,7 +456,7 @@ func _play_officer(v: Object, dt: float) -> void:
 	elif pose == &"shift":
 		pass # only a board that gave: he stops where he is
 	elif pose != &"walk" and absf(board - 10.0) < 0.6:
-		z = -3.45
+		z = -3.45 if _table < 7.5 else -3.95 # there his chair is in the way
 	elif pose != &"walk" and absf(board - 3.0) < 0.6:
 		z = -3.35
 		x = board + (1.25 if _table > 5.5 else -1.3) # beside it, so that it lights his face
@@ -470,13 +474,16 @@ func _play_officer(v: Object, dt: float) -> void:
 		_knee = _knee.move_toward(Vector2(_crack + 0.1, KEY_Z - 1.05), dt * 1.8)
 	x = _knee.x
 	z = _knee.y
-	var was := Vector2(officer.position.x, _his_z)
+	var was := Vector2(officer.position.x + (_table_by if carries else 0.0), _his_z)
 	var on := was.move_toward(Vector2(x, z), dt * (3.1 if pose == &"enter" or goes else 1.8))
 	var there := was.distance_to(Vector2(x, z)) < 0.6
 	if carries and not there:
 		on = _round(was, Vector2(x, z), true, dt * 2.4)
 	elif not (stoops or _peers(pose) or carries or pose == &"enter" or goes):
 		on = _round(was, Vector2(x, z), seated, dt * 2.2)
+	var you := Vector2(farmer.position.x, farmer.position.z)
+	if not seated and not carries and v.farmer.pose != &"sit" and was.distance_to(you) < APART and on.distance_to(you) < was.distance_to(you):
+		on = was.lerp(on, 0.3) # he waits until there is room, and does not say so
 	_his_z = on.y
 	var at := Vector3(on.x, 0, on.y)
 	officer.visible = pose != &"outside" and _his_z > -5.95 or goes and _his_z > -5.9
@@ -538,10 +545,10 @@ func _his_business(v: Object, pose: StringName, seated: bool, dt: float) -> Stri
 	elif pose == &"walk" and v.beat in [&"dresser", &"window"] and officer.gloves[1].visible and not officer.gloves_on:
 		officer.gloves_along = true
 	var talk := officer.talking
-	if _tabled > 1.5 and Vector2(officer.position.x, _his_z).distance_to(Vector2(_table + 0.12, TABLE_Z)) > 0.5:
+	if _carried > 0.0 and Vector2(officer.position.x, _his_z).distance_to(Vector2(_table + 0.12, TABLE_Z)) > 0.5:
 		return &"walks"
 	if _tabled > 0.0:
-		return &"table" if _tabled < 1.5 else &"carries" if v.officer.pose != &"point" or _posed_for < 4.3 else &"down"
+		return &"table" if _carried <= 0.0 else &"carries" if v.officer.pose != &"point" or _posed_for < 4.3 else &"down"
 	var fetch := _fetches(v, pose)
 	if fetch != &"":
 		return fetch
@@ -779,7 +786,7 @@ func _play_farmer(v: Object, dt: float) -> void:
 			does = &"kettle"
 			z = -3.42
 			look = spot(&"stove")
-	if _tabled > 1.9:
+	if _carried > 0.15:
 		does = &"carries" if v.officer.pose != &"point" or _posed_for < 4.4 else &"bowed"
 		seated = false
 		look = Vector3(_table + 1.5, 0, -1.4)
@@ -822,6 +829,9 @@ func _play_farmer(v: Object, dt: float) -> void:
 				does = &"lets"
 			z = -2.75 if v.beat != &"stove" and farmer.position.x < _table - 0.4 or v.beat != &"stove" and farmer.position.x > _table + 3.4 else -0.42
 			board = farmer.position.x - 0.5 # and he waits there
+	if v.beat in [&"turn", &"table"] and _lost(v) and not seated and _carried <= 0.0: # he knows what he will be asked, and comes
+		board = _table + 2.75
+		z = PATH
 	_go_farmer(dt, board, z, does, seated, look, limit if does != &"pumps" else 3.0)
 
 
@@ -846,6 +856,8 @@ func _go_farmer(dt: float, board: float, z: float, does: StringName, seated: boo
 	elif does == &"fishes":
 		x = CRACK - 0.25
 	var was := Vector2(farmer.position.x if farmer._spot.is_finite() else x, _my_z)
+	if does in [&"carries", &"bowed"]:
+		was.x += _table_by
 	var on := was.move_toward(Vector2(x, z), dt * 2.2) if _lets > 0.0 or does == &"fishes" or does in [&"carries", &"bowed"] and was.distance_to(Vector2(x, z)) < 0.6 else _round(was, Vector2(x, z), seated or does in [&"carries", &"bowed"], dt * 2.4)
 	if does in [&"carries", &"bowed"] and on.distance_to(Vector2(x, z)) > 0.6:
 		does = &"walks"
