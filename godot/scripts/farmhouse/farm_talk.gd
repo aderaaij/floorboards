@@ -8,6 +8,7 @@ extends RefCounted
 
 const FILE := "res://data/farmhouse_talk.json"
 const PLACE := "farmhouse" ## The page in the journal is kept under this.
+const WAS: Dictionary[String, String] = {"pipe": "watch", "match": "key"} ## Until the rules have the ids of the watch and its key.
 const A_WORD := 0.34 ## Seconds to read one word while looking at something else.
 
 static var _all: Dictionary = {}
@@ -21,7 +22,11 @@ static func all() -> Dictionary:
 
 ## What is said, by him or by the farmer. Empty for an id that is not there.
 static func line(id: StringName) -> String:
-	var l: Variant = all().lines.get(String(id), all().answers.get(String(id)))
+	var known := String(id)
+	for old in WAS:
+		if known.begins_with(old + "_"):
+			known = WAS[old] + known.trim_prefix(old)
+	var l: Variant = all().lines.get(known, all().answers.get(known))
 	return l.text if l is Dictionary else ""
 
 
@@ -39,7 +44,7 @@ static func of(list: String, id: StringName) -> String:
 ## How many wordings there are of one of his lines: greet_1, greet_2, ...
 static func ways(id: String) -> int:
 	var n := 0
-	while all().lines.has("%s_%d" % [id, n + 1]):
+	while all().lines.has("%s_%d" % [WAS.get(id, id), n + 1]):
 		n += 1
 	return n
 
@@ -82,11 +87,12 @@ static func morning(how: String) -> Array:
 
 
 ## The page in the hider's journal after clean or suspicious. n: how often it was tried, so that it is not always the same.
-static func page(how: String, glass: bool, n: int = 0) -> String:
+## key: how he got his key back, one of page_key (wire, gone, own_key, outside, rug), or nothing when it never fell.
+static func page(how: String, glass: bool, n: int = 0, key: String = "") -> String:
 	var from: Array = all().page[how].duplicate()
 	if glass:
 		from = all().page.get(how + "_glass", []) + from
-	return pick(from, n)
+	return (pick(from, n) + " " + str(all().page_key.get(key, ""))).strip_edges()
 
 
 static func pick(from: Array, n: int) -> String:
