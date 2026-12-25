@@ -32,7 +32,7 @@ func _run() -> void:
 	ok(room.found() == [&"creak", &"sawdust", &"blanket", &"breath"], "at first he finds all of it: %s" % [room.found()])
 	s.boards[4] |= FarmState.Flag.NAILED
 	s.clues.clear()
-	s.folk = [2, 9, 11]
+	s.folk = [2, 8, 11] # one of them just within reach of his ear
 	room.show_state(s)
 	room.point(_line(s, &"sit"))
 	ok(room.found() == [&"nail", &"breath"], "new nails instead of a creak: %s" % [room.found()])

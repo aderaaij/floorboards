@@ -74,14 +74,14 @@ static func check(s: FarmState, job: int, at: Variant) -> Dictionary:
 			if not at is int or at < 0 or at >= FOLK.size():
 				why = "Nobody lies there"
 			elif s.blankets[at]:
-				why = "They have one"
+				why = "This one has a blanket"
 			elif s.blankets.count(true) >= BLANKETS:
 				why = "There are only two blankets"
 		Job.MOVE:
 			if not at is Vector2i or at.x < 0 or at.x >= FOLK.size() or at.y < FarmState.HOLLOW.x or at.y + 1 > FarmState.HOLLOW.y:
 				why = "The hollow ends there"
 			elif s.folk[at.x] == at.y:
-				why = "They lie there"
+				why = "Already there"
 			else:
 				for i in FOLK.size():
 					if i != at.x and absi(s.folk[i] - at.y) < 2:

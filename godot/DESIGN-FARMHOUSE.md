@@ -35,7 +35,7 @@ boards. Three boards creak; which ones is fixed, seen (a slightly raised end) an
 | Rug | 2 | Covers 3 boards: hides nails and the crack of light, softens a creak to half. There is one rug |
 | Table | 4 | Moves the table and chairs 1 board. He sits where the table is, so his boots are above whoever lies there |
 | Tidy | 1 | Clears one clue away: the fourth cup, a small mitten by the stove, sawdust, the second blanket on the chair |
-| Blanket | 2 | For one of the three: three boards away he does not hear their cough. Two blankets, and the second one is the clue on the chair |
+| Blanket | 2 | For one of the three: with two boards between them and him he does not hear their cough. Two blankets, and the second one is the clue on the chair |
 | Move | free | One of the three to other boards of the hollow |
 There is never time for all of it. As everywhere: a price in minutes, undo, and pointing at a line of the list shows what it will do: his
 path over the boards, what he sees from the chair, from the window, from the stove.
@@ -77,8 +77,13 @@ noise that covers it (he puts the glass down). It is announced by the clock.
 ### What playing changed (number 10)
 - 14 minutes, not 24: with 24 everything could be done. The visit lasts four to five and a half minutes the first time, and about three in a retry.
 - He waits until the answers can be read: the ring starts to close only after the reading time (3.5 words a second and a moment more, a third of that in a
-  retry), then it takes 9 seconds, 15 with calm. While the ring waits, coughs come ten times slower. Nobody has to read and to watch three rings at once.
-- Breath: 7 seconds, and full again after 6; three times as fast under a noise. Before he listens he goes still for 3 seconds, and there is
+  retry), then it takes 9 seconds, 15 with calm. While the ring waits, all under the floor goes at a third of its pace: coughs, breath spent and breath won back. Nobody has to read and to watch three rings at once.
+- Breath: 7 seconds, and full again after 5; faster under a noise. Letting go under 12 percent is heard: that line is on the bar, and red means it and nothing else.
+  A cough held back never leaves less than 24 percent, so two coughs on one breath can be got through. The test looks for moments without a way out.
+- His listening, a cough in a blanket and the frame in the picture are counted alike (FarmState.far, up to Visit.REACH = 2). A noise that covers is named while it lasts, and
+  the rings are dim when a cough would not be heard.
+- After the third line nothing counts any more: no rings, no breath, and the clock stands. In a retry he comes in twice as fast.
+- Before he listens he goes still for 3 seconds, and there is
   0.8 of a second to press the key after that. A cough can be seen coming for at least 3 seconds; held back, it returns from a third.
 - A board that creaks once only makes him stop. The second time he writes it down, and an answer that would do it says so on its card in red. Under a noise it does not count.
 - A lie counts by what he had heard or seen when it was said, never by what comes a moment later.
