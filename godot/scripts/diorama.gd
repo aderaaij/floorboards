@@ -37,6 +37,9 @@ var _back: DirectionalLight3D ## The moon in the picture, behind the hills: it o
 var _sky_mat: ShaderMaterial
 var _shaft_light: SpotLight3D
 var _shaft: MeshInstance3D
+var _lamp_shaft: MeshInstance3D ## What falls down the well from his lantern.
+var _lamp_power := 0.0
+var _lamp_to := 0.0
 var _weather := Weather.new()
 var _drift := 0.0 ## Runs with the clouds, for the slow change in the light.
 var _building := false
@@ -94,6 +97,17 @@ func _ready() -> void:
 	dust = Dust.new()
 	add_child(dust)
 	_moonshaft()
+	_lamp_shaft = MeshInstance3D.new()
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE
+	sheet.center_offset = Vector3(0, -0.5, 0)
+	_lamp_shaft.mesh = sheet
+	var lamp := ShaderMaterial.new()
+	lamp.shader = preload("res://shaders/lamp_shaft.gdshader")
+	_lamp_shaft.material_override = lamp
+	_lamp_shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamp_shaft.visible = false
+	add_child(_lamp_shaft)
 	Graphics.bus.changed.connect(_quality)
 	_quality()
 
@@ -431,6 +445,9 @@ func _process(dt: float) -> void:
 	if absf(_dim - _dim_to) > 0.001:
 		_dim = lerpf(_dim, _dim_to, 1.0 - exp(-dt * 1.8))
 	_drift += dt * (0.6 + _weather.wind)
+	_lamp_power = move_toward(_lamp_power, _lamp_to, dt * 5.0)
+	_lamp_shaft.visible = _lamp_power > 0.01
+	(_lamp_shaft.material_override as ShaderMaterial).set_shader_parameter("power", _lamp_power * (1.0 + 0.04 * sin(_drift * 9.0)))
 	_set_dim(_dim)
 
 
@@ -443,6 +460,7 @@ func start_search() -> void:
 	soldier.shine(1.0)
 	_air.visible = true
 	dim(true)
+	_beam(1.0)
 
 
 func end_search() -> void:
@@ -454,6 +472,32 @@ func end_search() -> void:
 	_upload_lit(_lit_b, PackedInt32Array())
 	marks.clear_giveaway()
 	dim(false)
+	_beam(0.0)
+	_lamp_to = 0.0
+
+
+func _beam(on: float) -> void:
+	for m in _with_mix:
+		m.set_shader_parameter("beam", on)
+	for m in hider.materials:
+		m.set_shader_parameter("beam", on)
+
+
+## The sheet of light hangs from his lantern, as far down the shaft as his light goes and no further.
+func _hang_light(lit: PackedInt32Array) -> void:
+	var well := _state.well
+	var low := Sim.SURFACE - 1
+	for y in range(Sim.SURFACE, Sim.H):
+		if not lit.has(_state.idx(Vector3i(well.x, y, well.y))):
+			break
+		low = y
+	var from := soldier.lantern.global_position
+	_lamp_to = 1.0 if low >= Sim.SURFACE and from.y > -0.5 else 0.0
+	if _lamp_to > 0.0:
+		var long_ := float(low - Sim.SURFACE + 1) + 0.25
+		_lamp_shaft.position = Vector3(well.x + 0.5, 0.25, -well.y - 0.45)
+		_lamp_shaft.scale = Vector3(0.94, long_, 1.0)
+		(_lamp_shaft.material_override as ShaderMaterial).set_shader_parameter("long_", long_)
 
 
 ## Light and smoke between two frames.
@@ -467,6 +511,7 @@ func show_frame(a: Dictionary, b: Dictionary, index: int, part: float) -> void:
 			_upload_smoke(_smoke_a, a.smoke)
 			_upload_smoke(_smoke_b, b.smoke)
 		_smoke_here = smoke
+		_hang_light(a.lit)
 	for m in _with_mix:
 		m.set_shader_parameter("lit_mix", part)
 	_air_mat.set_shader_parameter("smoke_mix", part)

@@ -127,12 +127,14 @@ func play(what: String, t: float, towards: Vector3) -> void:
 			chest.x = 0.18 * w
 			follow = 1.0 - w
 		"dig":
-			var go := sin(t / LONG.dig * TAU * 1.5)
-			kneel = BodyRig.swell(t, LONG.dig, 0.16, 0.22)
-			var to := towards.normalized() * (0.27 + 0.07 * go)
+			# both hands back, then in, and what comes loose is pulled away
+			var k := fposmod(t, 0.42) / 0.42
+			var go := lerpf(-1.0, 1.0, smoothstep(0.28, 0.42, k)) * (1.0 - smoothstep(0.62, 1.0, k)) - smoothstep(0.62, 1.0, k)
+			kneel = BodyRig.swell(t, LONG.dig, 0.08, 0.22)
+			var to := towards.normalized() * (0.27 + 0.17 * go)
 			_l(Vector3(-0.05, 0.3 + 0.03 * go, 0.12) + to, "rig", kneel)
 			_r(Vector3(0.06, 0.3 - 0.03 * go, 0.12) + to, "rig", kneel)
-			chest = Vector3(0.28 + 0.1 * go - towards.normalized().y * 0.3, 0, -towards.normalized().x * 0.2) * kneel
+			chest = Vector3(0.28 + 0.24 * go - towards.normalized().y * 0.3, 0, -towards.normalized().x * 0.2) * kneel
 			lids = 1.0 - 0.35 * kneel
 			worry = -0.5 * kneel
 		"press": # a wall is pushed home

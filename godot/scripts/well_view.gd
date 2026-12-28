@@ -40,6 +40,8 @@ func _ready() -> void:
 	hider = world.hider
 	soldier = world.soldier
 	marks = world.marks
+	hider.bold(1.14, 1.16)
+	soldier.bold(1.16)
 	_pointers = Node3D.new()
 	add_child(_pointers)
 	_signs = MouthSigns.new()
@@ -50,7 +52,7 @@ func _ready() -> void:
 
 func open(place_: Place, rig_: CameraRig, audio_: GameAudio) -> void:
 	super(place_, rig_, audio_)
-	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 19.0, 0.8)
+	rig.settle(Vector3(20.3, -5.35, 0), Vector2(17.6, 11.75), 0.3, 0.16, Rect2(0, -15, 40, 17), 14.0, 0.8)
 	audio.night("yard")
 	has_dawn = true
 	scenery.life.startled.connect(func(who: String) -> void: audio.cue(who))
@@ -411,7 +413,9 @@ func guide(head: float, fast: bool) -> void:
 		rig.frame(low, high, 1.2, aside, 0.09)
 		_open_on()
 		return
-	var margin := 1.9
+	var margin := 1.3
+	if Touch.on: # there the list and the words lie over the picture: he stands beside the one, and you above the other
+		low += Vector3(-7.0, -2.0, 0)
 	margin *= 1.0 - 0.3 * clampf(head / result.frames.size(), 0.0, 1.0)
 	rig.pace = 0.65 if not fast else 1.6
 	rig.frame(low, high, margin, aside, low_down)

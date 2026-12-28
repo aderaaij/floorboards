@@ -69,6 +69,8 @@ var _handle_was := Vector3.ZERO
 var _handle_speed := Vector3.ZERO
 var _head_yaw := 0.0
 
+var _loose := Loose.new()
+var _turns: Dictionary[String, Loose.Turn] = {"look": Loose.Turn.new(), "over": Loose.Turn.new(), "kneel": Loose.Turn.new(), "low": Loose.Turn.new(), "found": Loose.Turn.new()}
 var _acts := SoldierActs.new()
 var _doing := ""
 var _for := 0.0
@@ -241,6 +243,9 @@ func place(at: Vector3) -> void:
 	_pebble.visible = false
 	for k: String in _w:
 		_w[k] = 0.0
+	for k: String in _turns:
+		_turns[k].put(0.0)
+	_loose.forget()
 	_held = Vector2.ZERO
 	_gait = 0.0
 	_pace = 0.0
@@ -324,7 +329,10 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 		"pour": pose == "pour", "stab": pose == "stab" or pose == "aim", "found": pose == "found", "wait": easy and over}
 	var blend := 1.0 - exp(-dt * 6.0 * speed)
 	for name_: String in want:
-		_w[name_] = lerpf(_w[name_], 1.0 if want[name_] else 0.0, blend)
+		if _turns.has(name_):
+			_w[name_] = _turns[name_].go(1.0 if want[name_] else 0.0, d)
+		else:
+			_w[name_] = lerpf(_w[name_], 1.0 if want[name_] else 0.0, blend)
 	_found_for = _found_for + d if pose == "found" else 0.0
 	if pose == "found" or not (walks or pose == "look" or pose == "pour"):
 		_doing = ""
@@ -362,6 +370,7 @@ func act(dt: float, to: Vector3, pose: String, gaze: Vector3, over: bool, speed:
 	p = BodyRig.mix(p, _pours(), _w.pour)
 	p = BodyRig.mix(p, _sits(), seated)
 	_lay_over(p, d)
+	p = _loose.follow(p, d)
 	_rig.set_back(p)
 	_hands(p, d, size)
 	_rig.set_limbs(p)
@@ -761,6 +770,14 @@ func _roll_pebble(dt: float) -> void:
 		_pebble.global_position.y = floor_
 		_pebble_speed = Vector3(_pebble_speed.x, absf(_pebble_speed.y) * 0.4, _pebble_speed.z) * 0.62
 	_pebble.visible = left > 0.0
+
+
+## Drawn larger than life, for a place that is seen from far: a head to read, and an edge of moonlight round a dark coat.
+func bold(by: float) -> void:
+	scale = Vector3.ONE * by
+	over_reach = Vector3(0.05, 0.72, 0.98 / by)
+	_material_.set_shader_parameter("rim", Color(0.55, 0.74, 0.95, 1.1))
+	_head_mat.set_shader_parameter("rim", Color(0.55, 0.74, 0.95, 1.1))
 
 
 func shine(on: float) -> void:

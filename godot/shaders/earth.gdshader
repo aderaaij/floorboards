@@ -24,6 +24,7 @@ uniform sampler3D room : filter_linear, repeat_disable; // what is open, for the
 uniform float has_room = 0.0;
 uniform float grid = 0.0; // 1 while building: small crosses where four tiles meet
 uniform float beyond = 0.0; // 1 for the ground beside and under the block, which goes dark
+uniform float beam = 0.0; // 1 while he searches: what the lantern reaches is painted in its colour, with an edge
 uniform vec3 room_light = vec3(0.42, 0.55, 0.74);
 
 varying vec3 world;
@@ -35,13 +36,22 @@ void vertex() {
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
-// The layers of the ground at a depth. They fade into each other over a few fingers' width.
+float sheet(float from, float at) { return smoothstep(from, from + 0.045, at); }
+// The layers of the ground at a depth, cut out of paper: one colour, an edge, the next.
 vec3 layers(float at) {
-	vec3 c = mix(humus, ash, smoothstep(1.05, 1.25, at));
-	c = mix(c, rust, smoothstep(1.75, 2.35, at));
-	c = mix(c, loam, smoothstep(3.6, 6.2, at));
-	c = mix(c, seam, smoothstep(7.55, 7.75, at) * (1.0 - smoothstep(8.5, 9.0, at)));
-	return mix(c, marl, smoothstep(9.0, 13.5, at));
+	vec3 c = mix(humus, ash, sheet(1.1, at));
+	c = mix(c, rust, sheet(2.0, at));
+	c = mix(c, mix(rust, loam, 0.5), sheet(4.1, at));
+	c = mix(c, loam, sheet(5.7, at));
+	c = mix(c, seam, sheet(7.6, at) * (1.0 - sheet(8.8, at)));
+	c = mix(c, mix(loam, marl, 0.55), sheet(8.8, at));
+	return mix(c, marl * 0.95, sheet(11.6, at));
+}
+// The pen along those edges, pressed harder here than there.
+float seams(float at, float x) {
+	float wide = 0.028 + 0.03 * wash(vec2(x * 0.8, at));
+	float d = min(min(min(abs(at - 1.12), abs(at - 2.02)), min(abs(at - 4.12), abs(at - 5.72))), min(min(abs(at - 7.62), abs(at - 8.82)), abs(at - 11.62)));
+	return 1.0 - smoothstep(wide, wide + max(0.012, fwidth(at)), d);
 }
 
 vec4 triplanar(sampler2D t, vec3 p, vec3 w) {
@@ -56,9 +66,9 @@ void fragment() {
 	int kind = int(COLOR.r * 4.0 + 0.5);
 	vec3 w = pow(abs(world_normal), vec3(4.0));
 	w /= w.x + w.y + w.z;
-	float shade = COLOR.g;
+	float shade = mix(0.5, COLOR.g, 0.4);
 	vec2 on = w.z > 0.5 ? world.xy : w.y > 0.5 ? world.xz : world.zy;
-	float soil = 0.24 + 0.16 * wash(on * vec2(0.55, 1.1)) + 0.08 * wash(on * vec2(2.2, 3.4) + 9.0);
+	float soil = 0.27 + 0.055 * smoothstep(0.50, 0.53, wash(on * vec2(0.42, 1.25))) + 0.04 * smoothstep(0.66, 0.69, wash(on * vec2(0.8, 2.4) + 9.0));
 	float dash_ = strokes(vec2(on.y * 0.32 + 3.0, on.x * 0.8)); // short strokes along the layers
 	vec3 bump = vec3(0.0);
 	vec3 c;
@@ -76,7 +86,7 @@ void fragment() {
 		float s = sin(band * 2.9) * 0.5 + sin(band * 1.37 + 2.0) * 0.5;
 		float fine = sin(band * 11.0 + sin(x * 0.9) * 0.8);
 		if (kind == 0) {
-			c = layers(band) * (0.95 + 0.12 * smoothstep(-0.1, 0.25, s) - 0.12 * smoothstep(0.35, 0.6, s) + 0.035 * fine);
+			c = layers(band) * (1.0 + 0.07 * smoothstep(0.1, 0.14, s) + 0.02 * fine);
 			c *= 0.5 + soil * 1.65;
 			// turf hangs over the edge
 			float edge = 0.15 + 0.05 * sin(x * 7.3) * sin(x * 3.1 + 2.0) + 0.07 * texture(soil_color, vec2(x * 0.35, 0.3)).g + 0.045 * abs(sin(x * 19.0 + sin(x * 5.0) * 2.0));
@@ -92,8 +102,7 @@ void fragment() {
 			if (has_room > 0.5 && world_normal.z > 0.8) {
 				// fresh earth shows pale round a hole, with the dark of the hole beyond it
 				float open = texture(room, tile_uv(vec3(world.xy, world.z - 0.5))).r * smoothstep(-0.75, -1.0, world.y);
-				c *= 1.0 - 0.30 * smoothstep(0.02, 0.24, open);
-				c = mix(c, (layers(band) + 0.05) * 1.35, smoothstep(0.24, 0.42, open) * 0.75);
+				c = mix(c, (layers(band) + 0.05) * 1.3, smoothstep(0.36, 0.39, open) * 0.7);
 			}
 		} else {
 			// the marks of the spade, one stroke beside the other
@@ -102,7 +111,7 @@ void fragment() {
 		}
 	}
 	c = ink_colour(c);
-	if (kind == 0 && world.y < -0.3) c *= 1.0 - 0.24 * dash_;
+	if (kind == 0 && world.y < -0.3) c *= (1.0 - 0.24 * dash_) * (1.0 - 0.6 * seams(-world.y + sin((world.x + world.z * 0.7) * 0.17) * 0.5 + sin((world.x + world.z * 0.7) * 0.6 + 1.7) * 0.12, world.x));
 	ALBEDO = c;
 	ROUGHNESS = kind == 2 && world.z > front - 0.3 ? 0.86 : 1.0; // the ink finds the edge of a stone by it
 	// moonlight hardly finds its way into a room
@@ -118,6 +127,8 @@ void fragment() {
 		float left = pow(1.0 - smoothstep(0.0, 13.0, off), 1.6);
 		ALBEDO = c * left;
 		EMISSION = vec3(0.0070, 0.0080, 0.0130) * (1.0 - left);	}
+	float lamp = beam * smoothstep(0.42, 0.50, lit_at(world + world_normal * 0.42)) * smoothstep(0.0, -0.05, world.y);
+	EMISSION += c * vec3(1.35, 0.78, 0.30) * lamp * (kind == 2 ? 0.75 : 1.5) * (0.7 + 0.6 * max(world_normal.y, 0.0));
 	vec3 n = normalize(world_normal + (vec3(bump.x, bump.y, 0.0) * w.z + vec3(bump.x, 0.0, bump.y) * w.y + vec3(0.0, bump.y, bump.x) * w.x) * 0.45);
 	if (kind == 2 && world.z > front - 0.3 && n.z > 0.35 && world.y < 0.0) n = vec3(0.0, 0.0, 1.0); // one stone, not a heap of triangles
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

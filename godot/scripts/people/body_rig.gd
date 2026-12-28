@@ -63,9 +63,9 @@ static func pose() -> PackedVector3Array:
 
 
 static func mix(a: PackedVector3Array, b: PackedVector3Array, k: float) -> PackedVector3Array:
-	if k <= 0.001:
+	if absf(k) <= 0.001:
 		return a
-	if k >= 0.999:
+	if absf(k - 1.0) <= 0.001:
 		return b
 	var out := PackedVector3Array()
 	out.resize(PARTS)

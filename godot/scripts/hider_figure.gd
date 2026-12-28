@@ -54,6 +54,10 @@ var _state := ""
 var _state_for := 0.0
 var _safe_for := 0.0
 
+var _loose := Loose.new()
+var _press := 0.0 ## Squashed below 0, stretched above it. A spring.
+var _press_speed := 0.0
+var _head_size := 1.0
 var _acts := HiderActs.new()
 var _doing := ""
 var _for := 0.0
@@ -251,6 +255,7 @@ func works(at: Vector3, hard: bool) -> void:
 		_for = minf(_for, 0.22)
 	else:
 		_does("press" if hard else "dig")
+	_press_speed -= 3.0
 	_then.clear()
 	if _worked % 3 == 0:
 		var ways: Array = HiderActs.AFTER[_place]
@@ -264,6 +269,12 @@ func _does(what: String) -> void:
 
 func place(tile: Vector3i, at_once: bool) -> void:
 	place_at(MeshKit.at(tile) + Vector3(0, -0.47, 0.02), at_once)
+
+
+## Drawn larger than life, for a place that is seen from far.
+func bold(by: float, head: float) -> void:
+	scale = Vector3.ONE * by
+	_head_size = head
 
 
 ## The same figure in a roomier place.
@@ -294,10 +305,24 @@ func act(dt: float, fear: float, breath: float, look: float, state: String, expo
 	_real += dt
 	_time += dt * (1.0 + breath * 2.2)
 	_fear = lerpf(_fear, fear, 1.0 - exp(-dt * 4.0))
-	_hop = minf(1.0, _hop + dt * 5.0)
-	var ease := 1.0 - pow(1.0 - _hop, 3.0)
-	position = _from.lerp(_spot, ease) + Vector3(0, sin(_hop * PI) * 0.12, 0)
-	_turn = lerp_angle(_turn, look, 1.0 - exp(-dt * 5.0))
+	var was := _hop
+	_hop = minf(1.0, _hop + dt * 3.4)
+	# down on the haunches, off, and landing with all of their weight
+	var ease := smoothstep(0.2, 0.86, _hop)
+	position = _from.lerp(_spot, ease) + Vector3(0, sin(ease * PI) * 0.05, 0)
+	if was < 1.0:
+		_press_speed += (-9.0 if _hop < 0.2 else 3.0 if _hop < 0.55 else 0.0) * dt * 10.0
+		if was < 0.86 and _hop >= 0.86:
+			_press_speed -= 5.5
+	for n in 4:
+		_press_speed += (-_press * 420.0 - _press_speed * 15.0) * minf(dt, 0.05) / 4.0
+		_press += _press_speed * minf(dt, 0.05) / 4.0
+	_press = clampf(_press, -0.3, 0.3)
+	_rig.scale = Vector3(1.0 - _press * 0.55, 1.0 + _press, 1.0 - _press * 0.55)
+	if _hop < 0.86 and absf(_spot.x - _from.x) > 0.3: # they look where they are going
+		_turn = lerp_angle(_turn, 1.5 * signf(_spot.x - _from.x), 1.0 - exp(-dt * 16.0))
+	else:
+		_turn = lerp_angle(_turn, look, 1.0 - exp(-dt * 5.0))
 	_state_for = _state_for + dt if state == _state else 0.0
 	_state = state
 	_safe_for = _safe_for + dt if safe and state == "" else 0.0
@@ -336,6 +361,7 @@ func act(dt: float, fear: float, breath: float, look: float, state: String, expo
 	p[BodyRig.PELVIS].y -= _acts.sink * (1.0 - _lie)
 	p[BodyRig.CHEST_TURN] += _acts.chest * (1.0 - 0.6 * _lie) + Vector3(-0.012 * b - breath * 0.05 * b, 0, 0)
 	_aim_head(p, dt)
+	p = _loose.follow(p, dt)
 	_rig.shoulder.y = 0.215 + _acts.shrug + b * (0.003 + breath * 0.01)
 	_rig.chest.scale = Vector3.ONE
 	_rig.set_back(p)
@@ -350,7 +376,7 @@ func act(dt: float, fear: float, breath: float, look: float, state: String, expo
 	p[BodyRig.ELBOWS] = p[BodyRig.ELBOWS].lerp(Vector3(0.45, -1.0, 0.15), minf(up, 1.0)) # elbows in, or they hide the face
 	_rig.set_limbs(p)
 	_rig.chest.scale = Vector3(1.0 + b * (0.014 + breath * 0.02), 1.0, 1.0 + b * (0.02 + breath * 0.035))
-	_rig.head.scale = Vector3.ONE / _rig.chest.scale
+	_rig.head.scale = Vector3.ONE * _head_size / _rig.chest.scale
 	_make_face(dt)
 	_hang_scarf(dt)
 	_show_things()

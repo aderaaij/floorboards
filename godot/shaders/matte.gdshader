@@ -10,6 +10,7 @@ uniform float recolour = 0.0; // 1: keep only how light the palette is, and take
 uniform int mask_mode = 1; // 0: any light, 1: only where the soldier looks, 2: by "exposed"
 uniform float exposed = 0.0;
 uniform vec4 rim : source_color = vec4(0.55, 0.78, 0.95, 0.0);
+uniform float beam = 0.0; // 1 while he searches in the well, see earth.gdshader
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float front = 10.0; // the cut: what lies behind it, below ground, sits in the dark of a room
 uniform float sky_y = 0.0; // above this everything is in the open, and any light reaches it
@@ -56,6 +57,7 @@ void fragment() {
 	if (front < 5.0 && world.y < 0.0) // the same light off the walls as the rooms get
 		EMISSION += c * vec3(0.17, 0.22, 0.30) * clamp((front - world.z) * 0.8, 0.0, 1.0) * (0.6 + 0.4 * world_normal.y);
 	lit_here = mask_mode == 0 ? 1.0 : mask_mode == 2 ? exposed : max(lit_at(world + world_normal * 0.35), smoothstep(-0.35, 0.0, world.y - sky_y));
+	if (beam > 0.0 && world.y < 0.0) EMISSION += c * vec3(1.35, 0.78, 0.30) * beam * smoothstep(0.42, 0.50, mask_mode == 1 ? lit_at(world + world_normal * 0.35) : lit_here) * (world_normal.y > 0.1 ? 1.1 : 0.55);
 }
 
 void light() {
